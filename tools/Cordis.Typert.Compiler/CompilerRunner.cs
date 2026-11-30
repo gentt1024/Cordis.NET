@@ -31,6 +31,7 @@ internal static class CompilerRunner
                     "project-directory",
                     "sources",
                     "references",
+                    "reference-documents",
                     "assembly-name",
                     "language-version",
                     "nullable",
@@ -197,12 +198,21 @@ internal static class CompilerRunner
             .ToArray();
         if (sources.Length == 0)
             throw new InvalidDataException("No C# sources were supplied in the source response file.");
-        var references = ResponseFile(Required(options, "references"), directory)
-            .Select(path =>
+        var referencePaths = ResponsePaths(Required(options, "references"), directory).ToArray();
+        var documentPaths = options.TryGetValue("reference-documents", out var documents)
+            ? ResponsePaths(documents, directory).ToArray()
+            : referencePaths.Select(path => Path.ChangeExtension(path, ".xml")).ToArray();
+        if (referencePaths.Length != documentPaths.Length)
+            throw new InvalidDataException("Expected one documentation path per compilation reference.");
+        var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var references = referencePaths
+            .Zip(documentPaths, (path, xml) => (path, xml))
+            .DistinctBy(pair => pair.path, pathComparer)
+            .Select(pair =>
             {
-                var xml = Path.ChangeExtension(path, ".xml");
-                DocumentationProvider? documentation = File.Exists(xml) ? new NativeXmlDocumentation(xml) : null;
-                return MetadataReference.CreateFromFile(path, documentation: documentation);
+                DocumentationProvider? documentation =
+                    File.Exists(pair.xml) ? new NativeXmlDocumentation(pair.xml) : null;
+                return MetadataReference.CreateFromFile(pair.path, documentation: documentation);
             })
             .ToArray();
         var outputKind = options.GetValueOrDefault("output-kind", "Library") switch
@@ -252,11 +262,13 @@ internal static class CompilerRunner
             throw new InvalidDataException("Invalid boolean --" + name);
     }
 
-    private static IEnumerable<string> ResponseFile(string file, string directory) => File
+    private static IEnumerable<string> ResponseFile(string file, string directory) => ResponsePaths(file, directory)
+        .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
+    private static IEnumerable<string> ResponsePaths(string file, string directory) => File
         .ReadAllLines(file)
         .Where(line => !string.IsNullOrWhiteSpace(line))
-        .Select(line => Path.GetFullPath(line.Trim().Trim('"'), directory))
-        .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        .Select(line => Path.GetFullPath(line.Trim().Trim('"'), directory));
 
     private static void WriteAtomic(string output, string content)
     {

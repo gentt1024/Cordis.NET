@@ -12,7 +12,7 @@
     <_CordisTypertProjectionDirectory Condition="'$(DesignTimeBuild)' == 'true'">$(_CordisTypertDesignTimeDirectory)</_CordisTypertProjectionDirectory>
     <CordisTypertModelPath Condition="'$(CordisTypertModelPath)' == ''">$(CordisTypertOutputDirectory)$(AssemblyName).cordis.model.json</CordisTypertModelPath>
     <_CordisTypertAuthoredService Condition="'$(CordisTypertClientModel)' == '' and '$(CordisTypertWebModel)' == ''">$(CordisTypertService)</_CordisTypertAuthoredService>
-    <_CordisTypertModelFiles>$(CordisTypertModelPath);$(CordisTypertOutputDirectory)model-roots.rsp;$(CordisTypertOutputDirectory)model-sources.rsp;$(CordisTypertOutputDirectory)model-references.rsp</_CordisTypertModelFiles>
+    <_CordisTypertModelFiles>$(CordisTypertModelPath);$(CordisTypertOutputDirectory)model-roots.rsp;$(CordisTypertOutputDirectory)model-sources.rsp;$(CordisTypertOutputDirectory)model-references.rsp;$(CordisTypertOutputDirectory)model-reference-documents.rsp</_CordisTypertModelFiles>
     <CordisTypertDataNamespace Condition="'$(CordisTypertDataNamespace)' == ''">$(RootNamespace).Data</CordisTypertDataNamespace>
     <CordisTypertDataJsonContext Condition="'$(CordisTypertDataJsonContext)' == ''">DataJson</CordisTypertDataJsonContext>
     <CordisTypertDataSource>$(_CordisTypertProjectionDirectory)$(CordisTypertDataJsonContext).Data.g.cs</CordisTypertDataSource>
@@ -113,24 +113,30 @@
   </ItemGroup>
   <!-- The source generator cannot supply STJ input in its own generation round. -->
   <Target Name="CordisTypertExtractModel" BeforeTargets="CoreCompile"
-          DependsOnTargets="ResolveReferences;GenerateGlobalUsings;GenerateAssemblyInfo;_CordisTypertIncrementalInputs"
+          DependsOnTargets="FindReferenceAssembliesForReferences;GenerateGlobalUsings;GenerateAssemblyInfo;_CordisTypertIncrementalInputs"
           Condition="('@(CordisTypertModelRoot)' != '' or '$(_CordisTypertAuthoredService)' != '') and '$(DesignTimeBuild)' != 'true'">
     <MakeDir Directories="$(CordisTypertOutputDirectory)" />
     <ItemGroup>
+      <!-- The SDK selects ref vs implementation. XML documentation belongs to the original resolved reference. -->
+      <_CordisTypertReference Include="@(ReferencePathWithRefAssemblies)">
+        <DocumentationPath>%(ReferencePathWithRefAssemblies.RootDir)%(ReferencePathWithRefAssemblies.Directory)%(ReferencePathWithRefAssemblies.Filename).xml</DocumentationPath>
+        <DocumentationPath Condition="'%(ReferencePathWithRefAssemblies.OriginalPath)' != ''">$([System.IO.Path]::ChangeExtension('%(ReferencePathWithRefAssemblies.OriginalPath)', '.xml'))</DocumentationPath>
+      </_CordisTypertReference>
       <_CordisTypertSources Include="@(Compile)" />
       <_CordisTypertSources Remove="$(CordisTypertClientSource);$(CordisTypertDataSource)" />
       <FileWrites Include="$(_CordisTypertModelFiles)" />
     </ItemGroup>
     <WriteLinesToFile File="$(CordisTypertOutputDirectory)model-roots.rsp" Lines="@(CordisTypertModelRoot)" Overwrite="true" Encoding="UTF-8" WriteOnlyWhenDifferent="true" />
     <WriteLinesToFile File="$(CordisTypertOutputDirectory)model-sources.rsp" Lines="@(_CordisTypertSources->'%(FullPath)')" Overwrite="true" Encoding="UTF-8" WriteOnlyWhenDifferent="true" />
-    <WriteLinesToFile File="$(CordisTypertOutputDirectory)model-references.rsp" Lines="@(ReferencePath->'%(FullPath)')" Overwrite="true" Encoding="UTF-8" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(CordisTypertOutputDirectory)model-references.rsp" Lines="@(_CordisTypertReference->'%(FullPath)')" Overwrite="true" Encoding="UTF-8" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(CordisTypertOutputDirectory)model-reference-documents.rsp" Lines="@(_CordisTypertReference->'%(DocumentationPath)')" Overwrite="true" Encoding="UTF-8" WriteOnlyWhenDifferent="true" />
     <PropertyGroup>
-      <_CordisTypertModelCommand>&quot;$(CordisTypertDotnetHost)&quot; &quot;$(CordisTypertCompiler)&quot; --roslyn-directory &quot;$(_CordisTypertRoslynDirectory)&quot; extract-model --project-directory &quot;$(MSBuildProjectDirectory)&quot; --sources &quot;$(CordisTypertOutputDirectory)model-sources.rsp&quot; --references &quot;$(CordisTypertOutputDirectory)model-references.rsp&quot; --assembly-name &quot;$(AssemblyName)&quot; --language-version &quot;$(_CordisTypertLanguageVersion)&quot; --nullable &quot;$(_CordisTypertNullable)&quot; --defines &quot;$(DefineConstants)&quot; --allow-unsafe &quot;$(AllowUnsafeBlocks)&quot; --check-overflow &quot;$(CheckForOverflowUnderflow)&quot; --output-kind &quot;$(OutputType)&quot; --platform &quot;$(PlatformTarget)&quot; --optimize &quot;$(Optimize)&quot; --roots &quot;$(CordisTypertOutputDirectory)model-roots.rsp&quot; --service &quot;$(_CordisTypertAuthoredService)&quot; --output &quot;$(CordisTypertModelPath)&quot;</_CordisTypertModelCommand>
+      <_CordisTypertModelCommand>&quot;$(CordisTypertDotnetHost)&quot; &quot;$(CordisTypertCompiler)&quot; --roslyn-directory &quot;$(_CordisTypertRoslynDirectory)&quot; extract-model --project-directory &quot;$(MSBuildProjectDirectory)&quot; --sources &quot;$(CordisTypertOutputDirectory)model-sources.rsp&quot; --references &quot;$(CordisTypertOutputDirectory)model-references.rsp&quot; --reference-documents &quot;$(CordisTypertOutputDirectory)model-reference-documents.rsp&quot; --assembly-name &quot;$(AssemblyName)&quot; --language-version &quot;$(_CordisTypertLanguageVersion)&quot; --nullable &quot;$(_CordisTypertNullable)&quot; --defines &quot;$(DefineConstants)&quot; --allow-unsafe &quot;$(AllowUnsafeBlocks)&quot; --check-overflow &quot;$(CheckForOverflowUnderflow)&quot; --output-kind &quot;$(OutputType)&quot; --platform &quot;$(PlatformTarget)&quot; --optimize &quot;$(Optimize)&quot; --roots &quot;$(CordisTypertOutputDirectory)model-roots.rsp&quot; --service &quot;$(_CordisTypertAuthoredService)&quot; --output &quot;$(CordisTypertModelPath)&quot;</_CordisTypertModelCommand>
       <_CordisTypertModelPrevious></_CordisTypertModelPrevious>
       <_CordisTypertModelPrevious Condition="Exists('$(CordisTypertModelPath).incremental')">$([System.IO.File]::ReadAllText('$(CordisTypertModelPath).incremental').Trim())</_CordisTypertModelPrevious>
     </PropertyGroup>
     <ItemGroup>
-      <_CordisTypertModelInputs Include="@(_CordisTypertToolInputs);@(_CordisTypertSources);@(ReferencePath);@(ReferencePath->'%(RootDir)%(Directory)%(Filename).xml');$(CordisTypertOutputDirectory)model-roots.rsp;$(CordisTypertOutputDirectory)model-sources.rsp;$(CordisTypertOutputDirectory)model-references.rsp" />
+      <_CordisTypertModelInputs Include="@(_CordisTypertToolInputs);@(_CordisTypertSources);@(_CordisTypertReference);@(_CordisTypertReference->'%(DocumentationPath)');$(CordisTypertOutputDirectory)model-roots.rsp;$(CordisTypertOutputDirectory)model-sources.rsp;$(CordisTypertOutputDirectory)model-references.rsp;$(CordisTypertOutputDirectory)model-reference-documents.rsp" />
       <_CordisTypertModelExistingInputs Include="@(_CordisTypertModelInputs)" Condition="Exists('%(Identity)')" />
       <_CordisTypertModelOutputs Include="$(CordisTypertModelPath)" />
       <_CordisTypertModelExistingOutputs Include="@(_CordisTypertModelOutputs)" Condition="Exists('%(Identity)')" />
