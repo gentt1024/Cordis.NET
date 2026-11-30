@@ -45,6 +45,14 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/cordis-dotnet
         with:
           dotnet-version: ${{ steps.sdk.outputs.version }}
+      # Keep global.json in control of compilation. Only the package consumer executes on 11.
+      - name: Install .NET 11 for the same-batch CLR consumer
+        if: runner.os != 'macOS'
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/cordis-dotnet
+        with:
+          dotnet-version: 11.0.100
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.12.0
