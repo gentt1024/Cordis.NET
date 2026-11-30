@@ -2,6 +2,12 @@
 
 English | [中文](compatibility.zh.md)
 
+## Development SDK and Host runtime
+
+The repository builds with SDK 10.0.114, C# 14 and AnalysisLevel 10. The public libraries ship a single `lib/net10.0` asset. Windows and Linux portable consumers run the same framework-dependent CLR deployment on both .NET 10 and .NET 11 using the producer's packages. Each run checks the selected runtime patch and reports the loaded CoreLib and TypeConverter identities.
+
+SDK 11 authoring has separate acceptance conditions. The packaged Typert compiler must bind the SDK's Roslyn assemblies, the CLI and build tools must launch under the documented runtime installation, and locked restore must accept the SDK-managed dependencies. Installing SDK 11 alongside the pinned SDK leaves repository builds on 10.0.114. A machine running only runtime 11 needs an explicit compatible tool-launch policy to start a framework-dependent net10.0 tool.
+
 ## 0.2.1-alpha.4 validation scope
 
 For this preview, Windows and Linux must consume the same Linux-built package, browser runtime and author-tool batch. macOS authoring and browser verification is deferred for this version. The default matrix for other versions includes macOS.

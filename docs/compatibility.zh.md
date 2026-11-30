@@ -2,6 +2,12 @@
 
 [English](compatibility.md) | 中文
 
+## 开发 SDK 与 Host 运行时
+
+仓库使用 SDK 10.0.114、C# 14 和 AnalysisLevel 10 构建。公共类库仅交付一份 `lib/net10.0`。Windows 与 Linux 的 portable 消费者用生产端的同批包，在 .NET 10 和 .NET 11 上运行同一份框架依赖型 CLR 部署。每次均核对实际运行时补丁版本，并记录加载的 CoreLib 与 TypeConverter 身份。
+
+采用 SDK 11 编写插件有独立的验收条件。包内 Typert 编译器须能绑定该 SDK 的 Roslyn 程序集，CLI 与构建工具须能在声明支持的安装组合上启动，SDK 管理的依赖也须通过锁定还原。并装 SDK 11 时仓库仍选择 10.0.114。仅装运行时 11 的机器需要明确的兼容启动策略才能运行依赖 net10.0 框架的工具。
+
 ## 0.2.1-alpha.4 验证范围
 
 本预览版要求 Windows 与 Linux 消费同一批 Linux 生成的包、浏览器运行时和作者工具。本版本暂缓 macOS 作者工具和浏览器验证。其他版本的默认验证矩阵包含 macOS。
