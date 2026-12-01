@@ -340,7 +340,7 @@ public sealed class Fiber : IAsyncDisposable
 
     internal void Refresh()
     {
-        if (_uid < 0 || _error is not null)
+        if (_uid < 0)
             return;
         var bindings = new List<string>
         {
@@ -421,7 +421,8 @@ public sealed class Fiber : IAsyncDisposable
         }
         catch (Exception error)
         {
-            if (_epoch == epoch)
+            // A removed fiber has no successor. Its owner can still await the departing activation's error.
+            if (_epoch == epoch || _uid < 0)
             {
                 _error = error;
                 _failurePhase = phase;

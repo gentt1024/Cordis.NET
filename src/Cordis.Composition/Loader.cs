@@ -308,7 +308,10 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
     /// <summary>
     /// Removes async.
     /// </summary>
-    public async Task RemoveAsync(string id, bool disposing = false)
+    public Task RemoveAsync(string id, bool disposing = false) =>
+        Context.RunAsync(_ => RemoveOwnedAsync(id, disposing));
+
+    private async Task RemoveOwnedAsync(string id, bool disposing)
     {
         if (!Tree.Store.TryGetValue(id, out var entry) || !ReferenceEquals(entry.Parent, this))
             return;
@@ -364,7 +367,8 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
     /// <summary>
     /// Stops async.
     /// </summary>
-    public Task StopAsync() => Task.WhenAll(Data.ToArray().Select(row => RemoveAsync(row.Id, true)));
+    public Task StopAsync() =>
+        Context.RunAsync(_ => Task.WhenAll(Data.ToArray().Select(row => RemoveOwnedAsync(row.Id, true))));
 }
 
 /// <summary>
