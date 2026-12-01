@@ -471,10 +471,18 @@ public static class ApplicationBoot
     }
 
     /// <summary>Apply an admitted profile candidate using its captured base source and composition.</summary>
+    public static Task<IReadOnlyList<EntryDiagnostic>> ReconcileAsync(
+        Include include,
+        ProfileCandidate candidate,
+        IReadOnlySet<string>? required = null) =>
+        ReconcileAsync(include, candidate, required, []);
+
+    /// <summary>Apply the new composition, then reimport surviving entries whose former code was retired.</summary>
     public static async Task<IReadOnlyList<EntryDiagnostic>> ReconcileAsync(
         Include include,
         ProfileCandidate candidate,
-        IReadOnlySet<string>? required = null)
+        IReadOnlySet<string>? required,
+        IReadOnlyCollection<Entry> retired)
     {
         if (Path.GetFullPath(include.Filename) != Path.GetFullPath(candidate.BaseSource))
             throw new ArgumentException("The candidate belongs to another configuration source.", nameof(candidate));
@@ -485,7 +493,8 @@ public static class ApplicationBoot
                 include,
                 ProfileComposition.Flatten(candidate.Composition.Layers),
                 required,
-                candidate.BaseText);
+                candidate.BaseText,
+                retired);
         });
         return result;
     }
@@ -494,7 +503,8 @@ public static class ApplicationBoot
         Include include,
         List<EntryOptions> patches,
         IReadOnlySet<string>? required,
-        string? source = null)
+        string? source = null,
+        IReadOnlyCollection<Entry>? retired = null)
     {
         var loader = include.Loader;
         // Snapshot before draining work: a failure still in flight belongs to this
@@ -552,6 +562,14 @@ public static class ApplicationBoot
                 {
                     Patches = patches
                 });
+
+        // An unchanged row may keep its disposed wrapper. Its new effective options, including
+        // disabled, must be known before importing the replacement or judging required activation.
+        if (retired is { Count: > 0 })
+            foreach (var entry in loader.Entries().Where(retired.Contains).ToArray())
+                if (!entry.Disabled && entry.Fiber?.Uid is null && snapshots.TryGetValue(entry.Id, out var old) &&
+                    ReferenceEquals(old.Fiber, entry.Fiber))
+                    await entry.InitAsync();
 
         var failures = await AuditAsync(loader);
         var introduced = failures

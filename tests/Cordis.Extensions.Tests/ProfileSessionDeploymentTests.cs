@@ -6,6 +6,72 @@ namespace Cordis.Extensions.Tests;
 public sealed class ProfileSessionDeploymentTests
 {
     [Fact]
+    public async Task All_linked_modules_retire_before_any_successor_route_is_published()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var published = new List<string>();
+        var stopped = new List<string>();
+        fixture.Worker(_ =>
+        {
+            stopped.Add("worker");
+            return Task.CompletedTask;
+        });
+        fixture.Resolver.Register(
+            "stable",
+            new Plugin<object?>
+            {
+                Apply = (ctx, _) => ctx.Effect(() => (Action)(() =>
+                {
+                    stopped.Add("stable");
+                    throw new InvalidOperationException("stable failed to stop");
+                }))
+            });
+        var plans = new List<ProfilePackageRouteChange>();
+        var launch = fixture.Launch with
+        {
+            PreparePackageRoutesAsync = _ => Task.FromResult<IReadOnlyList<ProfilePackageRouteChange>>(plans)
+        };
+        await using var session = await ProfileSession.StartAsync(
+            fixture.Config,
+            launch,
+            fixture.Modules,
+            enableHmr: false);
+        foreach (var name in new[] { "worker", "stable" })
+        {
+            var next = Path.Combine(fixture.Directory, "next-" + name);
+            var previous = Path.Combine(fixture.Directory, name);
+            plans.Add(
+                new(
+                    name,
+                    next,
+                    fixture.Directory,
+                    previous,
+                    [await fixture.Modules.ResolveAsync(name, fixture.Parent)],
+                    () =>
+                    {
+                        published.Add(name);
+                        return Task.CompletedTask;
+                    }));
+        }
+
+        var second = plans[1];
+        plans[1] = second with
+        {
+            VerifyAsync = () => throw new InvalidDataException("new build selected")
+        };
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.RefreshAsync());
+        Assert.Empty(stopped);
+        Assert.Empty(published);
+        plans[1] = second;
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => session.RefreshAsync());
+        Assert.Contains("stable failed to stop", error.ToString());
+        Assert.Equal(new[] { "stable", "worker" }, stopped.Order());
+        Assert.Empty(published);
+        var retry = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        Assert.Contains("retirement did not complete", retry.Message);
+    }
+
+    [Fact]
     public async Task Dropped_rows_finish_disposal_with_old_mapping_before_the_successor_publishes()
     {
         await using var fixture = await Fixture.CreateAsync();

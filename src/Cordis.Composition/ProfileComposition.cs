@@ -58,9 +58,47 @@ public sealed record ProfileLaunch(
         init;
     }
 
+    /// <summary>Prepare the exact next package directories and loaded imports without changing the running routes.
+    /// The session checks ownership, prepares the application and stops stale fibers before publishing these routes.</summary>
+    public Func<PackageManifest, Task<IReadOnlyList<ProfilePackageRouteChange>>>? PreparePackageRoutesAsync
+    {
+        get;
+        init;
+    }
+
+    /// <summary>Build the optional deployment resolver's successor using the directories selected for this refresh.</summary>
+    public Func<IReadOnlyDictionary<string, string>, Task<DeploymentGeneration>>? CreateDeploymentGenerationAsync
+    {
+        get;
+        init;
+    }
+
     /// <summary>Inspect the saved package routes before startup or session recomposition. Update safe mappings or signal a required restart.</summary>
     /// <remarks>Runs inside lifecycle coordination. The adapter must not acquire the profile writer lock or re-enter the session.</remarks>
     public Func<PackageManifest, Task>? RefreshPackageRoutesAsync
+    {
+        get;
+        init;
+    }
+}
+
+/// <summary>A platform adapter's unpublished import route; the profile session owns entry retirement and activation.</summary>
+/// <param name="Name">Profile package name.</param>
+/// <param name="Directory">Verified physical directory selected for publication.</param>
+/// <param name="SourceRoot">Logical linked source for a completed local build, when applicable.</param>
+/// <param name="PreviousDirectory">Physical directory being replaced; null for a new route.</param>
+/// <param name="Loaded">Imports actually loaded from the previous route, including inactive exports already imported.</param>
+/// <param name="PublishAsync">Publish the prepared export mappings after retirement. Does not start plugins.</param>
+public sealed record ProfilePackageRouteChange(
+    string Name,
+    string Directory,
+    string? SourceRoot,
+    string? PreviousDirectory,
+    IReadOnlyList<ResolvedModule> Loaded,
+    Func<Task> PublishAsync)
+{
+    /// <summary>Recheck the selected bytes and actual imports after application preparation, before retirement.</summary>
+    public Func<Task>? VerifyAsync
     {
         get;
         init;

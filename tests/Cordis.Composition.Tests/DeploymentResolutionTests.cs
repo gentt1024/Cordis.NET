@@ -396,6 +396,46 @@ public sealed class DeploymentResolutionTests
     }
 
     [Fact]
+    public void Only_a_prepared_move_between_outputs_of_the_same_link_can_replace_a_live_local_route()
+    {
+        using var f = new Fixture();
+        var root = f.Package("source", "local");
+        var first = f.Package("source/output-1", "local");
+        var second = f.Package("source/output-2", "local");
+
+        DeploymentGeneration Generation(string source, string output) =>
+            new(
+                f.Profiles,
+                f.Active,
+                [],
+                new Dictionary<string, string>
+                {
+                    ["local"] = output
+                },
+                [new("local", source)]);
+
+        var before = Generation(root, first);
+        var next = Generation(root, second);
+        var resolver = new DeploymentPackageResolver(before);
+        var move = new ProfilePackageRouteChange("local", second, root, first, [], () => Task.CompletedTask);
+        Assert.Throws<DeploymentRestartRequiredException>(() => resolver.Replace(next));
+        Assert.Throws<DeploymentRestartRequiredException>(() => resolver.Replace(
+            next,
+            [
+                move with
+                {
+                    PreviousDirectory = second
+                }
+            ]));
+        Assert.Throws<DeploymentRestartRequiredException>(() => resolver.Replace(Generation(first, second), [move]));
+        Assert.Same(before, resolver.Generation);
+        resolver.ValidateReplacement(next, [move]);
+        Assert.Same(before, resolver.Generation);
+        resolver.Replace(next, [move]);
+        Assert.Same(next, resolver.Generation);
+    }
+
+    [Fact]
     public async Task LinkedRootRemovalStopsRoutingKeepsLoadedModuleAndPermitsAnotherTarget()
     {
         using var f = new Fixture();

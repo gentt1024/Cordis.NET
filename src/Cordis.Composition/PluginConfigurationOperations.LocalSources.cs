@@ -15,10 +15,10 @@ public sealed partial class PluginConfigurationOperations
             !ProfileInputs.SamePath(
                 Path.TrimEndingDirectorySeparator(toolchain.ProfileDirectory),
                 Path.TrimEndingDirectorySeparator(launch.Profile.Directory)) ||
-            launch
-                .RefreshPackageRoutesAsync?.GetInvocationList()
-                .Any(callback =>
-                    callback.Target is IProfileLocalSourceToolchain owner && !ReferenceEquals(owner, toolchain)) ==
+            (launch.PreparePackageRoutesAsync as Delegate ?? launch.RefreshPackageRoutesAsync)
+            ?.GetInvocationList()
+            .Any(callback =>
+                callback.Target is IProfileLocalSourceToolchain owner && !ReferenceEquals(owner, toolchain)) ==
             true)
             throw new InvalidOperationException("The local source toolchain does not own this profile.");
     }
@@ -246,7 +246,8 @@ public sealed partial class PluginConfigurationOperations
                 else if (verifyPrepared is not null)
                     await verifyPrepared();
 
-                if (enabled && (!HasCandidateReconciliation || launch.RefreshPackageRoutesAsync is null))
+                if (enabled && (!HasCandidateReconciliation ||
+                        (launch.RefreshPackageRoutesAsync is null && launch.PreparePackageRoutesAsync is null)))
                     return ("restart-required", Array.Empty<EntryDiagnostic>());
                 var required = bundle is null
                     ? null
@@ -353,7 +354,7 @@ public sealed partial class PluginConfigurationOperations
 
                     stage = "apply";
                     if (RunExclusiveAsync is null || !HasCandidateReconciliation ||
-                        launch.RefreshPackageRoutesAsync is null)
+                        (launch.RefreshPackageRoutesAsync is null && launch.PreparePackageRoutesAsync is null))
                     {
                         result = new(options.RequestId, name, stage, true, true, "restart-required")
                         {

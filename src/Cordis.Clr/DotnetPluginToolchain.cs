@@ -415,7 +415,7 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
         CompletedLocalBuild
     }
 
-    private sealed record BundleRoute(string Directory, BundleSource Source, LocalSourceFacts? AuthorizedSource = null)
+    private sealed record BundleRoute(string Directory, BundleSource Source, LocalSourceFacts? LocalSource = null)
     {
         public string[] RegisteredSpecifiers
         {
@@ -462,7 +462,7 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
             return;
         }
 
-        if (route.AuthorizedSource?.OutputIdentity is { } identity)
+        if (route.LocalSource?.OutputIdentity is { } identity)
         {
             CheckPhysicalPath(directory);
             LocalBuildFiles.VerifyIdentity(directory, identity);
@@ -486,29 +486,36 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
     private void Register(string name, BundleRoute route)
     {
         var directory = route.Directory;
-        if (route.AuthorizedSource is { } facts)
+        if (route.LocalSource is { } facts)
             VerifySourceSelection(facts);
         if (route.Source == BundleSource.ProfileVersionDirectory)
             VerifyVersionDirectory(name, directory);
 
+        RegisterPrepared(name, route, ExportDefinitions(name, directory));
+    }
+
+    private static Dictionary<string, ClrModuleDefinition> ExportDefinitions(string name, string directory)
+    {
         var metadata = (EntryOptions)ConfigurationFile.Parse(
             File.ReadAllText(Path.Combine(directory, "cordis.plugin.json")),
             true)!;
-        var exports = ReadExports(metadata);
         var assembly = RequiredString(metadata, "assembly");
-        var specifiers = new List<string>(exports.Count);
-        foreach (var (subpath, entryType) in exports)
-        {
-            var specifier = ModuleName(name, subpath);
-            resolver.Register(specifier, new(directory, assembly, entryType));
-            specifiers.Add(specifier);
-        }
+        return ReadExports(metadata)
+            .ToDictionary(
+                export => ModuleName(name, export.Subpath),
+                export => new ClrModuleDefinition(directory, assembly, export.EntryType),
+                StringComparer.Ordinal);
+    }
 
+    private void RegisterPrepared(string name, BundleRoute route, Dictionary<string, ClrModuleDefinition> definitions)
+    {
+        foreach (var (specifier, definition) in definitions)
+            resolver.Register(specifier, definition);
         activeRoutes.Add(
             name,
             route with
             {
-                RegisteredSpecifiers = specifiers.ToArray()
+                RegisteredSpecifiers = definitions.Keys.ToArray()
             });
         withdrawn.Remove(name);
     }

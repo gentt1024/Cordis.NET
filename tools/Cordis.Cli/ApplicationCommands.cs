@@ -104,7 +104,7 @@ internal static class ApplicationCommands
             {
                 CompatibilityPackageName = DotnetPluginToolchain.NormalizeCompatibilityPackageName,
                 ManifestLocator = toolchain.LocateManifest,
-                RefreshPackageRoutesAsync = toolchain.RefreshProfileRoutesAsync
+                PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync
             };
             // The ordinary .NET host supplies process lifetime; only an explicitly requested
             // management endpoint creates a web server. Neither host parses application arguments.

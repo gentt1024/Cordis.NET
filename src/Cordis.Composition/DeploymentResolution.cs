@@ -381,27 +381,37 @@ public sealed class DeploymentPackageResolver
     /// Validate a complete successor without publishing it or invalidating metadata caches.
     /// </summary>
     public void ValidateReplacement(DeploymentGeneration generation)
+        => ValidateReplacement(generation, []);
+
+    /// <summary>Check a successor against the exact local source/output transitions prepared by the Host.</summary>
+    public void ValidateReplacement(DeploymentGeneration generation, IReadOnlyList<ProfilePackageRouteChange> changes)
     {
         var next = new State(generation);
         lock (gate)
-            ValidateReplacement(generation, next);
+            ValidateReplacement(generation, next, changes);
     }
 
     /// <summary>
     /// Publish a complete successor after profile-owned packages have stopped. Retained profile mappings may
     /// change version or declarer in the same directory; installation mappings and retained directories stay fixed.
     /// </summary>
-    public void Replace(DeploymentGeneration generation)
+    public void Replace(DeploymentGeneration generation) => Replace(generation, []);
+
+    /// <summary>Publish the checked Host transitions. Installed directories and linked project roots remain fixed.</summary>
+    public void Replace(DeploymentGeneration generation, IReadOnlyList<ProfilePackageRouteChange> changes)
     {
         var next = new State(generation);
         lock (gate)
         {
-            ValidateReplacement(generation, next);
+            ValidateReplacement(generation, next, changes);
             current = next;
         }
     }
 
-    private void ValidateReplacement(DeploymentGeneration generation, State next)
+    private void ValidateReplacement(
+        DeploymentGeneration generation,
+        State next,
+        IReadOnlyList<ProfilePackageRouteChange> changes)
     {
         var old = current.Generation ??
             throw new InvalidOperationException("Runtime deployment resolution is not installed.");
@@ -428,7 +438,14 @@ public sealed class DeploymentPackageResolver
 
         foreach (var name in old.LocalPackageNames)
             if (generation.LocalPackages.ContainsKey(name) &&
-                !SameCanonicalPath(current.LocalTargets[name], next.LocalTargets[name]))
+                !SameCanonicalPath(current.LocalTargets[name], next.LocalTargets[name]) &&
+                !changes.Any(change => change.Name == name && change.PreviousDirectory is { } previous &&
+                    change.SourceRoot is { } source &&
+                    old.LinkedRoots.Any(root => root.Name == name && SameCanonicalPath(root.Directory, source)) &&
+                    generation.LinkedRoots.Any(root =>
+                        root.Name == name && SameCanonicalPath(root.Directory, source)) &&
+                    SameCanonicalPath(current.LocalTargets[name], previous) &&
+                    SameCanonicalPath(next.LocalTargets[name], change.Directory)))
                 throw new DeploymentRestartRequiredException(
                     $"Replacing local package '{name}' requires a process restart.");
         foreach (var name in generation.LocalPackageNames)

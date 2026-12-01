@@ -94,6 +94,27 @@ public sealed partial class DotnetPluginToolchain
 
     private async Task RefreshRoutesAsync(PackageManifest manifest, CancellationToken token)
     {
+        var changes = await PrepareProfileRoutesAsync(manifest, token);
+        // This legacy delegate has no Loader owner to stop a live generation.
+        if (changes.FirstOrDefault(change => change.PreviousDirectory is not null) is { } moved)
+            throw new DeploymentRestartRequiredException(
+                $"Reloading '{moved.Name}' requires a coordinated profile session.");
+        foreach (var change in changes)
+        {
+            if (change.VerifyAsync is { } verify)
+                await verify();
+            await change.PublishAsync();
+        }
+    }
+
+    /// <summary>Prepare exact routes for a coordinated profile refresh. A changed completed build stays unpublished until the session stops its managed fibers.</summary>
+    public Task<IReadOnlyList<ProfilePackageRouteChange>> PrepareProfileRoutesAsync(PackageManifest manifest) =>
+        PrepareProfileRoutesAsync(manifest, default);
+
+    private async Task<IReadOnlyList<ProfilePackageRouteChange>> PrepareProfileRoutesAsync(
+        PackageManifest manifest,
+        CancellationToken token)
+    {
         var managed = manifest.ManagedLocalSources;
         if (managed.Count > 0)
             RequireLocalSourcePolicy();
@@ -136,7 +157,20 @@ public sealed partial class DotnetPluginToolchain
                 var project = await ClrLocalProject.QueryAsync(link.Directory, configuration, dotnet, token);
                 CheckProjectIdentity(link.Name, project.PackageId);
                 if (project.IsBundle || selected)
-                    routes.Add(link.Name, new(project.ResolveOutput(), BundleSource.CompletedLocalBuild));
+                {
+                    var output = project.ReadOutput(allowMissing: false, verifyVersion: true)!.Value;
+                    var facts = new LocalSourceFacts(
+                        project.SourceRoot,
+                        project.ProjectFile,
+                        project.Configuration,
+                        project.PackageId,
+                        project.Version,
+                        project.TargetFramework,
+                        project.RuntimeIdentifier,
+                        output.Directory,
+                        output.Identity);
+                    routes.Add(link.Name, new(output.Directory, BundleSource.CompletedLocalBuild, facts));
+                }
             }
             catch (IOException error) when (!selected && error is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -144,23 +178,82 @@ public sealed partial class DotnetPluginToolchain
             }
         }
 
-        var pathComparison =
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        foreach (var (id, active) in activeRoutes)
-        {
-            if (routes.TryGetValue(id, out var selected) &&
-                (string.Equals(active.Directory, selected.Directory, pathComparison) ||
-                    active.AuthorizedSource is null && selected.Source == BundleSource.ProfileVersionDirectory))
-                continue; // Online version-directory updates keep the active route until restart.
-            throw new DeploymentRestartRequiredException(
-                $"The saved source for '{id}' changed. Restart to load the selected output.");
-        }
-
-        // A removal can withdraw exports before its manifest save conflicts. Keep them withdrawn on retry.
+        // An interrupted removal must not re-register an already withdrawn export.
         foreach (var name in withdrawn)
             if (!manifest.Bundles.Contains(name))
                 routes.Remove(name);
-        RegisterRoutes(routes);
+        foreach (var name in activeRoutes.Keys)
+            if (!routes.ContainsKey(name))
+                throw new DeploymentRestartRequiredException($"The source of running package '{name}' was removed.");
+
+        var changes = new List<ProfilePackageRouteChange>();
+        foreach (var (name, next) in routes)
+        {
+            activeRoutes.TryGetValue(name, out var previous);
+            if (previous is not null)
+            {
+                if (previous.LocalSource is { } old)
+                {
+                    if (next.LocalSource is not { } current || !SameSourcePath(old.SourceRoot, current.SourceRoot) ||
+                        !SameSourcePath(old.ProjectFile, current.ProjectFile) ||
+                        old.Configuration != current.Configuration ||
+                        old.TargetFramework != current.TargetFramework ||
+                        old.RuntimeIdentifier != current.RuntimeIdentifier)
+                        throw new DeploymentRestartRequiredException($"The selected project for '{name}' changed.");
+                }
+
+                if (SameSourcePath(previous.Directory, next.Directory) ||
+                    previous.Source == BundleSource.ProfileVersionDirectory &&
+                    next.Source == BundleSource.ProfileVersionDirectory)
+                    continue;
+                if (previous.Source != BundleSource.CompletedLocalBuild ||
+                    next.Source != BundleSource.CompletedLocalBuild)
+                    throw new DeploymentRestartRequiredException($"The deployed package '{name}' moved.");
+            }
+
+            if (next.Source == BundleSource.ProfileVersionDirectory)
+                VerifyVersionDirectory(name, next.Directory);
+            var definitions = ExportDefinitions(name, next.Directory);
+            var loaded = previous is null
+                ? Array.Empty<ResolvedModule>()
+                : await resolver.GetLoadedModulesAsync(previous.RegisteredSpecifiers, token);
+            changes.Add(
+                new(
+                    name,
+                    next.Directory,
+                    next.LocalSource?.SourceRoot,
+                    previous?.Directory,
+                    loaded,
+                    async () =>
+                    {
+                        if (!ReferenceEquals(activeRoutes.GetValueOrDefault(name), previous))
+                            throw new InvalidOperationException($"The prepared route for '{name}' is stale.");
+                        if (previous is not null)
+                        {
+                            foreach (var specifier in previous.RegisteredSpecifiers)
+                                await resolver.RemoveAsync(specifier);
+                            activeRoutes.Remove(name);
+                        }
+
+                        RegisterPrepared(name, next, definitions);
+                    })
+                {
+                    VerifyAsync = async () =>
+                    {
+                        if (!ReferenceEquals(activeRoutes.GetValueOrDefault(name), previous))
+                            throw new InvalidOperationException($"The prepared route for '{name}' is stale.");
+                        if (next.LocalSource is { } facts)
+                            VerifySourceSelection(facts);
+                        if (previous is not null &&
+                            !loaded.SequenceEqual(
+                                await resolver.GetLoadedModulesAsync(previous.RegisteredSpecifiers, token)))
+                            throw new InvalidOperationException(
+                                $"The loaded exports of '{name}' changed during profile preparation.");
+                    }
+                });
+        }
+
+        return changes;
     }
 
     private Dictionary<string, BundleRoute> InstalledRoutes(PackageManifest manifest)
