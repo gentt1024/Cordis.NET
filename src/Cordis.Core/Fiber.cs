@@ -21,6 +21,9 @@ public sealed class Fiber : IAsyncDisposable
     private long _uid;
     private int _state;
     private string _epoch;
+    private long _revision;
+    private readonly Dictionary<string, ServiceEntry> _checked = new(StringComparer.Ordinal);
+    internal List<ServiceEntry> Provisions { get; } = [];
     private Task? _inertia;
     private Exception? _error;
     private string? _failurePhase;
@@ -79,7 +82,7 @@ public sealed class Fiber : IAsyncDisposable
         get;
     } = [];
 
-    internal Dictionary<string, ServiceEntry> Store
+    internal Dictionary<string, ServiceEntry> Committed
     {
         get;
     } = new(StringComparer.Ordinal);
@@ -308,36 +311,40 @@ public sealed class Fiber : IAsyncDisposable
             _parent.Fiber.RecordCleanupError(error);
     }
 
+    internal void CheckImpl(string name)
+    {
+        ServiceEntry? entry = _runtime.Resolve(Context, name, strict: true);
+        try
+        {
+            if (entry?.Check?.Invoke(Context) == false)
+                entry = null;
+        }
+        catch (Exception error)
+        {
+            Report(error);
+            entry = null;
+        }
+        if (entry is null)
+            _checked.Remove(name);
+        else
+            _checked[name] = entry;
+    }
+
     internal void Refresh()
     {
-        var owners = new List<string>();
-        foreach (string dependency in Inject.Keys)
+        if (_uid < 0 || _error is not null)
+            return;
+        var bindings = new List<string> { _revision.ToString(CultureInfo.InvariantCulture) };
+        foreach (string name in Inject.Keys)
         {
-            ServiceEntry? entry = _runtime.Resolve(Context, dependency, strict: true);
-            if (entry is not null && entry.Check is not null)
-            {
-                try
-                {
-                    if (!entry.Check(Context))
-                        entry = null;
-                }
-                catch (Exception error)
-                {
-                    Report(error);
-                    entry = null;
-                }
-            }
-
-            if (entry is null)
+            if (!_checked.TryGetValue(name, out var entry))
             {
                 SetEpoch(Inactive);
                 return;
             }
-
-            owners.Add(entry.Owner.Uid!.Value.ToString(CultureInfo.InvariantCulture));
+            bindings.Add(entry.Id.ToString(CultureInfo.InvariantCulture));
         }
-
-        SetEpoch(owners.Count == 0 ? "" : ":" + string.Join(":", owners));
+        SetEpoch(string.Join(":", bindings));
     }
 
     private void SetEpoch(string epoch)
@@ -379,9 +386,12 @@ public sealed class Fiber : IAsyncDisposable
     {
         string epoch = _epoch;
         var phase = "configuration";
-        foreach (var name in Inject.Keys)
-            if (_runtime.Resolve(Context, name, true) is { } entry)
-                Store[name] = entry;
+        foreach (var (name, entry) in _checked)
+        {
+            Committed.Add(name, entry);
+            if (!ReferenceEquals(entry.Owner, this))
+                entry.Dependents.Add(this);
+        }
         try
         {
             await Task.Yield();
@@ -397,9 +407,12 @@ public sealed class Fiber : IAsyncDisposable
         }
         catch (Exception error)
         {
-            _error = error;
-            _failurePhase = phase;
-            _epoch = Inactive;
+            if (_epoch == epoch)
+            {
+                _error = error;
+                _failurePhase = phase;
+                _epoch = Inactive;
+            }
             Report(error);
         }
 
@@ -422,8 +435,11 @@ public sealed class Fiber : IAsyncDisposable
         await Task.Yield();
         // One failed sibling must not starve others. Launch each in reverse registration order,
         // but do not add a false global serial-cleanup guarantee across asynchronous groups.
+        await Task.WhenAll(Provisions.Select(entry => entry.WhenReleased()));
         await Task.WhenAll(effects.Select(DisposeAndReportAsync));
-        Store.Clear();
+        foreach (var entry in Committed.Values)
+            entry.Release(this);
+        Committed.Clear();
         if (_epoch == Inactive)
         {
             _inertia = null;
@@ -472,7 +488,7 @@ public sealed class Fiber : IAsyncDisposable
         ObjectDisposedException.ThrowIf(Context.Root.IsClosed, Context.Root);
         if (_uid < 0)
             throw new CordisException("INACTIVE_EFFECT", "The fiber was disposed.");
-        SetEpoch(Inactive);
+        _revision++;
         Refresh();
     }
 

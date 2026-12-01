@@ -568,7 +568,7 @@
         "expect(fiber.state).to.equal(FiberState.ACTIVE)"
       ],
       "status": "adapted-test-passed",
-      "adaptation": "Context.RunAsync models one synchronous execution turn; controlled TaskCompletionSource signals replace fake timers. Explicit delegates replace JS function/class syntax. EffectHandle.Ready replaces the awaitable disposer, and DisposeAsync replaces invoking it; structural owner joining remains separately tested. The test releases its load and cleanup barriers in finally if an assertion fails, while preserving their normal release points.",
+      "adaptation": "Candidate DSH 9c2670d uses service binding identity. Unlike the origin case, re-providing foo from the same root retires the first load and starts a second after cleanup. The old active-at-first-completion assertion applies only to the historical origin. Context.RunAsync models one synchronous execution turn; controlled TaskCompletionSource signals replace fake timers. Explicit delegates replace JS function/class syntax. EffectHandle.Ready replaces the awaitable disposer, and DisposeAsync replaces invoking it; structural owner joining remains separately tested. The test releases its load and cleanup barriers in finally if an assertion fails, while preserving their normal release points.",
       "evidence": [
         "tests/Cordis.Core.Tests/TestResults/core-tests.trx"
       ],

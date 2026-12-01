@@ -138,6 +138,10 @@ public sealed partial class Context
     private void RebindRealms(Action mutation)
     {
         var bindings = _runtime.Services.ToArray();
+        var observed = _runtime.Plugins.Values.SelectMany(plugin => plugin.Fibers)
+            .SelectMany(fiber => fiber.Inject.Keys.Select(name =>
+                (Fiber: fiber, Name: name, Before: _runtime.Resolve(fiber.Context, name, true))))
+            .ToArray();
         mutation();
         foreach (var pair in bindings)
             if (!ReferenceEquals(pair.Key, pair.Value.Context.Realm(pair.Value.Name)))
@@ -152,8 +156,14 @@ public sealed partial class Context
                     $"Service '{pair.Value.Name}' is already registered in the destination realm.");
         }
 
-        foreach (var fiber in _runtime.Plugins.Values.SelectMany(p => p.Fibers).ToArray())
-            fiber.Refresh();
+        foreach (var group in observed.Where(item =>
+                     !ReferenceEquals(item.Before, _runtime.Resolve(item.Fiber.Context, item.Name, true)))
+                 .GroupBy(item => item.Fiber))
+        {
+            foreach (var item in group)
+                group.Key.CheckImpl(item.Name);
+            group.Key.Refresh();
+        }
     }
 
     /// <summary>

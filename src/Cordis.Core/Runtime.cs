@@ -14,6 +14,8 @@ internal sealed class Runtime
     internal int BufferSize = 1000;
     internal Context Root = null!;
     private long _counter;
+    internal long NextServiceId() => ++_serviceId;
+    private long _serviceId;
     private readonly Action<Exception>? _report;
     internal Runtime(Action<Exception>? report) => _report = report;
 
@@ -52,7 +54,11 @@ internal sealed class Runtime
             if (pair.Value is not null)
                 fiber.Context.AddIntercept(pair.Key, pair.Value);
         if (fiber.Uid is not null && parent.Fiber.State != FiberState.Unloading)
+        {
+            foreach (string name in fiber.Inject.Keys)
+                fiber.CheckImpl(name);
             fiber.Refresh();
+        }
         return fiber;
     }
 
@@ -66,24 +72,39 @@ internal sealed class Runtime
             Plugins.Remove(identity);
     }
 
-    internal Fiber[] Notify(Context context, string name)
+    internal Fiber[] Notify(Context context, params string[] names)
     {
-        Fiber[] fibers = Plugins
-            .Values.SelectMany(p => p.Fibers)
-            .Where(f => f.Inject.ContainsKey(name) && ReferenceEquals(f.Context.Realm(name), context.Realm(name)))
-            .ToArray();
-        foreach (Fiber fiber in fibers)
-            fiber.Refresh();
-        var receiver = context.Extend();
-        receiver.Filter = target => ReferenceEquals(target.Realm(name), context.Realm(name));
-        context.Events.EmitWith(receiver, "internal/service", name, Resolve(context, name, false)?.Value);
-        return fibers;
+        var affected = new List<Fiber>();
+        foreach (var fiber in Plugins.Values.SelectMany(plugin => plugin.Fibers).ToArray())
+        {
+            bool changed = false;
+            foreach (string name in names)
+            {
+                if (!fiber.Inject.ContainsKey(name) || !ReferenceEquals(fiber.Context.Realm(name), context.Realm(name)))
+                    continue;
+                fiber.CheckImpl(name);
+                changed = true;
+            }
+            if (changed)
+            {
+                fiber.Refresh();
+                affected.Add(fiber);
+            }
+        }
+        foreach (string name in names)
+        {
+            var receiver = context.Extend();
+            receiver.Filter = target => ReferenceEquals(target.Realm(name), context.Realm(name));
+            context.Events.EmitWith(receiver, "internal/service", name, Resolve(context, name, false)?.Value);
+        }
+        return affected.ToArray();
     }
 
     internal void NotifyOwner(Fiber owner)
     {
-        foreach (var entry in Services.Values.Where(s => ReferenceEquals(s.Owner, owner)).ToArray())
-            Notify(entry.Context, entry.Name);
+        foreach (var entry in owner.Provisions.ToArray())
+            if (ReferenceEquals(Resolve(entry.Context, entry.Name, false), entry))
+                Notify(entry.Context, entry.Name);
     }
 
     internal ServiceEntry? Resolve(Context context, string name, bool strict)
@@ -94,8 +115,23 @@ internal sealed class Runtime
     }
 }
 
-internal sealed class ServiceEntry(string name, Context context, object? value, Func<Context, bool>? check)
+internal sealed class ServiceEntry(long id, string name, Context context, object? value, Func<Context, bool>? check)
 {
+    internal long Id { get; } = id;
+    internal HashSet<Fiber> Dependents { get; } = [];
+    private TaskCompletionSource? _released;
+
+    internal Task WhenReleased() => Dependents.Count == 0 ? Task.CompletedTask :
+        (_released ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+    internal void Release(Fiber fiber)
+    {
+        if (!Dependents.Remove(fiber) || Dependents.Count != 0)
+            return;
+        _released?.TrySetResult();
+        _released = null;
+    }
+
     internal string Name
     {
         get;

@@ -2,6 +2,10 @@
 
 English | [中文](compatibility.zh.md)
 
+## Core service binding lifetime
+
+Service notification follows the locked upstream name-specific checks and Active publication boundary. This branch adopts binding identity, activation snapshots and dependent teardown from the pinned candidate DSH `9c2670d3bce5275e0d1610272958121af87787bb`. Re-registering a service on the same provider creates a new binding. Even a still-loading consumer must clean up its old activation before using the replacement. The provider retains its resources until consumers holding that binding finish cleanup. A superseded startup failure is still reported and the new target can activate. Teardown requires plugin cooperation and has no fixed completion deadline. The formal upstream lock remains DSH 0.2.1-rc.2. [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
+
 ## 0.2.1-alpha.4 validation scope
 
 For this preview, Windows and Linux must consume the same Linux-built package, browser runtime and author-tool batch. macOS authoring and browser verification is deferred for this version. The default matrix for other versions includes macOS.

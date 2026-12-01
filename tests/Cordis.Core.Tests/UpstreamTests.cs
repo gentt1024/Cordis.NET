@@ -432,11 +432,16 @@ public sealed class UpstreamTests
                 loaded.SetResult();
                 if (scenario == 2)
                 {
-                    await consumer.WaitAsync();
-                    Assert.Equal(FiberState.Active, consumer.State);
-                    Assert.Equal(1, starts);
+                    // U1 assigns a fresh identity even when the same owner re-provides foo.
+                    await Task.Yield();
+                    Assert.Equal(FiberState.Unloading, consumer.State);
+                    Assert.False(remove.IsCompleted);
                     clean.SetResult();
                     await remove;
+                    await consumer.WaitAsync();
+                    Assert.Equal(FiberState.Active, consumer.State);
+                    Assert.Equal(2, starts);
+                    Assert.Equal(2, consumer.Context.Reflect.Read("foo"));
                     return;
                 }
 

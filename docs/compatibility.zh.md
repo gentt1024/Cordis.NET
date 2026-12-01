@@ -2,6 +2,10 @@
 
 [English](compatibility.md) | 中文
 
+## Core 服务绑定寿命
+
+服务通知沿用锁定上游的按名检查和 Active 发布边界。本分支提前采用固定候选 DSH `9c2670d3bce5275e0d1610272958121af87787bb` 的绑定身份、激活快照及依赖者退出次序。同一提供者重新注册同名服务会产生新绑定。即使消费者还在加载，旧激活也须清理，随后才能使用新绑定。提供者的资源保留到持有该绑定的消费者完成清理。已被取代的启动失败仍上报诊断，新目标可继续启动。退出依赖插件协作，没有固定完成时限。正式上游锁仍为 DSH 0.2.1-rc.2。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
+
 ## 0.2.1-alpha.4 验证范围
 
 本预览版要求 Windows 与 Linux 消费同一批 Linux 生成的包、浏览器运行时和作者工具。本版本暂缓 macOS 作者工具和浏览器验证。其他版本的默认验证矩阵包含 macOS。
