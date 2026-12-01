@@ -162,7 +162,7 @@ public static class ExtendedScenarios
             var data = ConfigurationFile.ParseEntries("[{id: a, name: alpha, config: {old: 1, keep: 2}}]");
             var arrayCopy = EntryPatches.Apply(data, []);
             Scenarios.Equal(false, ReferenceEquals(data, arrayCopy));
-            Scenarios.Equal(true, ReferenceEquals(data[0], arrayCopy[0]));
+            Scenarios.Equal(false, ReferenceEquals(data[0], arrayCopy[0]));
             var inserted = new EntryOptions
             {
                 Id = "b",
@@ -212,13 +212,14 @@ public static class ExtendedScenarios
             List<string> warnings = [];
             var result = EntryPatches.Apply(data, patch, warnings.Add);
             Scenarios.Equal(false, ReferenceEquals(data[0], result[0]));
-            Scenarios.Equal(true, ReferenceEquals(inserted, result[1]));
-            Scenarios.Equal<object?>(2, ((EntryOptions)inserted.Config!)["v"]);
+            Scenarios.Equal(false, ReferenceEquals(inserted, result[1]));
+            Scenarios.Equal<object?>(1, ((EntryOptions)inserted.Config!)["v"]);
+            Scenarios.Equal<object?>(2, ((EntryOptions)result[1].Config!)["v"]);
             Scenarios.Equal(1, ((EntryOptions)result[0].Config!).Count);
             Scenarios.Equal(2, ((EntryOptions)data[0].Config!).Count);
             Scenarios.Equal<object?>(null, result[0].Disabled);
             Scenarios.Equal(2, warnings.Count);
-            trace.Add("array-copy;shared-unpatched;cloned-base;insert-alias;later-hit;replace-config;two-warnings");
+            trace.Add("array-copy;cloned-unpatched;cloned-base;insert-copy;later-hit;replace-config;two-warnings");
             return Task.CompletedTask;
         });
 

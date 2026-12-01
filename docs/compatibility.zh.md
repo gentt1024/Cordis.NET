@@ -10,6 +10,8 @@
 
 文件写回沿用临时文件替换。每次重试会复读文件；检查与 rename 之间仍有跨进程竞争窗口。内存根树没有可写父文件。局部 realm 迁移保留服务的实际注册位置，清理沿该位置撤销服务。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [EntryTree](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/loader/src/config/tree.ts) · [Journal](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/include/src/journal.ts)
 
+Core 差分对照会实际执行全部锁定源码断言。两条 Native 轨迹采用 DSH `9c2670d` 的行为。C15 中，Pending Fiber 延后验证；已激活实例拒绝直接更新后，用最后一次接纳的原始输入重启。Loader 的 volatile 更新另行验证有效值解析和引用变更通知。C23 中，补丁操作复制基础条目和插入子树，同时检查层叠顺序、后续命中和警告。其余 Core 轨迹和全部升级轨迹逐项对照锁定源码。
+
 ## Core 服务绑定寿命
 
 服务通知沿用锁定上游的按名检查和 Active 发布边界。本分支提前采用固定候选 DSH `9c2670d3bce5275e0d1610272958121af87787bb` 的绑定身份、激活快照及依赖者退出次序。同一提供者重新注册同名服务会产生新绑定。即使消费者还在加载，旧激活也须清理，随后才能使用新绑定。提供者的资源保留到持有该绑定的消费者完成清理。活动 Fiber 显式撤回服务时，若已无依赖者，可以同步完成。Fiber 自身退出时还会给子级一次清理继承服务的机会。已被取代的启动失败仍上报诊断，新目标可继续启动。当条目在旧激活失败前已撤销时，运行时报告原异常，清理完成后移除操作成功。按正式基线，显式重启或更换绑定可以恢复已经失败的插件。退出依赖插件协作，没有固定完成时限。正式上游锁仍为 DSH 0.2.1-rc.2。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)

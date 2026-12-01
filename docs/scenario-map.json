@@ -230,7 +230,7 @@
       "kind": "paired-source-contract-probe",
       "reference": "reference/scenarios.mjs#C15-pending-and-active-config-update",
       "dotnet": "tests/Cordis.Conformance/Scenarios.cs::ConfigUpdate",
-      "keyAssertions": "Ordered trace equality without sorting, plus the explicit state/value/identity assertions in both paired functions. U-prefixed cases duplicate corresponding original effect coverage and are not additional original tests.",
+      "keyAssertions": "The locked source defers Pending validation and keeps rejected raw input on an active fiber. DSH 9c2670d and native retain the last accepted raw input and can restart. Loader volatile resolution is covered separately.",
       "platform": "Windows/Linux JIT and static Native AOT",
       "evidence": [
         "docs/validation.md",
@@ -438,7 +438,7 @@
       "kind": "paired-source-contract-probe",
       "reference": "reference/extended-scenarios.mjs#C23-patch-aliases-and-layer-order",
       "dotnet": "tests/Cordis.Conformance/ExtendedScenarios.cs::Patches",
-      "keyAssertions": "Ordered trace equality without sorting, plus the explicit state/value/identity assertions in both paired functions. U-prefixed cases duplicate corresponding original effect coverage and are not additional original tests.",
+      "keyAssertions": "The locked source shares untouched rows and inserted input. DSH 9c2670d and native detach both. Both versions check later patch hits, field replacement, base preservation and the two warnings.",
       "platform": "Windows/Linux JIT and static Native AOT",
       "evidence": [
         "docs/validation.md",
