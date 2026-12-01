@@ -80,7 +80,7 @@ public sealed partial class Context
     /// <summary>
     /// Creates the requested value.
     /// </summary>
-    public Context Extend() => new(_runtime, this, Fiber);
+    public Context Extend() => new(_runtime, this);
 
     /// <summary>
     /// Determines whether isolate.
@@ -118,7 +118,11 @@ public sealed partial class Context
         for (var ancestor = parent;ancestor is not null;ancestor = ancestor._scopeParent)
             if (ReferenceEquals(ancestor, this))
                 throw new ArgumentException("Context ancestry cannot contain a cycle.", nameof(parent));
-        RebindRealms(() => _scopeParent = parent);
+        if (!ReferenceEquals(_scopeParent, parent))
+        {
+            var previous = _scopeParent;
+            RebindRealms(() => _scopeParent = parent, () => _scopeParent = previous);
+        }
     }
 
     /// <summary>
@@ -127,38 +131,49 @@ public sealed partial class Context
     public void SetIsolations(IReadOnlyDictionary<string, object> realms)
     {
         VerifyAccess();
-        RebindRealms(() =>
+        if (realms.Count == _realms.Count && realms.All(pair =>
+                _realms.TryGetValue(pair.Key, out var current) && ReferenceEquals(current, pair.Value)))
+            return;
+        var previous = new Dictionary<string, object>(_realms, StringComparer.Ordinal);
+
+        void Assign(IReadOnlyDictionary<string, object> values)
         {
             _realms.Clear();
-            foreach (var pair in realms)
+            foreach (var pair in values)
                 _realms[pair.Key] = pair.Value;
-        });
+        }
+
+        RebindRealms(() => Assign(realms), () => Assign(previous));
     }
 
-    private void RebindRealms(Action mutation)
+    private void RebindRealms(Action mutation, Action restore)
     {
         var bindings = _runtime.Services.ToArray();
-        var observed = _runtime.Plugins.Values.SelectMany(plugin => plugin.Fibers)
+        var observed = _runtime
+            .Plugins.Values.SelectMany(plugin => plugin.Fibers)
             .SelectMany(fiber => fiber.Inject.Keys.Select(name =>
                 (Fiber: fiber, Name: name, Before: _runtime.Resolve(fiber.Context, name, true))))
             .ToArray();
         mutation();
-        foreach (var pair in bindings)
-            if (!ReferenceEquals(pair.Key, pair.Value.Context.Realm(pair.Value.Name)))
-                _runtime.Services.Remove(pair.Key);
-        foreach (var pair in bindings)
+        var destinations = new Dictionary<object, ServiceEntry>(ReferenceEqualityComparer.Instance);
+        foreach (var entry in bindings.Select(pair => pair.Value))
         {
-            var realm = pair.Value.Context.Realm(pair.Value.Name);
-            if (!_runtime.Services.TryGetValue(realm, out var existing))
-                _runtime.Services.Add(realm, pair.Value);
-            else if (!ReferenceEquals(existing, pair.Value))
+            if (!destinations.TryAdd(entry.Context.Realm(entry.Name), entry))
+            {
+                restore();
                 throw new InvalidOperationException(
-                    $"Service '{pair.Value.Name}' is already registered in the destination realm.");
+                    $"Service '{entry.Name}' is already registered in the destination realm.");
+            }
         }
 
-        foreach (var group in observed.Where(item =>
-                     !ReferenceEquals(item.Before, _runtime.Resolve(item.Fiber.Context, item.Name, true)))
-                 .GroupBy(item => item.Fiber))
+        _runtime.Services.Clear();
+        foreach (var pair in destinations)
+            _runtime.Services.Add(pair.Key, pair.Value);
+
+        foreach (var group in observed
+                     .Where(item =>
+                         !ReferenceEquals(item.Before, _runtime.Resolve(item.Fiber.Context, item.Name, true)))
+                     .GroupBy(item => item.Fiber))
         {
             foreach (var item in group)
                 group.Key.CheckImpl(item.Name);
@@ -323,11 +338,10 @@ public sealed class RegistryService(Context context)
         bool removed = false;
         await context.RunAsync(async _ =>
         {
-            if (Get(plugin) is not { } runtime)
+            if (!context._runtime.Plugins.Remove(plugin.Identity, out var runtime))
                 return;
             removed = true;
-            foreach (var fiber in runtime.Fibers.ToArray())
-                await fiber.DisposeAsync();
+            await Task.WhenAll(runtime.Fibers.ToArray().Select(fiber => fiber.DisposeAsync().AsTask()));
         });
         return removed;
     }

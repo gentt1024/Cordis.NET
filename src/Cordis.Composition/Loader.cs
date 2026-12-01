@@ -310,13 +310,22 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
     /// </summary>
     public async Task RemoveAsync(string id, bool disposing = false)
     {
-        if (!Tree.Store.Remove(id, out var entry))
+        if (!Tree.Store.TryGetValue(id, out var entry) || !ReferenceEquals(entry.Parent, this))
             return;
+        Tree.Store.Remove(id);
         entry.Removing = true;
-        if (entry.Fiber is not null)
-            await entry.Fiber.DisposeAsync();
-        if (!disposing)
-            Data.Remove(entry.Options);
+        var options = entry.Options;
+        var cleanup = entry.Fiber?.DisposeAsync().AsTask() ?? Task.CompletedTask;
+        try
+        {
+            if (!disposing)
+                Data.Remove(options);
+            Context.Emit("loader/partial-dispose", entry, options, false);
+        }
+        finally
+        {
+            await cleanup;
+        }
     }
 
     /// <summary>
@@ -327,16 +336,23 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
         {
             var old = Data.ToArray();
             Data = data;
-            var ids = data.Select(row => row.Id).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
+            var changes = new Dictionary<string, EntryOptions?>(StringComparer.Ordinal);
             foreach (var row in old)
-                if (!ids.Contains(row.Id))
-                    await RemoveAsync(row.Id);
+                changes[row.Id] = null;
+            foreach (var row in data)
+                changes[Tree.EnsureId(row)] = row;
             await Task.WhenAll(
-                data.Select(async row =>
+                changes.Select(async pair =>
                 {
+                    if (pair.Value is null)
+                    {
+                        await RemoveAsync(pair.Key);
+                        return;
+                    }
+
                     try
                     {
-                        await CreateAsync(row);
+                        await CreateAsync(pair.Value);
                     }
                     catch (Exception error)
                     {
@@ -348,11 +364,7 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
     /// <summary>
     /// Stops async.
     /// </summary>
-    public async Task StopAsync()
-    {
-        foreach (var row in Data.ToArray())
-            await RemoveAsync(row.Id, true);
-    }
+    public Task StopAsync() => Task.WhenAll(Data.ToArray().Select(row => RemoveAsync(row.Id, true)));
 }
 
 /// <summary>
@@ -488,6 +500,7 @@ public sealed class Entry
         Parent = parent;
         Context = parent.Context.Extend();
         Context.Metadata[MetadataKey] = this;
+        Context.Emit("loader/entry-init", this);
     }
 
     private void PatchContext(IReadOnlyList<string> changes)
@@ -825,9 +838,11 @@ public sealed class Loader : EntryTree
                     return null;
                 if (fiber.Uid is null)
                 {
+                    bool selfDisposal = entry.Module is { } module &&
+                        context.Registry.Get(module.Plugin)?.Fibers.Contains(fiber) == true;
                     if (ReferenceEquals(entry.Fiber, fiber))
                         entry.Module = null;
-                    if (roots.Remove(fiber) && !entry.IsRemoving && !entry.Disabled &&
+                    if (roots.Remove(fiber) && selfDisposal && !entry.IsRemoving && !entry.Disabled &&
                         entry.Parent.Tree.Context.Fiber.State is not (FiberState.Unloading or FiberState.Disposed))
                     {
                         entry.Options.Disabled = true;

@@ -8,6 +8,12 @@ public sealed partial class Context : IAsyncDisposable
 {
     internal readonly Runtime _runtime;
     private Context? _scopeParent;
+
+    private Fiber? LocalFiber
+    {
+        get;
+    }
+
     private readonly Dictionary<string, object> _realms = new(StringComparer.Ordinal);
     private readonly Dictionary<string, object?> _intercepts = new(StringComparer.Ordinal);
     private Task? _disposeTask;
@@ -21,16 +27,16 @@ public sealed partial class Context : IAsyncDisposable
     {
         _runtime = new Runtime(reportError);
         Root = this;
-        Fiber = new Fiber(_runtime, this);
+        LocalFiber = new Fiber(_runtime, this);
         _runtime.Root = this;
     }
 
-    internal Context(Runtime runtime, Context parent, Fiber fiber)
+    internal Context(Runtime runtime, Context parent, Fiber? fiber = null)
     {
         _runtime = runtime;
         Root = parent.Root;
         _scopeParent = parent;
-        Fiber = fiber;
+        LocalFiber = fiber;
     }
 
     /// <summary>
@@ -44,10 +50,7 @@ public sealed partial class Context : IAsyncDisposable
     /// <summary>
     /// Gets the fiber value.
     /// </summary>
-    public Fiber Fiber
-    {
-        get;
-    }
+    public Fiber Fiber => LocalFiber ?? _scopeParent!.Fiber;
 
     /// <summary>
     /// Execute one asynchronous operation in this context's serialized execution domain.

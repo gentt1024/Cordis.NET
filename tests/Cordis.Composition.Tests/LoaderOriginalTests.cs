@@ -6,6 +6,49 @@ namespace Cordis.Composition.Tests;
 
 public sealed class LoaderOriginalTests
 {
+    [Fact]
+    public async Task RegistryWithdrawalPreservesEntrySelectionAndGroupRemovalPublishesWithdrawal()
+    {
+        await using var f = await Fixture.Start();
+        await f.Context.RunAsync(async ctx =>
+        {
+            var created = new List<Entry>();
+            var removed = new List<Entry>();
+            ctx.On(
+                "loader/entry-init",
+                (_, args) =>
+                {
+                    created.Add((Entry)args[0]!);
+                    return null;
+                });
+            ctx.On(
+                "loader/partial-dispose",
+                (_, args) =>
+                {
+                    var entry = (Entry)args[0]!;
+                    if (args[2] is false && !entry.Parent.Tree.Store.ContainsKey(entry.Id))
+                        removed.Add(entry);
+                    return null;
+                });
+            await f.Loader.Root.UpdateAsync(
+            [
+                new()
+                {
+                    Id = "row",
+                    Name = "bar"
+                }
+            ]);
+            await f.Loader.WaitAsync();
+            var row = f.Loader.Resolve("row");
+            Assert.Same(row, Assert.Single(created));
+            Assert.True(await ctx.Registry.DeleteAsync(f.Provider));
+            Assert.False(row.Disabled);
+            Assert.Same(row, f.Loader.Resolve("row"));
+            await f.Loader.Root.UpdateAsync([]);
+            Assert.Same(row, Assert.Single(removed));
+        });
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

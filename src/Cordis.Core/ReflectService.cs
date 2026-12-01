@@ -81,7 +81,7 @@ public sealed class ReflectService(Context context)
                 while (true)
                 {
                     var entry = fiber.Provisions.LastOrDefault(provision =>
-                        provision.Name == name && ReferenceEquals(provision.Context.Realm(name), realm)) ??
+                            provision.Name == name && ReferenceEquals(provision.Context.Realm(name), realm)) ??
                         fiber.Committed.GetValueOrDefault(name);
                     if (entry is not null)
                         return Trace(entry.Value);
@@ -169,7 +169,7 @@ public sealed class ReflectService(Context context)
                     throw new InvalidOperationException($"Service '{name}' is already registered.");
                 var entry = new ServiceEntry(context._runtime.NextServiceId(), name, context, value, check);
                 context._runtime.Services.Add(realm, entry);
-                context.Fiber.Provisions.Add(entry);
+                entry.Owner.Provisions.Add(entry);
                 if (context.Fiber.State == FiberState.Active)
                     context._runtime.Notify(context, name);
                 return new AsyncCleanup(async () =>
@@ -179,7 +179,7 @@ public sealed class ReflectService(Context context)
                     context._runtime.Notify(context, name);
                     await entry.WhenReleased();
                     await Task.Yield();
-                    context.Fiber.Provisions.Remove(entry);
+                    entry.Owner.Provisions.Remove(entry);
                 });
             },
             $"ctx.provide({Logger.FormatData(name)})");

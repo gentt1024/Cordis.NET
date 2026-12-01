@@ -34,7 +34,7 @@ internal sealed class Runtime
             Plugins.Add(definition.Identity, plugin);
         }
 
-        var fiber = new Fiber(this, parent, plugin.Definition, definition.Inject, ++_counter, config);
+        var fiber = new Fiber(this, parent, plugin, definition.Inject, ++_counter, config);
         plugin.MutableFibers.Add(fiber);
         fiber.AttachOwnership();
         try
@@ -59,16 +59,16 @@ internal sealed class Runtime
                 fiber.CheckImpl(name);
             fiber.Refresh();
         }
+
         return fiber;
     }
 
     internal void Remove(Fiber fiber)
     {
-        object identity = fiber.Definition!.Identity;
-        if (!Plugins.TryGetValue(identity, out PluginRuntime? plugin))
-            return;
-        plugin.MutableFibers.Remove(fiber);
-        if (plugin.Fibers.Count == 0)
+        var registration = fiber.Registration!;
+        registration.MutableFibers.Remove(fiber);
+        var identity = registration.Definition.Identity;
+        if (registration.Fibers.Count == 0 && ReferenceEquals(Plugins.GetValueOrDefault(identity), registration))
             Plugins.Remove(identity);
     }
 
@@ -85,18 +85,21 @@ internal sealed class Runtime
                 fiber.CheckImpl(name);
                 changed = true;
             }
+
             if (changed)
             {
                 fiber.Refresh();
                 affected.Add(fiber);
             }
         }
+
         foreach (string name in names)
         {
             var receiver = context.Extend();
             receiver.Filter = target => ReferenceEquals(target.Realm(name), context.Realm(name));
             context.Events.EmitWith(receiver, "internal/service", name, Resolve(context, name, false)?.Value);
         }
+
         return affected.ToArray();
     }
 
@@ -117,12 +120,21 @@ internal sealed class Runtime
 
 internal sealed class ServiceEntry(long id, string name, Context context, object? value, Func<Context, bool>? check)
 {
-    internal long Id { get; } = id;
-    internal HashSet<Fiber> Dependents { get; } = [];
+    internal long Id
+    {
+        get;
+    } = id;
+
+    internal HashSet<Fiber> Dependents
+    {
+        get;
+    } = [];
+
     private TaskCompletionSource? _released;
 
-    internal Task WhenReleased() => Dependents.Count == 0 ? Task.CompletedTask :
-        (_released ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    internal Task WhenReleased() => Dependents.Count == 0
+        ? Task.CompletedTask
+        : (_released ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
 
     internal void Release(Fiber fiber)
     {
@@ -142,7 +154,10 @@ internal sealed class ServiceEntry(long id, string name, Context context, object
         get;
     } = context;
 
-    internal Fiber Owner => Context.Fiber;
+    internal Fiber Owner
+    {
+        get;
+    } = context.Fiber;
 
     internal object? Value
     {

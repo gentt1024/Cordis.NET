@@ -23,7 +23,12 @@ public sealed class Fiber : IAsyncDisposable
     private string _epoch;
     private long _revision;
     private readonly Dictionary<string, ServiceEntry> _checked = new(StringComparer.Ordinal);
-    internal List<ServiceEntry> Provisions { get; } = [];
+
+    internal List<ServiceEntry> Provisions
+    {
+        get;
+    } = [];
+
     private Task? _inertia;
     private Exception? _error;
     private string? _failurePhase;
@@ -46,14 +51,14 @@ public sealed class Fiber : IAsyncDisposable
     internal Fiber(
         Runtime runtime,
         Context parent,
-        PluginDefinition definition,
+        PluginRuntime registration,
         IReadOnlyDictionary<string, object?> inject,
         long uid,
         object? rawConfig)
     {
         _runtime = runtime;
         _parent = parent;
-        Definition = definition;
+        Registration = registration;
         Inject = new Dictionary<string, object?>(inject);
         _uid = uid;
         _epoch = Inactive;
@@ -64,10 +69,12 @@ public sealed class Fiber : IAsyncDisposable
                 Context.AddIntercept(pair.Key, pair.Value);
     }
 
-    internal PluginDefinition? Definition
+    internal PluginRuntime? Registration
     {
         get;
     }
+
+    internal PluginDefinition? Definition => Registration?.Definition;
 
     /// <summary>
     /// Gets the inject value.
@@ -324,6 +331,7 @@ public sealed class Fiber : IAsyncDisposable
             Report(error);
             entry = null;
         }
+
         if (entry is null)
             _checked.Remove(name);
         else
@@ -334,7 +342,10 @@ public sealed class Fiber : IAsyncDisposable
     {
         if (_uid < 0 || _error is not null)
             return;
-        var bindings = new List<string> { _revision.ToString(CultureInfo.InvariantCulture) };
+        var bindings = new List<string>
+        {
+            _revision.ToString(CultureInfo.InvariantCulture)
+        };
         foreach (string name in Inject.Keys)
         {
             if (!_checked.TryGetValue(name, out var entry))
@@ -342,8 +353,10 @@ public sealed class Fiber : IAsyncDisposable
                 SetEpoch(Inactive);
                 return;
             }
+
             bindings.Add(entry.Id.ToString(CultureInfo.InvariantCulture));
         }
+
         SetEpoch(string.Join(":", bindings));
     }
 
@@ -392,6 +405,7 @@ public sealed class Fiber : IAsyncDisposable
             if (!ReferenceEquals(entry.Owner, this))
                 entry.Dependents.Add(this);
         }
+
         try
         {
             await Task.Yield();
@@ -413,6 +427,7 @@ public sealed class Fiber : IAsyncDisposable
                 _failurePhase = phase;
                 _epoch = Inactive;
             }
+
             Report(error);
         }
 
@@ -553,6 +568,7 @@ public sealed class Fiber : IAsyncDisposable
     private async Task DisposeOwnedAsync()
     {
         _uid = -1;
+        _checked.Clear();
         Context.Events.EmitContained("internal/plugin", this);
         _runtime.Remove(this);
         SetEpoch(Inactive);

@@ -45,6 +45,113 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public async Task RegistryWithdrawalStartsAllCleanupsAndKeepsReentrantRegistration()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var plugin = new Plugin<int>
+            {
+                Apply = (owner, index) => owner.Effect(() => new AsyncCleanup(async () =>
+                {
+                    if (index == 1)
+                        await release.Task;
+                    if (index == 2)
+                        entered.TrySetResult();
+                }))
+            };
+            var first = ctx.Plugin(plugin, 1);
+            var second = ctx.Plugin(plugin, 2);
+            await Task.WhenAll(first.WaitAsync(), second.WaitAsync());
+            Fiber? successor = null;
+            bool? visible = null;
+            ctx.On(
+                "internal/plugin",
+                (_, args) =>
+                {
+                    if (ReferenceEquals(args[0], first) && first.Uid is null)
+                    {
+                        visible = ctx.Registry.Has(plugin);
+                        successor = ctx.Plugin(plugin, 3);
+                    }
+
+                    return null;
+                });
+            var deletion = ctx.Registry.DeleteAsync(plugin);
+            try
+            {
+                Assert.False(visible);
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.False(deletion.IsCompleted);
+            }
+            finally
+            {
+                release.TrySetResult();
+                await deletion;
+            }
+
+            Assert.Same(successor, Assert.Single(ctx.Registry.Get(plugin)!.Fibers));
+        });
+    }
+
+    [Fact]
+    public async Task DispatchReportsParallelAndRejectsSecondWaterfallContinuation()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            var modes = new List<object?>();
+            ctx.On(
+                "internal/dispatch",
+                (_, args) =>
+                {
+                    modes.Add(args[0]);
+                    return null;
+                });
+            await ctx.ParallelAsync("event");
+            int completions = 0;
+            ctx.On(
+                "chain",
+                (evt, _) =>
+                {
+                    evt.Next();
+                    return evt.Next();
+                });
+            Assert.Throws<InvalidOperationException>(() => ctx.Events.Waterfall("chain", () => ++completions));
+            Assert.Equal(1, completions);
+            Assert.Equal(["parallel", "waterfall"], modes);
+        });
+    }
+
+    [Fact]
+    public async Task OwnIsolatedProvisionShadowsOnlyItsRealmUntilWithdrawal()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            ctx.Provide("view", "outer");
+            var consumer = ctx.Inject(
+                ["view"],
+                async owner =>
+                {
+                    var inner = owner.Isolate("view");
+                    var withdraw = inner.Reflect.Provide("view", "inner");
+                    Assert.Equal("outer", owner.Reflect.Read("view"));
+                    Assert.Equal("inner", inner.Reflect.Read("view"));
+                    var child = inner.Inject([], child => Assert.Equal("inner", child.Reflect.Read("view")));
+                    await child.WaitAsync();
+                    await withdraw.DisposeAsync();
+                    Assert.Equal("outer", inner.Reflect.Read("view"));
+                    owner.Isolate("private").Provide("private", 1);
+                    Assert.Throws<InvalidOperationException>(() => owner.Reflect.Read("private"));
+                });
+            await consumer.WaitAsync();
+        });
+    }
+
+    [Fact]
     public async Task NotificationChecksOnlyNamedDependenciesEvenWhenAnotherIsMissing()
     {
         await using var root = new Context();
@@ -52,7 +159,14 @@ public sealed class CoreTests
         {
             int checks = 0;
             ctx.Reflect.Provide("b", 2, () => ++checks > 0);
-            var consumer = ctx.Plugin(new Plugin<object?> { Inject = ["a", "b"], Apply = (_, _) => { } });
+            var consumer = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Inject = ["a", "b"],
+                    Apply = (_, _) =>
+                    {
+                    }
+                });
             Assert.Equal(1, checks);
             ctx.Provide("a", 1);
             await consumer.WaitAsync();
@@ -76,26 +190,30 @@ public sealed class CoreTests
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             object label = new();
             var service = new object();
-            var provider = ctx.Plugin(new Plugin<object?>
-            {
-                Apply = (owner, _) =>
+            var provider = ctx.Plugin(
+                new Plugin<object?>
                 {
-                    owner.Isolate("service", label).Provide("service", service);
-                    owner.Effect(() => (Action)(() => events.Add("provider")));
-                }
-            });
+                    Apply = (owner, _) =>
+                    {
+                        owner.Isolate("service", label).Provide("service", service);
+                        owner.Effect(() => (Action)(() => events.Add("provider")));
+                    }
+                });
             await provider.WaitAsync();
-            var consumer = ctx.Isolate("service", label).Plugin(new Plugin<object?>
-            {
-                Inject = ["service"],
-                Apply = (owner, _) => owner.Effect(() => new AsyncCleanup(async () =>
-                {
-                    entered.TrySetResult();
-                    await release.Task;
-                    if (ReferenceEquals(service, owner.Reflect.Read("service")))
-                        events.Add("consumer");
-                }))
-            });
+            var consumer = ctx
+                .Isolate("service", label)
+                .Plugin(
+                    new Plugin<object?>
+                    {
+                        Inject = ["service"],
+                        Apply = (owner, _) => owner.Effect(() => new AsyncCleanup(async () =>
+                        {
+                            entered.TrySetResult();
+                            await release.Task;
+                            if (ReferenceEquals(service, owner.Reflect.Read("service")))
+                                events.Add("consumer");
+                        }))
+                    });
             await consumer.WaitAsync();
             var retiring = restart ? provider.RestartAsync() : provider.DisposeAsync().AsTask();
             try
@@ -108,6 +226,7 @@ public sealed class CoreTests
                 release.TrySetResult();
                 await retiring;
             }
+
             await consumer.WaitAsync();
             Assert.Equal(["consumer", "provider"], events);
             Assert.Equal(restart ? FiberState.Active : FiberState.Pending, consumer.State);
@@ -124,19 +243,21 @@ public sealed class CoreTests
             var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             int cleaned = 0;
-            var fiber = ctx.Plugin(new Plugin<int>
-            {
-                ApplyAsync = async (owner, value) =>
-            {
-                owner.Effect(() => (Action)(() => cleaned++));
-                if (value == 1)
+            var fiber = ctx.Plugin(
+                new Plugin<int>
                 {
-                    entered.SetResult();
-                    await release.Task;
-                    throw new InvalidOperationException("obsolete activation");
-                }
-            }
-            }, 1);
+                    ApplyAsync = async (owner, value) =>
+                    {
+                        owner.Effect(() => (Action)(() => cleaned++));
+                        if (value == 1)
+                        {
+                            entered.SetResult();
+                            await release.Task;
+                            throw new InvalidOperationException("obsolete activation");
+                        }
+                    }
+                },
+                1);
             await entered.Task;
             fiber.Update(2);
             release.SetResult();
@@ -307,12 +428,14 @@ public sealed class CoreTests
             var values = new List<int>();
             object raw = new();
             var notifications = new List<object?>();
-            ctx.On("internal/service", (_, args) =>
-            {
-                if (Equals(args[0], "value"))
-                    notifications.Add(args[1]);
-                return null;
-            });
+            ctx.On(
+                "internal/service",
+                (_, args) =>
+                {
+                    if (Equals(args[0], "value"))
+                        notifications.Add(args[1]);
+                    return null;
+                });
             ctx.On(
                 "internal/config",
                 (e, args) => e.Receiver is Fiber f && f.Name == "consumer" ? f.Context.Get<int>("value") : e.Next(),
