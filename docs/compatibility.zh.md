@@ -54,7 +54,7 @@ DSH 管理端支持检查和登记本地路径。NuGet 归档检查读取包元�
 
 固定 DSH 的插件管理器以调用者当前目录解析相对来源，按顺序选中新加入的 bundle，并保留已停用依赖的状态。CLR 适配器在 profile dependencies 中保存绝对逻辑 `link:`。源码工程按配置提供经核验的构建输出，首次构建之前就可以登记。登记或移除不改作者工程的编译引用，源码文件由作者管理。
 
-NuGet 为每个安装根独立解析依赖。省略版本的 add 将最新稳定版本精确保存，显式版本投影为 NuGet 精确要求。显式 NuGet 范围保留原声明和标准锁，选中的还原图随 bundle 选择保存在 `dsh.profile.restore`。离线写入成功只报告磁盘结果。实际生效或需要重启由运行会话自己的协调过程判定。在这条 CLR 接线上，若已有映射的运行输出位置改变，需要重启。执行包构建需要明确批准。CLR 命令支持文档列出的 NuGet 操作；Web 依赖使用 pnpm，Git 来源先单独 checkout 再登记。参见[本地 CLR 构建](clr-artifacts.zh.md)和 [CLI 操作](../tools/Cordis.Cli/README.zh.md)。
+NuGet 为每个安装根独立解析依赖。省略版本的 add 将最新稳定版本精确保存，显式版本投影为 NuGet 精确要求。显式 NuGet 范围保留原声明和标准锁，选中的还原图随 bundle 选择保存在 `dsh.profile.restore`。离线写入成功只报告磁盘结果。实际生效或需要重启由运行会话自己的协调过程判定。同一本地项目、同一构建配置有新的完成输出时，运行会话可以在 profile 刷新时接管。已安装包的目录移动或逻辑来源变更仍需要重启。执行包构建需要明确批准。CLR 命令支持文档列出的 NuGet 操作；Web 依赖使用 pnpm，Git 来源先单独 checkout 再登记。参见[本地 CLR 构建](clr-artifacts.zh.md)和 [CLI 操作](../tools/Cordis.Cli/README.zh.md)。
 
 宿主提供 apply 租约时，HMR 会通知每个已成功重载的模块，即使同批后续模块失败。整批成功后才调用租约的发布回调，成功和失败都会释放租约。客户端 SDK 通过公开的管理和 access 入口传递 Connection 初始化错误。
 
@@ -184,7 +184,7 @@ S4 依据固定候选 `687f282e8625c6b8d11ff58211a90524be2e4317`，包括 app-bo
 
 原生 deployment 测试映射显式记录 S4 例外：历史用例 `U-dc7d7920be57ad34` 不再声明完整断言对应，因为 local 删除现在允许，Profile metadata 变化按 scope 判定。原始用例与源码清单保持完整，映射门禁仍执行其对应的原生后继测试。
 
-`DeploymentPackageResolver.ValidateReplacement` 检查完整 successor 而不发布。`Replace` 原子校验并发布，仅成功时清除解析缓存。Profile mapping、local name 和 linked root 可以删除；保留的 Profile mapping 可以在相同规范目录与 scope 内变更 version 或 declarer。Installation mapping 保持固定，不允许新的 local override 覆盖已发布 mapping。保留项的目录移动要求重启。删除后的 linked root 可以在另一目标重新加入，但保留链接的目标变化仍是原生重启边界。
+`DeploymentPackageResolver.ValidateReplacement` 检查完整 successor 而不发布。`Replace` 原子校验并发布，仅成功时清除解析缓存。Profile mapping、local name 和 linked root 可以删除；保留的 Profile mapping 可以在相同规范目录与 scope 内变更 version 或 declarer。Installation mapping 保持固定，不允许新的 local override 覆盖已发布 mapping。保留项的目录移动要求重启，除非 Host 提交的是同一链接项目两份完成输出之间的已准备变更。保留链接的目标改变仍需要重启。
 
 Profile 重组在旧解析代仍发布时停止已丢弃的最上层行和组，等待清理，再发布 successor 并重组新配置。发布失败时恢复原行结构与顺序，保留原始错误。清理未确认时不进行可能重叠的恢复。新选择 bundle 的行 ID 加入 required 集合，沿用既有审计规则忽略缺失和停用行；其他未改变的历史非活动条目仍作为 warning。依赖可用后，失败的 import 可以重试。
 

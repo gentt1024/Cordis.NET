@@ -22,6 +22,21 @@ An unchanged build hashes the SDK-selected inputs and verifies the retained bund
 
 Use `ClrLocalProject.QueryAsync(root, configuration)` to obtain the package ID, entry project and framework without building. Its `ResolveOutput()` verifies the last completed output for that configuration. MSBuild callers can query `CordisGetLocalOutput`. Missing or damaged output produces a diagnostic. Module completion has project scope. A launcher must check the exit status of its entire build before starting. A custom target scheduled after module completion can still fail after the module pointer has advanced.
 
+## Adopt a completed build in a running profile
+
+Give the launch its local route table and the preparation callback:
+
+```csharp
+var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
+{
+    PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync
+};
+```
+
+After a successful `dotnet build` of the same linked project and configuration, call `await session.RefreshAsync()`. Read the result for pending modules and inspect the active entries. The refresh checks the selected output and current authorization, stops the affected managed instances, publishes the route, then applies the new composition. An activation error is reported against the new generation. Fix the project, build and refresh again. A foreign live instance or a different source root can require a Host restart. File watching of the profile does not watch every local build output.
+
+Use `ClrModuleResolver.ReplaceAsync` with `Loader.ReplacePluginsAsync` when replacing code explicitly within one CLR bundle. That operation prepares the export group and attempts to restore the prior implementation and raw configuration on activation failure. Arbitrary HMR callbacks for separate bundles have independent results.
+
 ## Register a local source through a running Host
 
 Use this path for a trusted development workspace. Open the profile with the `DotnetPluginToolchain.OpenForRunAsync` overload taking a `LocalSourcePolicy`. Pass that toolchain to the management service and use `PluginManager.LocalSourceSubject` to map its authenticated caller to a stable principal. The policy workspace anchors relative input. Absolute input must also be inside that workspace. A policy can automatically admit an exclusively controlled root or decide for each exact project. The default Host exposes no online local-source authority.

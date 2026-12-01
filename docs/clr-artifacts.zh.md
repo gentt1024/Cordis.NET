@@ -22,6 +22,21 @@
 
 `ClrLocalProject.QueryAsync(root, configuration)` 查询包 ID、入口工程与目标框架，不执行构建。`ResolveOutput()` 核验该配置上一次完成的运行输出。MSBuild 调用方可查询 `CordisGetLocalOutput`。输出缺失或损坏会得到诊断。模块完成回执只覆盖该工程。启动器须等整次构建成功退出后再启动。若自定义目标安排在模块完成之后，它可能在模块指针更新后失败。
 
+## 在运行中的 profile 接管完成输出
+
+为 launch 提供本地路由表和准备回调：
+
+```csharp
+var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
+{
+    PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync
+};
+```
+
+对同一链接项目按原配置成功执行 `dotnet build` 后，调用 `await session.RefreshAsync()`，从结果读取待处理模块，并查询实际活动条目。刷新会核对选中的输出和当前授权，停止受影响的受管实例，发布路由，再应用新组合。新代激活出错时会报告该错误；修正项目后可重新构建并刷新。若有会话之外的活动实例，或逻辑来源根发生变化，可能需要重启 Host。profile 文件监听不覆盖所有本地构建的输出目录。
+
+对单个 CLR bundle 显式替换代码时，将 `ClrModuleResolver.ReplaceAsync` 与 `Loader.ReplacePluginsAsync` 配合使用。它们先准备整组导出，激活失败时尝试用原始配置恢复先前的实现。不同 bundle 单独登记的 HMR 回调各自报告结果。
+
 ## 通过运行中的 Host 登记本地源码
 
 此入口用于受信的开发工作区。用接收 `LocalSourcePolicy` 的 `DotnetPluginToolchain.OpenForRunAsync` 打开 profile，将同一个工具链交给管理服务，并用 `PluginManager.LocalSourceSubject` 从已认证的调用上下文取得稳定主体。相对路径以策略指定的工作区为基准，绝对路径也须在该工作区内。Host 可以自动放行写入者受信的独占工作区，也可以逐项目决定。默认 Host 关闭在线本地源码能力。
