@@ -141,6 +141,20 @@ public sealed class Include : EntryTree
         await Root.UpdateAsync(Patched());
     }
 
+    // File-backed replacement can select a new module with the same service name.
+    // Drain removed roots as siblings before applying that file's successor composition.
+    private Task ApplyFileCompositionAsync()
+    {
+        var rows = Patched();
+        return Context.RunAsync(async _ =>
+        {
+            var retained = rows.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+            var removed = Root.Data.Where(row => !retained.Contains(row.Id)).ToArray();
+            await Task.WhenAll(removed.Select(row => Root.RemoveAsync(row.Id)));
+            await Root.UpdateAsync(rows);
+        });
+    }
+
     /// <summary>
     /// Refreshes async.
     /// </summary>
@@ -149,7 +163,7 @@ public sealed class Include : EntryTree
         try
         {
             if (await ReadAsync())
-                await Root.UpdateAsync(Patched());
+                await ApplyFileCompositionAsync();
         }
         catch (Exception error)
         {
@@ -168,7 +182,7 @@ public sealed class Include : EntryTree
         Options = options;
         try
         {
-            await Root.UpdateAsync(Patched());
+            await ApplyFileCompositionAsync();
         }
         catch (Exception error)
         {
