@@ -7,7 +7,7 @@ namespace Cordis.Composition.Tests;
 public sealed class ConfigurationTests
 {
     [Fact]
-    public void PatchesPreserveExactIdentityAndReplacementRules()
+    public void PatchesCloneBaseAndInsertedRowsAndRespectReplacementRules()
     {
         var original = new EntryOptions
         {
@@ -19,7 +19,7 @@ public sealed class ConfigurationTests
                 ["b"] = 2
             }
         };
-        Assert.Same(original, EntryPatches.Apply([original], [])[0]);
+        Assert.NotSame(original, EntryPatches.Apply([original], [])[0]);
         var inserted = new EntryOptions
         {
             Id = "new",
@@ -49,8 +49,9 @@ public sealed class ConfigurationTests
                 }
             ]);
         Assert.NotSame(original, result[0]);
-        Assert.Same(inserted, result[1]);
-        Assert.Same(replacement, inserted.Config);
+        Assert.NotSame(inserted, result[1]);
+        Assert.Null(inserted.Config);
+        Assert.True(Data.DeepEquals(replacement, result[1].Config));
         Assert.Equal("plugin", result[0].Name);
         Assert.IsType<EntryOptions>(result[0].Config);
     }

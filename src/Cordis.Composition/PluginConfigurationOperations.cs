@@ -713,28 +713,24 @@ public sealed partial class PluginConfigurationOperations(
         IReadOnlyList<string> sources)
     {
         var layers = candidate.Composition.Layers;
-        var owned = layers
+        var bundlePatches = layers
             .Where(layer => sources.Contains(layer.Source))
-            .SelectMany(layer => PatchObjects(layer.Patches))
+            .SelectMany(layer => layer.Patches)
             .ToHashSet(ReferenceEqualityComparer.Instance);
         var basis = ConfigurationFile.ParseEntries(
             candidate.BaseText,
             Path.GetExtension(candidate.BaseSource) == ".json");
-        var composed = EntryPatches.Apply(basis, layers.SelectMany(layer => layer.Patches).ToList());
+        var owned = new HashSet<EntryOptions>(ReferenceEqualityComparer.Instance);
+        var composed = EntryPatches.Apply(
+            basis,
+            layers.SelectMany(layer => layer.Patches).ToList(),
+            null,
+            (patch, rows) =>
+            {
+                if (bundlePatches.Contains(patch))
+                    owned.UnionWith(Flatten(rows));
+            });
         return Flatten(composed).Where(owned.Contains);
-    }
-
-    private static IEnumerable<EntryOptions> PatchObjects(object? value)
-    {
-        if (value is EntryOptions row)
-        {
-            yield return row;
-            foreach (var child in row.Values.SelectMany(PatchObjects))
-                yield return child;
-        }
-        else if (value is IEnumerable<object?> values)
-            foreach (var child in values.SelectMany(PatchObjects))
-                yield return child;
     }
 
     private static IEnumerable<EntryOptions> InsertedRows(IEnumerable<EntryOptions> patches) =>

@@ -312,15 +312,21 @@ public static class EntryPatches
 {
     private static string Quote(string text) => ConfigurationFile.Write(text, true).Trim();
 
-    /// <summary>Applies the pinned Include algorithm, including inserted-node aliasing.</summary>
+    /// <summary>Apply ordered patches to a private copy of the file rows and inserted subtrees.</summary>
     public static List<EntryOptions> Apply(
         IReadOnlyList<EntryOptions> data,
         IReadOnlyList<EntryOptions>? patches,
-        Action<string>? warn = null)
+        Action<string>? warn = null) => Apply(data, patches, warn, null);
+
+    internal static List<EntryOptions> Apply(
+        IReadOnlyList<EntryOptions> data,
+        IReadOnlyList<EntryOptions>? patches,
+        Action<string>? warn,
+        Action<EntryOptions, List<EntryOptions>>? onPatchRows)
     {
-        if (patches is null || patches.Count == 0)
-            return [.. data];
         var result = Data.Entries(Data.Clone(data));
+        if (patches is null || patches.Count == 0)
+            return result;
         var index = new Dictionary<string, EntryOptions>(StringComparer.Ordinal);
 
         void Index(IEnumerable<EntryOptions> rows)
@@ -355,7 +361,7 @@ public static class EntryPatches
                     }
                 }
 
-                var inserted = Data.Entries(insertion);
+                var inserted = Data.Entries(Data.Clone(insertion));
                 if (target is null)
                     result.AddRange(inserted);
                 else
@@ -365,6 +371,7 @@ public static class EntryPatches
                     target.Config = children;
                 }
 
+                onPatchRows?.Invoke(patch, inserted);
                 Index(inserted);
                 continue;
             }
@@ -391,6 +398,8 @@ public static class EntryPatches
             foreach (var pair in patch)
                 if (pair.Key is not ("id" or "name" or "insert"))
                     existing[pair.Key] = pair.Value;
+            if (onPatchRows is not null && existing.Group && patch.Config is IEnumerable<object?>)
+                onPatchRows(patch, Data.Entries(existing.Config));
         }
 
         return result;
