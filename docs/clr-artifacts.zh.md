@@ -18,6 +18,8 @@
 
 运行 `dotnet build -c Debug`，或在 IDE 中选择同一配置。完成目标收集 SDK 运行文件、SDK 生成的独立 PDB、deps 文件、私有依赖、模型和已声明的 Web 输出。其他资产用 `CordisLocalFile` 声明，并设置相对 `TargetPath`。将必须成功的生成步骤列入 `CordisLocalOutputDependsOn`，这样生成失败就不会发布该模块的新输出。纯 CLR 工程只需要 .NET SDK。
 
+无修改构建也会计算 SDK 选定输入的哈希，并在复用前核验现有目录。内容身份相同时保留完成指针，只有新身份需要复制文件。如果该目录损坏，先停止所有使用它的消费者，移除损坏的那一代，再用相同配置构建以重新生成。.NET SDK 在 MSBuild 进程内完成这些步骤，桌面版 Visual Studio MSBuild 通过 `dotnet` 调用同一工具。
+
 `ClrLocalProject.QueryAsync(root, configuration)` 查询包 ID、入口工程与目标框架，不执行构建。`ResolveOutput()` 核验该配置上一次完成的运行输出。MSBuild 调用方可查询 `CordisGetLocalOutput`。输出缺失或损坏会得到诊断。模块完成回执只覆盖该工程。启动器须等整次构建成功退出后再启动。若自定义目标安排在模块完成之后，它可能在模块指针更新后失败。
 
 ## 通过运行中的 Host 登记本地源码

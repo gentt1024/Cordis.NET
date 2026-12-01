@@ -41,7 +41,7 @@
     <WriteLinesToFile File="$(IntermediateOutputPath)cordis-local-files.txt"
                       Lines="@(_CordisLocalInputs->'%(FullPath)|%(RelativePath)')" Overwrite="true" Encoding="UTF-8" WriteOnlyWhenDifferent="true" />
     <ItemGroup><FileWrites Include="$(IntermediateOutputPath)cordis-local-files.txt" /></ItemGroup>
-    <CompleteLocalOutput Condition="'$(MSBuildRuntimeType)' == 'Core'"
+    <Cordis.Clr.Build.CompleteLocalOutput Condition="'$(MSBuildRuntimeType)' == 'Core'"
                          Project="$(MSBuildProjectFullPath)" Declaration="$(_CordisPluginDeclaration)"
                          Configuration="$(Configuration)" Framework="$(TargetFramework)" Runtime="$(RuntimeIdentifier)"
                          PackageId="$(PackageId)" Version="$(Version)" AssemblyFile="$(TargetFileName)"

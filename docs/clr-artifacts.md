@@ -18,6 +18,8 @@ Use the development version of Cordis.NET.Clr. Place `cordis.plugin.json` next t
 
 Run `dotnet build -c Debug` or select the same configuration in your IDE. The completion target collects the SDK runtime files, any external PDB produced by the SDK, the deps file, private dependencies, model and declared Web output. Include other assets with `CordisLocalFile` and a relative `TargetPath`. List required producer targets in `CordisLocalOutputDependsOn` so a failed producer prevents publication. A pure CLR project needs only the .NET SDK.
 
+An unchanged build hashes the SDK-selected inputs and verifies the retained bundle before reusing it. It leaves the completion pointer in place and copies files only for a new content identity. If the retained directory is damaged, stop all consumers of that directory, remove the damaged generation, and rebuild the same configuration to recreate it. The .NET SDK runs completion inside MSBuild. Desktop Visual Studio MSBuild invokes the same completion tool through `dotnet`.
+
 Use `ClrLocalProject.QueryAsync(root, configuration)` to obtain the package ID, entry project and framework without building. Its `ResolveOutput()` verifies the last completed output for that configuration. MSBuild callers can query `CordisGetLocalOutput`. Missing or damaged output produces a diagnostic. Module completion has project scope. A launcher must check the exit status of its entire build before starting. A custom target scheduled after module completion can still fail after the module pointer has advanced.
 
 ## Register a local source through a running Host
