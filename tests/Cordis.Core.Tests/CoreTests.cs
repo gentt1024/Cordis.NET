@@ -438,7 +438,7 @@ public sealed class CoreTests
                 });
             ctx.On(
                 "internal/config",
-                (e, args) => e.Receiver is Fiber f && f.Name == "consumer" ? f.Context.Get<int>("value") : e.Next(),
+                (e, args) => args[0] is Fiber f && f.Name == "consumer" ? f.Context.Get<int>("value") : e.Next(),
                 new(Global: true));
             var consumer = ctx.Plugin(
                 new Plugin<int>
@@ -543,12 +543,12 @@ public sealed class CoreTests
                 1);
             await fiber.WaitAsync();
             Assert.Throws<ConfigurationValidationException>(() => fiber.Update(-1));
-            Assert.Equal(-1, fiber.RawConfig);
+            Assert.Equal(1, fiber.RawConfig);
             Assert.Equal(1, fiber.Config);
             fiber.Update(9);
             await fiber.WaitAsync();
             Assert.Equal(9, fiber.RawConfig);
-            Assert.Equal(1, fiber.Config);
+            Assert.Equal(9, fiber.EffectiveConfig);
             Assert.Equal([1], values);
             fiber.Update(2);
             await fiber.WaitAsync();

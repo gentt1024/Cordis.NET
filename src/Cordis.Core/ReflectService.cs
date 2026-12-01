@@ -174,9 +174,9 @@ public sealed class ReflectService(Context context)
                     context._runtime.Notify(context, name);
                 return new AsyncCleanup(async () =>
                 {
-                    if (ReferenceEquals(context._runtime.Resolve(context, name, false), entry))
-                        context._runtime.Services.Remove(context.Realm(name));
-                    context._runtime.Notify(context, name);
+                    if (ReferenceEquals(context._runtime.Services.GetValueOrDefault(entry.Realm), entry))
+                        context._runtime.Services.Remove(entry.Realm);
+                    context._runtime.Notify(context.Isolate(name, entry.Realm), name);
                     await entry.WhenReleased();
                     // During fiber unload, sibling child cleanup can still read an inherited provision.
                     // An explicit withdrawal on a live fiber can complete inline once it has no dependents.

@@ -308,7 +308,7 @@ public sealed class EventsService(Context context)
         return hook.Handler(new(reflect.Trace(receiver), next), args.Select(reflect.Trace).ToArray());
     }
 
-    private static async Task<object?> AwaitResult(object? value)
+    internal static async Task<object?> AwaitResult(object? value)
     {
         if (value is Task<object?> result)
             return await result;

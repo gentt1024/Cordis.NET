@@ -29,6 +29,10 @@ public sealed partial class Context : IAsyncDisposable
         Root = this;
         LocalFiber = new Fiber(_runtime, this);
         _runtime.Root = this;
+        _runtime.Hooks["internal/config"] =
+        [
+            new(this, (evt, args) => ((Fiber)args[0]!).ResolveDeclaredConfig(evt.Next()), new())
+        ];
     }
 
     internal Context(Runtime runtime, Context parent, Fiber? fiber = null)
@@ -68,12 +72,7 @@ public sealed partial class Context : IAsyncDisposable
     }
 
     /// <summary>Register immediately; WaitAsync observes current settlement, not eventual readiness.</summary>
-    public Fiber Plugin<T>(Plugin<T> plugin, object? configuration = null)
-    {
-        VerifyAccess();
-        ArgumentNullException.ThrowIfNull(plugin);
-        return _runtime.Register(this, plugin.Capture(), configuration);
-    }
+    public Fiber Plugin<T>(Plugin<T> plugin, object? configuration = null) => Plugin((IPlugin)plugin, configuration);
 
     /// <summary>Create a child plugin whose lifecycle follows these required services.</summary>
     public Fiber Inject(IReadOnlyList<string> dependencies, Action<Context> callback)

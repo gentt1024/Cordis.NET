@@ -25,16 +25,25 @@ internal sealed class Runtime
         Root.Logger.Error(error);
     }
 
-    internal Fiber Register(Context parent, PluginDefinition definition, object? config)
+    internal Fiber Register(Context parent, IPlugin author, object? config)
     {
         parent.Fiber.AssertCanCreateEffect();
-        if (!Plugins.TryGetValue(definition.Identity, out PluginRuntime? plugin))
+        var identity = author.Identity;
+        var inject = author.Dependencies;
+        if (!Plugins.TryGetValue(identity, out PluginRuntime? plugin))
         {
-            plugin = new PluginRuntime(definition);
-            Plugins.Add(definition.Identity, plugin);
+            var captured = (author as IConfigurationPlugin)?.CaptureConfiguration();
+            plugin = new PluginRuntime(
+                new(
+                    identity,
+                    author.Name,
+                    captured?.Validate ?? author.ResolveConfig,
+                    author.ApplyAsync,
+                    captured?.Schema));
+            Plugins.Add(identity, plugin);
         }
 
-        var fiber = new Fiber(this, parent, plugin, definition.Inject, ++_counter, config);
+        var fiber = new Fiber(this, parent, plugin, inject, ++_counter, config);
         plugin.MutableFibers.Add(fiber);
         fiber.AttachOwnership();
         try
@@ -72,7 +81,10 @@ internal sealed class Runtime
             Plugins.Remove(identity);
     }
 
-    internal Fiber[] Notify(Context context, params string[] names)
+    internal Fiber[] Notify(Context context, params string[] names) =>
+        Notify(context, names, (target, name) => ReferenceEquals(target.Realm(name), context.Realm(name)));
+
+    internal Fiber[] Notify(Context context, string[] names, Func<Context, string, bool> filter)
     {
         var affected = new List<Fiber>();
         foreach (var fiber in Plugins.Values.SelectMany(plugin => plugin.Fibers).ToArray())
@@ -80,7 +92,7 @@ internal sealed class Runtime
             bool changed = false;
             foreach (string name in names)
             {
-                if (!fiber.Inject.ContainsKey(name) || !ReferenceEquals(fiber.Context.Realm(name), context.Realm(name)))
+                if (!fiber.Inject.ContainsKey(name) || !filter(fiber.Context, name))
                     continue;
                 fiber.CheckImpl(name);
                 changed = true;
@@ -96,7 +108,7 @@ internal sealed class Runtime
         foreach (string name in names)
         {
             var receiver = context.Extend();
-            receiver.Filter = target => ReferenceEquals(target.Realm(name), context.Realm(name));
+            receiver.Filter = target => filter(target, name);
             context.Events.EmitWith(receiver, "internal/service", name, Resolve(context, name, false)?.Value);
         }
 
@@ -106,8 +118,8 @@ internal sealed class Runtime
     internal void NotifyOwner(Fiber owner)
     {
         foreach (var entry in owner.Provisions.ToArray())
-            if (ReferenceEquals(Resolve(entry.Context, entry.Name, false), entry))
-                Notify(entry.Context, entry.Name);
+            if (ReferenceEquals(Services.GetValueOrDefault(entry.Realm), entry))
+                Notify(entry.Context.Isolate(entry.Name, entry.Realm), entry.Name);
     }
 
     internal ServiceEntry? Resolve(Context context, string name, bool strict)
@@ -120,6 +132,13 @@ internal sealed class Runtime
 
 internal sealed class ServiceEntry(long id, string name, Context context, object? value, Func<Context, bool>? check)
 {
+    // The registered slot can differ from the provider's current scope after a blocked move.
+    internal object Realm
+    {
+        get;
+        set;
+    } = context.Realm(name);
+
     internal long Id
     {
         get;

@@ -64,67 +64,60 @@ public sealed class Plugin<T> : IPlugin, IConfigurationPlugin
         init;
     }
 
-    object IPlugin.Identity => (object?)Apply ?? (object?)ApplyAsync ?? ApplyEffect!;
+    object IPlugin.Identity
+    {
+        get
+        {
+            if ((Apply is null ? 0 : 1) + (ApplyAsync is null ? 0 : 1) + (ApplyEffect is null ? 0 : 1) != 1)
+                throw new ArgumentException("Specify exactly one of Apply, ApplyAsync and ApplyEffect.");
+            return (object?)Apply ?? (object?)ApplyAsync ?? ApplyEffect!;
+        }
+    }
 
-    IReadOnlyDictionary<string, object?> IPlugin.Dependencies =>
-        Inject
-            .Distinct(StringComparer.Ordinal)
-            .Select(name => KeyValuePair.Create(name, (object?)null))
-            .Concat(InjectConfig)
-            .GroupBy(pair => pair.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
+    IReadOnlyDictionary<string, object?> IPlugin.Dependencies
+    {
+        get
+        {
+            ArgumentNullException.ThrowIfNull(Inject);
+            var inject = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var name in Inject)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(name);
+                inject[name] = null;
+            }
+
+            foreach (var (name, config) in InjectConfig)
+                inject[name] = config;
+            return inject;
+        }
+    }
 
     object? IPlugin.ResolveConfig(object? raw) =>
-        (Config ?? Configuration?.Validator) is { } validate ? validate(raw).GetValue() : (T)raw!;
+        Configuration is { } declaration
+            ? declaration.CapturePluginConfiguration(Config).Validate(raw)
+            : Config is { } validate
+                ? validate(raw).GetValue()
+                : (T)raw!;
 
-    Task IPlugin.ApplyAsync(Context ctx, object? config) => Capture().Apply(ctx, config);
+    Task IPlugin.ApplyAsync(Context ctx, object? config)
+    {
+        if (Apply is not null)
+            Apply(ctx, (T)config!);
+        else if (ApplyEffect is not null)
+            ctx.Effect(() => ApplyEffect(ctx, (T)config!)!);
+        else
+            return ApplyAsync!(ctx, (T)config!) ??
+                throw new InvalidOperationException("ApplyAsync returned a null Task.");
+        return Task.CompletedTask;
+    }
 
     PluginConfiguration? IConfigurationPlugin.CaptureConfiguration() =>
         Configuration?.CapturePluginConfiguration(Config);
-
-    internal PluginDefinition Capture()
-    {
-        if ((Apply is null ? 0 : 1) + (ApplyAsync is null ? 0 : 1) + (ApplyEffect is null ? 0 : 1) != 1)
-            throw new ArgumentException("Specify exactly one of Apply, ApplyAsync and ApplyEffect.");
-        ArgumentNullException.ThrowIfNull(Inject);
-        string[] inject = Inject.ToArray();
-        foreach (string name in inject)
-            ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        Action<Context, T>? sync = Apply;
-        Func<Context, T, Task>? async = ApplyAsync;
-        if (Config is not null && Configuration is not null && !Config.Equals(Configuration.Validator))
-            throw new ArgumentException("Configuration must describe the same validator as Config.");
-        Func<object?, ConfigResult<T>>? validate = Config ?? Configuration?.Validator;
-        return new PluginDefinition(
-            (object?)sync ?? (object?)async ?? ApplyEffect!,
-            Name,
-            ((IPlugin)this).Dependencies,
-            raw => validate is null ? (T)raw! : validate(raw).GetValue(),
-            (ctx, value) =>
-            {
-                if (sync is not null)
-                {
-                    sync(ctx, (T)value!);
-                    return Task.CompletedTask;
-                }
-
-                if (ApplyEffect is not null)
-                {
-                    ctx.Effect(() => ApplyEffect(ctx, (T)value!)!);
-                    return Task.CompletedTask;
-                }
-
-                return async!(ctx, (T)value!) ??
-                    throw new InvalidOperationException("ApplyAsync returned a null Task.");
-            },
-            Configuration?.Capture());
-    }
 }
 
 internal sealed record PluginDefinition(
     object Identity,
     string? Name,
-    IReadOnlyDictionary<string, object?> Inject,
     Func<object?, object?> ResolveConfig,
     Func<Context, object?, Task> Apply,
     CapturedConfigSchema? Configuration = null);

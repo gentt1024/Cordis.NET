@@ -113,72 +113,109 @@ public sealed partial class Context
     public void Reparent(Context parent)
     {
         VerifyAccess();
-        if (!ReferenceEquals(parent.Root, Root))
-            throw new ArgumentException("Contexts must share a root.", nameof(parent));
-        for (var ancestor = parent;ancestor is not null;ancestor = ancestor._scopeParent)
-            if (ReferenceEquals(ancestor, this))
-                throw new ArgumentException("Context ancestry cannot contain a cycle.", nameof(parent));
-        if (!ReferenceEquals(_scopeParent, parent))
-        {
-            var previous = _scopeParent;
-            RebindRealms(() => _scopeParent = parent, () => _scopeParent = previous);
-        }
+        ArgumentNullException.ThrowIfNull(parent);
+        ChangeScope(parent, _realms)?.Invoke();
     }
 
-    /// <summary>
-    /// Sets isolations.
-    /// </summary>
+    /// <summary>Replace the isolation labels declared on this context.</summary>
     public void SetIsolations(IReadOnlyDictionary<string, object> realms)
     {
         VerifyAccess();
-        if (realms.Count == _realms.Count && realms.All(pair =>
-                _realms.TryGetValue(pair.Key, out var current) && ReferenceEquals(current, pair.Value)))
-            return;
-        var previous = new Dictionary<string, object>(_realms, StringComparer.Ordinal);
-
-        void Assign(IReadOnlyDictionary<string, object> values)
-        {
-            _realms.Clear();
-            foreach (var pair in values)
-                _realms[pair.Key] = pair.Value;
-        }
-
-        RebindRealms(() => Assign(realms), () => Assign(previous));
+        ChangeScope(_scopeParent, realms)?.Invoke();
     }
 
-    private void RebindRealms(Action mutation, Action restore)
+    // Loader changes the parent and local labels in one turn. Its config update
+    // runs against that scope before provisions migrate and dependents are notified.
+    internal Action? ChangeScope(Context? parent, IReadOnlyDictionary<string, object> realms)
     {
-        var bindings = _runtime.Services.ToArray();
-        var observed = _runtime
-            .Plugins.Values.SelectMany(plugin => plugin.Fibers)
-            .SelectMany(fiber => fiber.Inject.Keys.Select(name =>
-                (Fiber: fiber, Name: name, Before: _runtime.Resolve(fiber.Context, name, true))))
-            .ToArray();
-        mutation();
-        var destinations = new Dictionary<object, ServiceEntry>(ReferenceEqualityComparer.Instance);
-        foreach (var entry in bindings.Select(pair => pair.Value))
+        if (parent is not null && !ReferenceEquals(parent.Root, Root))
+            throw new ArgumentException("Contexts must share a root.", nameof(parent));
+        var reparent = !ReferenceEquals(_scopeParent, parent);
+        if (reparent)
+            for (var ancestor = parent;ancestor is not null;ancestor = ancestor._scopeParent)
+                if (ReferenceEquals(ancestor, this))
+                    throw new ArgumentException("Context ancestry cannot contain a cycle.", nameof(parent));
+
+        var changeLabels = !ReferenceEquals(_realms, realms) && (realms.Count != _realms.Count || realms.Any(pair =>
+            !_realms.TryGetValue(pair.Key, out var previous) || !ReferenceEquals(previous, pair.Value)));
+        if (!reparent && !changeLabels)
+            return null;
+
+        var names = new HashSet<string>(_realms.Keys, StringComparer.Ordinal);
+        names.UnionWith(realms.Keys);
+        if (reparent)
         {
-            if (!destinations.TryAdd(entry.Context.Realm(entry.Name), entry))
+            // A move can also change labels inherited from either group.
+            for (var scope = _scopeParent;scope?._scopeParent is not null;scope = scope._scopeParent)
+                names.UnionWith(scope._realms.Keys);
+            for (var scope = parent;scope?._scopeParent is not null;scope = scope._scopeParent)
+                names.UnionWith(scope._realms.Keys);
+        }
+
+        var previousRealms = names.ToDictionary(name => name, Realm, StringComparer.Ordinal);
+        _scopeParent = parent;
+        if (changeLabels)
+        {
+            _realms.Clear();
+            foreach (var pair in realms)
+                _realms.Add(pair.Key, pair.Value);
+        }
+
+        // A nested isolation owns its service scope even when it names the same label.
+        bool Inside(Context scope, string name)
+        {
+            for (Context? current = scope;current is not null;current = current._scopeParent)
             {
-                restore();
-                throw new InvalidOperationException(
-                    $"Service '{entry.Name}' is already registered in the destination realm.");
+                if (ReferenceEquals(current, this))
+                    return true;
+                if (current._realms.ContainsKey(name))
+                    break;
             }
+
+            return false;
         }
 
-        _runtime.Services.Clear();
-        foreach (var pair in destinations)
-            _runtime.Services.Add(pair.Key, pair.Value);
-
-        foreach (var group in observed
-                     .Where(item =>
-                         !ReferenceEquals(item.Before, _runtime.Resolve(item.Fiber.Context, item.Name, true)))
-                     .GroupBy(item => item.Fiber))
+        var changes = new Dictionary<string, (object Old, object New, ServiceEntry? Source, bool Inside)>();
+        foreach (var (name, oldRealm) in previousRealms)
         {
-            foreach (var item in group)
-                group.Key.CheckImpl(item.Name);
-            group.Key.Refresh();
+            var newRealm = Realm(name);
+            if (ReferenceEquals(oldRealm, newRealm))
+                continue;
+            var source = _runtime.Services.GetValueOrDefault(oldRealm);
+            var target = _runtime.Services.GetValueOrDefault(newRealm);
+            if (source is null && target is null)
+                continue;
+            var movesWithScope = (source is null || Inside(source.Context, name)) &&
+                (target is null || Inside(target.Context, name));
+            changes.Add(name, (oldRealm, newRealm, source, movesWithScope));
         }
+
+        if (changes.Count == 0)
+            return null;
+        return () =>
+        {
+            foreach (var change in changes.Values)
+            {
+                if (change.Inside && change.Source is { } source &&
+                    ReferenceEquals(_runtime.Services.GetValueOrDefault(change.Old), source) &&
+                    _runtime.Services.TryAdd(change.New, source))
+                {
+                    _runtime.Services.Remove(change.Old);
+                    source.Realm = change.New;
+                }
+            }
+
+            _runtime.Notify(
+                Root,
+                changes.Keys.ToArray(),
+                (context, name) =>
+                {
+                    var change = changes[name];
+                    var realm = context.Realm(name);
+                    return (ReferenceEquals(realm, change.Old) || ReferenceEquals(realm, change.New)) &&
+                        Inside(context, name) != change.Inside;
+                });
+        };
     }
 
     /// <summary>
@@ -223,17 +260,7 @@ public sealed partial class Context
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(plugin);
-        var captured = (plugin as IConfigurationPlugin)?.CaptureConfiguration();
-        return _runtime.Register(
-            this,
-            new PluginDefinition(
-                plugin.Identity,
-                plugin.Name,
-                plugin.Dependencies,
-                captured?.Validate ?? plugin.ResolveConfig,
-                plugin.ApplyAsync,
-                captured?.Schema),
-            configuration);
+        return _runtime.Register(this, plugin, configuration);
     }
 
     /// <summary>

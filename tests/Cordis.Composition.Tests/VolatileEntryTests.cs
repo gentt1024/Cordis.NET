@@ -67,7 +67,9 @@ public sealed class VolatileEntryTests
                         notices++;
                         Assert.Equal(2, reference.Value);
                         Assert.IsType<Context>(evt.Receiver);
-                        Assert.NotEmpty(Assert.IsAssignableFrom<IEnumerable<string>>(args[0]));
+                        Assert.Equal(
+                            ["limit"],
+                            Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<IReadOnlyList<string>>>(args[0])));
                         return null;
                     });
             });
