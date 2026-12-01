@@ -438,6 +438,7 @@ public static class ConfigurationFile
     private static object? SerializedValue(object? value) => value switch
     {
         IncludeOptions include => IncludeData(include),
+        JsExpression expression => expression,
         IReadOnlyDictionary<string, object?> map when value is not IDictionary<string, object?> =>
             new EntryOptions(map),
         _ => value

@@ -245,8 +245,8 @@ public static class Data
 
     private static object? Clone(object? value, Dictionary<object, object> seen)
     {
-        if (value is null)
-            return null;
+        if (value is null or JsExpression)
+            return value;
         if (seen.TryGetValue(value, out var existing))
             return existing;
         if (value is IDictionary<string, object?> or IReadOnlyDictionary<string, object?>)
