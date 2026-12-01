@@ -43,7 +43,7 @@ public sealed record ConfigurationUnset(IReadOnlyList<string> Path) : Configurat
 
 public sealed partial class PluginConfigurationOperations
 {
-    /// <summary>Read the mounted entry and its current source revision inside the existing management queue.</summary>
+    /// <summary>Refresh and read a detached data-object configuration inside the existing management queue.</summary>
     public async Task<ConfigurationSnapshot> ReadConfigurationAsync(
         string entryId,
         CancellationToken cancellationToken = default)
@@ -52,6 +52,7 @@ public sealed partial class PluginConfigurationOperations
         await ConfigurationTransactionAsync(
             async () =>
             {
+                await ReloadAsync(null);
                 var layers = (await ProfileComposition.RefreshAsync(launch)).Layers;
                 await include.Context.RunAsync(_ =>
                 {

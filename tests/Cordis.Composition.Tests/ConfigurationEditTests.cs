@@ -605,8 +605,6 @@ public sealed class ConfigurationEditTests
                 new(Global: true));
             return Task.CompletedTask;
         });
-        await fixture.Operations.ReadConfigurationAsync("root:worker");
-        await fixture.Operations.ReadConfigurationSchemasAsync("root:worker");
         var view = Assert.Single((await fixture.Forms.DescribeAsync()).Value.Namespaces);
         Assert.Equal(0, reconciliations);
         Assert.Equal(0, hookCalls);
@@ -1446,11 +1444,6 @@ public sealed class ConfigurationEditTests
         await File.WriteAllTextAsync(
             Path.Combine(fixture.Home, "cordis.patch.yml"),
             "- id: worker\n  config: { limit: 7, label: forced }\n");
-        before = await fixture.Operations.ReadConfigurationAsync("root:worker");
-        // The home edit is on disk. Reconciling it at the start of the write invalidates the mounted revision.
-        var stale = await fixture.Operations.EditConfigurationFieldAsync("root:worker", ["limit"], 8, before.Revision);
-        Assert.Equal("conflict", stale.Error);
-        Assert.False(stale.Saved);
         before = await fixture.Operations.ReadConfigurationAsync("root:worker");
         var overridden =
             await fixture.Operations.EditConfigurationFieldAsync("root:worker", ["limit"], 8, before.Revision);

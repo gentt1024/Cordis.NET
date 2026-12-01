@@ -249,11 +249,11 @@ public static class Data
             return null;
         if (seen.TryGetValue(value, out var existing))
             return existing;
-        if (value is IDictionary<string, object?> map)
+        if (value is IDictionary<string, object?> or IReadOnlyDictionary<string, object?>)
         {
             var result = new EntryOptions();
             seen[value] = result;
-            foreach (var pair in map)
+            foreach (var pair in (IEnumerable<KeyValuePair<string, object?>>)value)
                 result[pair.Key] = Clone(pair.Value, seen);
             return result;
         }
