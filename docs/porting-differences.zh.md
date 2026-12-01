@@ -19,6 +19,8 @@
 
 ## 按机制查阅历史调查
 
+**CORE-001 / CORE-002 · 源码已确认。** 在审计基点，通知 B 会令匹配的 Fiber 重新检查全部依赖，注册服务时也会在提供者进入 Active 前发通知。U0 按名称检查，同一 Fiber 最后刷新一次，仅对 Active 提供者公布新注册。此记录保留源对照，执行结果须关联到实际受测提交。 [U0 Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/vendor/cordis/src/reflect.ts) · [Fiber.Refresh](https://github.com/gentt1024/Cordis.NET/blob/1139c1309c67dfa263eaaf7c772eda1b95126535/src/Cordis.Core/Fiber.cs) · [ProvideCore](https://github.com/gentt1024/Cordis.NET/blob/1139c1309c67dfa263eaaf7c772eda1b95126535/src/Cordis.Core/ReflectService.cs)
+
 链接给出调查起点。对于 CLR 部署及工具链，上游路径可用于定位待比较的操作，约束则可能来自 .NET。BUILD-001 对应 CLR-002 的构建环节。这里的 CLIENT-001 专指客户端模块清单的来源归属，早期同名的浏览器补丁调查归入 CLIENT-004。
 
 | 编号 | 待查问题或范围 | U0 对照 | .NET 入口 |

@@ -19,6 +19,8 @@ Use a stable ID to connect an investigation with its decision. Entries in the tw
 
 ## Historical review by mechanism
 
+**CORE-001 / CORE-002 · source-confirmed.** At the audited revision, notifying B refreshes every injection on each matching Fiber, and service registration notifies before the provider reaches Active. U0 checks by name, refreshes the affected Fiber once, and announces a new registration only for an active provider. Retain this source comparison when recording later execution results. [U0 Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/vendor/cordis/src/reflect.ts) · [Fiber.Refresh](https://github.com/gentt1024/Cordis.NET/blob/1139c1309c67dfa263eaaf7c772eda1b95126535/src/Cordis.Core/Fiber.cs) · [ProvideCore](https://github.com/gentt1024/Cordis.NET/blob/1139c1309c67dfa263eaaf7c772eda1b95126535/src/Cordis.Core/ReflectService.cs)
+
 The links identify starting points for investigation. For CLR deployment and the toolchain, an upstream path may illustrate the operation being compared while the implementation constraint comes from .NET. BUILD-001 examines the build side of CLR-002. CLIENT-001 refers to roster ownership here. The earlier browser patch question belongs to CLIENT-004.
 
 | ID | Question or scope | U0 reference | .NET entry |

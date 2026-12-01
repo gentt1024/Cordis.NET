@@ -18,6 +18,8 @@ Ordinary ports and corrections to an established contract use normal PR review. 
 
 ## Review and maintain the evidence
 
+An independent reviewer derives the expected behavior from the pinned caller and original assertions, then checks the implementation, counterexample and gaps. Identify author self-review as such. For an intentional change to guarantees, public contracts or support, the maintainer records acceptance, rejection or the evidence still needed in the existing issue or PR, with the scope of the decision.
+
 For a behavior change, link the fixed upstream source, the .NET owner and the assertion that distinguishes the old behavior. If the source, its tests and the documentation disagree, describe the conflict. Say which assertions you inspected, what ran on each side, and what remains untested. Keep the identity of any adapted execution checkout with its result. The existing [validation guide](validation.md) specifies the checks.
 
 Use the [difference register](porting-differences.md) for material open questions and decisions. Keep the reasoning in the existing issue or PR and link its outcome under the same ID. Update the compatibility guide when the supported behavior changes. Revisit a decision when the upstream mechanism, platform limitation, consumer evidence or measured cost changes.
