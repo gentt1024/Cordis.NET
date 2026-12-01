@@ -157,8 +157,8 @@ public sealed partial class PluginConfigurationOperations
                 : layer)
             .ToArray();
         return Flatten(EntryPatches.Apply(baseRows, ProfileComposition.Flatten(inherited)))
-            .Single(row => row.Id == entry.Options.Id)
-            .Config;
+            .FirstOrDefault(row => row.Id == entry.Options.Id)
+            ?.Config ?? new EntryOptions();
     }
 
     private object? SettingsUser(Entry entry, IReadOnlyList<ConfigurationLayer> layers)

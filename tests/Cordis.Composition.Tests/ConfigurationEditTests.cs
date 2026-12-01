@@ -615,6 +615,23 @@ public sealed class ConfigurationEditTests
     }
 
     [Fact]
+    public async Task Settings_keeps_the_mounted_value_when_the_inherited_entry_has_disappeared_from_disk()
+    {
+        await using var fixture = await Fixture.StartAsync();
+        var before = Assert.Single((await fixture.Forms.DescribeAsync()).Value.Namespaces);
+        await File.WriteAllTextAsync(fixture.Include.Filename, "[]");
+
+        var mounted = Assert.Single((await fixture.Forms.DescribeAsync()).Value.Namespaces);
+        Assert.Equal(1, mounted.Value.GetProperty("limit").GetInt32());
+        Assert.Empty(mounted.Base!.Value.EnumerateObject());
+        Assert.Empty(mounted.User!.Value.EnumerateObject());
+        Assert.Equal(before.Revision, mounted.Revision);
+
+        await fixture.Include.RefreshAsync();
+        Assert.Empty((await fixture.Forms.DescribeAsync()).Value.Namespaces);
+    }
+
+    [Fact]
     public async Task Settings_update_replace_and_secret_parent_edits_preserve_ordinary_configuration()
     {
         var descriptor = ConfigDescriptor.Object(
