@@ -93,6 +93,22 @@ public sealed class ClrPackageReinstallTests : IDisposable
         return resolver.Unloads.ToArray();
     }
 
+    [Fact]
+    public async Task Missing_declaration_cannot_hide_a_loaded_import_or_authorize_withdrawal()
+    {
+        await using var resolver = new ClrModuleResolver();
+        using var tools = new DotnetPluginToolchain(directory, resolver, []);
+        await tools.PublishAsync(Prepare());
+        var retained = tools.Bundles["Example"];
+        var loaded = await resolver.ResolveAsync("nuget:example", Basis);
+        File.Delete(Path.Combine(retained, "cordis.plugin.json"));
+
+        Assert.Same(loaded, Assert.Single(await tools.GetLoadedModulesAsync("EXAMPLE")));
+        await Assert.ThrowsAsync<InvalidDataException>(() => tools.RemoveAsync("Example"));
+        Assert.Same(loaded, Assert.Single(await tools.GetLoadedModulesAsync("Example")));
+        Assert.Equal(retained, tools.Bundles["Example"]);
+    }
+
     [Theory]
     [InlineData("dependency.bin")]
     [InlineData("PluginDeployment.dll")]

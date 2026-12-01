@@ -17,7 +17,7 @@ internal static class BundleFiles
         JsonSerializer.Serialize(output, files);
     }
 
-    public static void Verify(string directory)
+    public static IReadOnlyDictionary<string, string> Verify(string directory)
     {
         var receipt = ReceiptPath(directory);
         if (!File.Exists(receipt))
@@ -27,10 +27,16 @@ internal static class BundleFiles
         using var input = File.OpenRead(receipt);
         var expected = JsonSerializer.Deserialize<Dictionary<string, string>>(input) ??
             throw new InvalidDataException("The deployment file receipt is invalid.");
-        var actual = ReadTree(directory);
-        if (expected.Count != actual.Count || actual.Any(item =>
-                !expected.TryGetValue(item.Key, out var hash) || hash != item.Value))
+        if (!Matches(directory, expected))
             throw new InvalidDataException("The deployment files differ from their published receipt.");
+        return expected;
+    }
+
+    public static bool Matches(string directory, IReadOnlyDictionary<string, string> expected)
+    {
+        var actual = ReadTree(directory);
+        return expected.Count == actual.Count &&
+            actual.All(item => expected.TryGetValue(item.Key, out var hash) && hash == item.Value);
     }
 
     public static void ValidateTree(string directory)

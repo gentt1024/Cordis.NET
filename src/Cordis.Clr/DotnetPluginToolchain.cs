@@ -298,9 +298,9 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
         RequireOwned(receipt, packagesDirectory);
         if (Directory.Exists(destination))
         {
-            BundleFiles.Verify(destination);
+            var retained = BundleFiles.Verify(destination);
             VerifyDeploymentIdentity(package.Name, destination);
-            if (!HasSameContents(package.Directory, destination))
+            if (!BundleFiles.Matches(package.Directory, retained))
                 throw new DeploymentRestartRequiredException(
                     "The retained immutable deployment differs from the prepared package; use another exact version.",
                     "package-moved");
@@ -365,13 +365,10 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
 
         cancellationToken.ThrowIfCancellationRequested();
         VerifyRegisteredBundle(name, route);
-        var metadata = (EntryOptions)ConfigurationFile.Parse(
-            File.ReadAllText(Path.Combine(route.Directory, "cordis.plugin.json")),
-            true)!;
-        foreach (var (subpath, _) in ReadExports(metadata))
+        foreach (var specifier in route.RegisteredSpecifiers)
         {
             // Once withdrawal begins, finish every export even if the caller cancels.
-            await resolver.RemoveAsync(ModuleName(name, subpath), CancellationToken.None);
+            await resolver.RemoveAsync(specifier, CancellationToken.None);
         }
 
         var registeredName = activeRoutes.Keys.First(existing => string.Equals(
@@ -391,36 +388,7 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
         cancellationToken.ThrowIfCancellationRequested();
         if (!activeRoutes.TryGetValue(name, out var route))
             return Task.FromResult<IReadOnlyList<ResolvedModule>>([]);
-        VerifyRegisteredBundle(name, route);
-        var metadata = (EntryOptions)ConfigurationFile.Parse(
-            File.ReadAllText(Path.Combine(route.Directory, "cordis.plugin.json")),
-            true)!;
-        return resolver.GetLoadedModulesAsync(
-            ReadExports(metadata).Select(export => ModuleName(name, export.Subpath)).ToArray(),
-            cancellationToken);
-    }
-
-    private static bool HasSameContents(string prepared, string retained)
-    {
-        BundleFiles.ValidateTree(prepared);
-        BundleFiles.ValidateTree(retained);
-        var expected = Directory
-            .GetFiles(retained, "*", SearchOption.AllDirectories)
-            .ToDictionary(file => Path.GetRelativePath(retained, file), StringComparer.Ordinal);
-        var actual = Directory.GetFiles(prepared, "*", SearchOption.AllDirectories);
-        if (expected.Count != actual.Length)
-            return false;
-        foreach (var file in actual)
-        {
-            if (!expected.TryGetValue(Path.GetRelativePath(prepared, file), out var previous))
-                return false;
-            using var first = File.OpenRead(file);
-            using var second = File.OpenRead(previous);
-            if (!SHA256.HashData(first).AsSpan().SequenceEqual(SHA256.HashData(second)))
-                return false;
-        }
-
-        return true;
+        return resolver.GetLoadedModulesAsync(route.RegisteredSpecifiers, cancellationToken);
     }
 
     private void VerifyDeploymentIdentity(string name, string directory)
@@ -447,7 +415,14 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
         CompletedLocalBuild
     }
 
-    private sealed record BundleRoute(string Directory, BundleSource Source, LocalSourceFacts? AuthorizedSource = null);
+    private sealed record BundleRoute(string Directory, BundleSource Source, LocalSourceFacts? AuthorizedSource = null)
+    {
+        public string[] RegisteredSpecifiers
+        {
+            get;
+            init;
+        } = [];
+    }
 
     // ProfileLaunch holds this live view while installs and removals update the route table.
     private sealed class BundleDirectories(Dictionary<string, BundleRoute> routes)
@@ -519,11 +494,22 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
         var metadata = (EntryOptions)ConfigurationFile.Parse(
             File.ReadAllText(Path.Combine(directory, "cordis.plugin.json")),
             true)!;
-        foreach (var (subpath, entryType) in ReadExports(metadata))
-            resolver.Register(
-                ModuleName(name, subpath),
-                new(directory, RequiredString(metadata, "assembly"), entryType));
-        activeRoutes.Add(name, route);
+        var exports = ReadExports(metadata);
+        var assembly = RequiredString(metadata, "assembly");
+        var specifiers = new List<string>(exports.Count);
+        foreach (var (subpath, entryType) in exports)
+        {
+            var specifier = ModuleName(name, subpath);
+            resolver.Register(specifier, new(directory, assembly, entryType));
+            specifiers.Add(specifier);
+        }
+
+        activeRoutes.Add(
+            name,
+            route with
+            {
+                RegisteredSpecifiers = specifiers.ToArray()
+            });
         withdrawn.Remove(name);
     }
 
