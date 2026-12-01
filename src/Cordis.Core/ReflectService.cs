@@ -178,7 +178,10 @@ public sealed class ReflectService(Context context)
                         context._runtime.Services.Remove(context.Realm(name));
                     context._runtime.Notify(context, name);
                     await entry.WhenReleased();
-                    await Task.Yield();
+                    // During fiber unload, sibling child cleanup can still read an inherited provision.
+                    // An explicit withdrawal on a live fiber can complete inline once it has no dependents.
+                    if (entry.Owner.State == FiberState.Unloading)
+                        await Task.Yield();
                     entry.Owner.Provisions.Remove(entry);
                 });
             },
