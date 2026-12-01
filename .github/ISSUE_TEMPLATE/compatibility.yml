@@ -6,22 +6,23 @@ body:
   - type: input
     id: upstream
     attributes:
-      label: Upstream file and test or symbol
-    validations:
-      required: true
+      label: Upstream revision, test or symbol (if known)
   - type: textarea
     id: counterexample
     attributes:
       label: Minimal counterexample
-      description: Show the pinned behavior and Cordis.NET result.
+      description: Give the trigger, expected and observed behavior, and the Cordis.NET version. For a source-only report, identify the paths you compared.
     validations:
       required: true
   - type: dropdown
     id: evidence
     attributes:
       label: Evidence type
+      multiple: true
       options:
         - Source inspection
+        - Consumer observation
+        - Native test execution
         - Upstream test execution
         - Differential trace
         - Assertion review
@@ -31,4 +32,4 @@ body:
     id: proposal
     attributes:
       label: Suggested disposition
-      description: Implement, adapt, or document as unsupported, with reasoning.
+      description: If known, link the existing difference ID or decision. Explain any platform constraint or support limit.

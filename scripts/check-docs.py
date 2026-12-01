@@ -11,6 +11,8 @@ PAIRS = [
     ("docs/core-concepts.md", "docs/core-concepts.zh.md"),
     ("docs/authoring.md", "docs/authoring.zh.md"),
     ("docs/compatibility.md", "docs/compatibility.zh.md"),
+    ("docs/porting.md", "docs/porting.zh.md"),
+    ("docs/porting-differences.md", "docs/porting-differences.zh.md"),
     ("docs/upstream.md", "docs/upstream.zh.md"),
     ("docs/development.md", "docs/development.zh.md"),
     ("docs/validation.md", "docs/validation.zh.md"),

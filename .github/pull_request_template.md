@@ -1,10 +1,10 @@
 ## Behavior
 
-Describe the trigger and resulting behavior. Link the relevant upstream contract or explain why it is a .NET-specific change.
+For a behavior change, link the pinned upstream caller or implementation and identify the .NET owner. Which observation distinguishes the expected behavior? For a material difference, link the decision or flag the open question. For other changes, describe their scope.
 
 ## Validation
 
-- [ ] Focused tests pass.
+- [ ] Report the checks run, their results and any relevant gaps.
 - [ ] Full verification was run, or the reason it is unnecessary is stated.
 - [ ] Public API and compatibility maps are updated when applicable.
 

@@ -6,7 +6,7 @@ Contributions to code, documentation, translation, compatibility counterexamples
 
 ## Before changing code
 
-Read [development](docs/development.md), [compatibility](docs/compatibility.md), and the relevant component map. Small, focused fixes do not need an RFC. Discuss changes to public APIs or intentional differences from the pinned behavior before implementation.
+Read [development](docs/development.md), [compatibility](docs/compatibility.md), and the relevant component map. The [porting guide](docs/porting.md) explains how to compare callers, state ownership and original assertions, and when a difference needs a decision. Small, focused fixes do not need an RFC. Discuss changes to public APIs or intentional differences from the pinned behavior before implementation.
 
 ## Validate the change
 
