@@ -33,7 +33,7 @@ var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
 };
 ```
 
-After a successful `dotnet build` of the same linked project and configuration, call `await session.RefreshAsync()`. Read the result for pending modules and inspect the active entries. The refresh checks the selected output and current authorization, stops the affected managed instances, publishes the route, then applies the new composition. An activation error is reported against the new generation. Fix the project, build and refresh again. A foreign live instance or a different source root can require a Host restart. File watching of the profile does not watch every local build output.
+After a successful `dotnet build` of the same linked project and configuration, call `await session.RefreshAsync()`. Read the result for pending modules and inspect the active entries. A Fiber retains its original `Registration` even after Registry removal, so the session can associate a cleanup error with the implementation that owned it. The refresh checks the selected output and current authorization, stops the affected managed instances, publishes the route, then applies the new composition. If an owned cleanup failed, or publishing routes failed after retirement began, the session reports the error and requires a restart. Once route publication succeeds, an activation error belongs to the new generation. Fix the project, build and refresh again. A foreign live instance or a different source root can require a Host restart. File watching of the profile does not watch every local build output.
 
 Use `ClrModuleResolver.ReplaceAsync` with `Loader.ReplacePluginsAsync` when replacing code explicitly within one CLR bundle. That operation prepares the export group and attempts to restore the prior implementation and raw configuration on activation failure. Arbitrary HMR callbacks for separate bundles have independent results.
 
@@ -83,6 +83,8 @@ Reinstallation after removal can load a new dependency closure in the same sessi
 Logical removal preserves bytes for retained references, delayed loads, Workers and other processes. PackageChange.Residuals reports retained versions, including an old live version and a version waiting for restart. It does not report physical deletion.
 
 ## Delete retained files offline
+
+For local project builds, the workspace owner can remove superseded content directories after all consumers and builds using that output root have stopped. Read the selected configuration’s `current` pointer and keep that generation. A profile withdrawal or an ALC unload observation from one Host cannot establish that a shared directory is idle. The following command applies to installed profile-owned artifacts.
 
 Stop every Host, Worker and other consumer first. Then call `DotnetPluginToolchain.DeleteRetainedArtifactAsync(profileDirectory, name, version)` or use the CLI:
 

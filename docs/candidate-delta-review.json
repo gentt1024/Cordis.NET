@@ -303,7 +303,7 @@
     "tests/Cordis.Composition.Tests/TypertRemoteInfoTests.cs": "7b317ed3034f0f64d89943824bbbb82822d6d37f88fb6476a5be0a3e25aad83a",
     "tests/Cordis.Composition.Tests/TypertResourceRegistryTests.cs": "bd6cfb90deb0c0065734b1b110ab274c81ab901d0c9708d19561e45e5f2cd941",
     "tests/Cordis.Extensions.Tests/HmrModuleTests.cs": "be5eadd6180dd6238d30577420020da298d3ba3c772010e543cf76763be747a4",
-    "tests/Cordis.Extensions.Tests/ProfileSessionDeploymentTests.cs": "a6c2b645f28a01581d69e15d388d526053ac2d0dec7bed971855606be4c5f862",
+    "tests/Cordis.Extensions.Tests/ProfileSessionDeploymentTests.cs": "986950c6937001231f335e3d78b899e596fdc4d26ba16dd3da776166c5c45a17",
     "tests/Cordis.Platform.Tests/ClrIdentityTests.cs": "fa57b4fb7bfefcf40f7f76f99758fd4804109a3110f09ee2695bcd99191421fa",
     "tests/Cordis.Platform.Tests/ClrPackageReinstallTests.cs": "d69fe40f2fb454c7acc56bda96b07176c851b96b6785f04622adc4ee88e539af",
     "tests/Cordis.Platform.Tests/ManagementTransportTests.cs": "794d62060ab69b52ba364b56f67398cabaee3ef5466002822713b6dc85001a8e",

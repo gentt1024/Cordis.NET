@@ -33,7 +33,7 @@ var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
 };
 ```
 
-对同一链接项目按原配置成功执行 `dotnet build` 后，调用 `await session.RefreshAsync()`，从结果读取待处理模块，并查询实际活动条目。刷新会核对选中的输出和当前授权，停止受影响的受管实例，发布路由，再应用新组合。新代激活出错时会报告该错误；修正项目后可重新构建并刷新。若有会话之外的活动实例，或逻辑来源根发生变化，可能需要重启 Host。profile 文件监听不覆盖所有本地构建的输出目录。
+对同一链接项目按原配置成功执行 `dotnet build` 后，调用 `await session.RefreshAsync()`，从结果读取待处理模块，并查询实际活动条目。Fiber 在 Registry 撤销后仍保留原来的 `Registration`，会话据此把清理错误归到实际拥有资源的实现。刷新会核对选中的输出和当前授权，停止受影响的受管实例，发布路由，再应用新组合。如果实例曾清理失败，或在退役后发布路由时出错，会话会报告原错误，并要求重启。路由已经发布后，激活失败属于新代；修正项目后可重新构建并刷新。若有会话之外的活动实例，或逻辑来源根发生变化，可能需要重启 Host。profile 文件监听不覆盖所有本地构建的输出目录。
 
 对单个 CLR bundle 显式替换代码时，将 `ClrModuleResolver.ReplaceAsync` 与 `Loader.ReplacePluginsAsync` 配合使用。它们先准备整组导出，激活失败时尝试用原始配置恢复先前的实现。不同 bundle 单独登记的 HMR 回调各自报告结果。
 
@@ -83,6 +83,8 @@ RemovePackageAsync 取消选择、等待自有 Fiber 结束，再移除 Profile 
 逻辑移除为保留引用、延迟加载、Worker 和其他进程保留字节。PackageChange.Residuals 报告保留版本，包括旧活动版本和等待重启的版本，不表示物理删除。
 
 ## 离线删除保留文件
+
+对于本地项目，工作区所有者可以在所有使用该输出根的消费者及构建均已退出后，删除已被取代的内容目录。先读取所选配置的 `current` 指针并保留它指向的那一代。单个 Host 撤下路由或观察到 ALC 回收，无法证明共享目录已无人使用。以下命令用于 profile 拥有的安装制品。
 
 先停止所有 Host、Worker 和其他消费者，再调用 `DotnetPluginToolchain.DeleteRetainedArtifactAsync(profileDirectory, name, version)`，或使用 CLI：
 
