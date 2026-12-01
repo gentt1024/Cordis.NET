@@ -586,7 +586,30 @@ public sealed class ConfigurationEditTests
                 ["count"] = 1
             });
         var saved = await File.ReadAllTextAsync(fixture.Patch);
+        var reconciliations = 0;
+        var hookCalls = 0;
+        fixture.Operations.ReconcileAsync = _ =>
+        {
+            reconciliations++;
+            return Task.FromResult<IReadOnlyList<EntryDiagnostic>>([]);
+        };
+        await fixture.Loader.Context.RunAsync(ctx =>
+        {
+            ctx.On(
+                "internal/config",
+                (e, _) =>
+                {
+                    hookCalls++;
+                    return e.Next();
+                },
+                new(Global: true));
+            return Task.CompletedTask;
+        });
+        await fixture.Operations.ReadConfigurationAsync("root:worker");
+        await fixture.Operations.ReadConfigurationSchemasAsync("root:worker");
         var view = Assert.Single((await fixture.Forms.DescribeAsync()).Value.Namespaces);
+        Assert.Equal(0, reconciliations);
+        Assert.Equal(0, hookCalls);
         Assert.Equal(102, view.Value.GetProperty("count").GetInt32());
         Assert.Equal(101, view.Base!.Value.GetProperty("count").GetInt32());
         Assert.Equal(2, view.User!.Value.GetProperty("count").GetInt32());
@@ -1424,6 +1447,11 @@ public sealed class ConfigurationEditTests
             Path.Combine(fixture.Home, "cordis.patch.yml"),
             "- id: worker\n  config: { limit: 7, label: forced }\n");
         before = await fixture.Operations.ReadConfigurationAsync("root:worker");
+        // The home edit is on disk. Reconciling it at the start of the write invalidates the mounted revision.
+        var stale = await fixture.Operations.EditConfigurationFieldAsync("root:worker", ["limit"], 8, before.Revision);
+        Assert.Equal("conflict", stale.Error);
+        Assert.False(stale.Saved);
+        before = await fixture.Operations.ReadConfigurationAsync("root:worker");
         var overridden =
             await fixture.Operations.EditConfigurationFieldAsync("root:worker", ["limit"], 8, before.Revision);
         Assert.Equal("overridden", overridden.Error);
@@ -1604,7 +1632,11 @@ public sealed class ConfigurationEditTests
                                     },
                                 }
                             }));
-                fixture.Include = await ApplicationBoot.MountAsync(fixture.Loader, basePath);
+                var refresh = await ProfileComposition.RefreshAsync(launch);
+                fixture.Include = await ApplicationBoot.MountAsync(
+                    fixture.Loader,
+                    basePath,
+                    ProfileComposition.Flatten(refresh.Layers));
                 await fixture.Loader.WaitAsync();
             });
             fixture.Operations = new(launch, fixture.Include)

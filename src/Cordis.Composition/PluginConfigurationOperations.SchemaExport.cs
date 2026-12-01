@@ -13,8 +13,8 @@ public sealed record ConfigurationSchemaView(
 
 public sealed partial class PluginConfigurationOperations
 {
-    /// <summary>Synchronize profile changes and export the active entry's captured declaration.</summary>
-    /// <remarks>Synchronization uses the normal lifecycle and can execute plugin code. Projection itself executes no validators or lazy builders.
+    /// <summary>Export the mounted entry's captured declaration at its current source revision.</summary>
+    /// <remarks>Reading the declaration does not reconcile the profile or execute validators or lazy builders.
     /// Defaults can contain sensitive data. Hosts must authorize this full configuration endpoint separately from redacted settings.</remarks>
     public Task<ConfigurationSchemaView> ReadConfigurationSchemasAsync(
         string entryId,
@@ -29,7 +29,6 @@ public sealed partial class PluginConfigurationOperations
         await ConfigurationTransactionAsync(
             async () =>
             {
-                await ReloadAsync(null);
                 var layers = (await ProfileComposition.RefreshAsync(launch)).Layers;
                 await include.Context.RunAsync(context =>
                 {

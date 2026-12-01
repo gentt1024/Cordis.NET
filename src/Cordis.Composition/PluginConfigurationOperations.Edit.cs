@@ -43,7 +43,7 @@ public sealed record ConfigurationUnset(IReadOnlyList<string> Path) : Configurat
 
 public sealed partial class PluginConfigurationOperations
 {
-    /// <summary>Refresh and read a detached data-object configuration inside the existing management queue.</summary>
+    /// <summary>Read the mounted entry and its current source revision inside the existing management queue.</summary>
     public async Task<ConfigurationSnapshot> ReadConfigurationAsync(
         string entryId,
         CancellationToken cancellationToken = default)
@@ -52,7 +52,6 @@ public sealed partial class PluginConfigurationOperations
         await ConfigurationTransactionAsync(
             async () =>
             {
-                await ReloadAsync(null);
                 var layers = (await ProfileComposition.RefreshAsync(launch)).Layers;
                 await include.Context.RunAsync(_ =>
                 {
@@ -202,7 +201,7 @@ public sealed partial class PluginConfigurationOperations
                                     .Range(0, edit.Path.Count + 1)
                                     .Any(count =>
                                         fiber.ConfigurationValues.ContainsKey(
-                                            DisplayPath(edit.Path.Take(count).ToArray()))));
+                                            Cordis.ConfigBinding.DisplayPath(edit.Path.Take(count).ToArray()))));
                             if (!bound || !fiber.TryPrepareConfigurationUpdate(next, out _))
                                 throw new Refusal("not-live-update");
                         }
@@ -469,19 +468,7 @@ public sealed partial class PluginConfigurationOperations
         return true;
     }
 
-    internal static string DisplayPath(IReadOnlyList<string> keys) =>
-        keys.Count switch
-        {
-            0 => "",
-            1 => keys[0],
-            _ => "/" + string.Join(
-                "/",
-                keys.Select(key =>
-                    key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal))),
-        };
 
-    // Preserve real inserts and unrelated patches as inheritance. Falsey insert values
-    // are ordinary overrides, just as in EntryPatches.Apply.
     private static List<EntryOptions> WithoutConfigurationOverride(IEnumerable<EntryOptions> patches, string id) =>
         patches
             .Select(patch =>
