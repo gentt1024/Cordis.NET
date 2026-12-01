@@ -8,6 +8,12 @@ Service notification follows the locked upstream name-specific checks and Active
 
 Registry deletion withdraws the runtime identity before notifying its fibers and starts sibling cleanups together. A listener can register the same plugin again during withdrawal. The old fibers release only their original registration. Loader preserves the saved selection on registry withdrawal. Entry removal unlinks the owned entry and emits `loader/partial-dispose` with `false` while asynchronous cleanup can still be running. Explicit deletion awaits that cleanup. A file-backed Include drains the removed root rows together before applying its successor composition, so a new module can take the service name of its predecessor. Direct group edits can start unrelated siblings during teardown. Extended contexts inherit their current parent's fiber when a Loader entry moves groups. Event observers see `parallel` for parallel delivery, and a waterfall listener can delegate once. These observations cover string event names. Candidate symbol events and asynchronous retained-instance configuration updates have separate contracts.
 
+## Development SDK and Host runtime
+
+The repository builds with SDK 10.0.114, C# 14 and AnalysisLevel 10. The public libraries ship a single `lib/net10.0` asset. Windows and Linux portable consumers run the same framework-dependent CLR deployment on both .NET 10 and .NET 11 using the producer's packages. Each run checks the selected runtime patch and reports the loaded CoreLib and TypeConverter identities.
+
+SDK 11 authoring has separate acceptance conditions. The packaged Typert compiler must bind the SDK's Roslyn assemblies, the CLI and build tools must launch under the documented runtime installation, and locked restore must accept the SDK-managed dependencies. Installing SDK 11 alongside the pinned SDK leaves repository builds on 10.0.114. A machine running only runtime 11 needs an explicit compatible tool-launch policy to start a framework-dependent net10.0 tool.
+
 ## 0.2.1-alpha.4 validation scope
 
 For this preview, Windows and Linux must consume the same Linux-built package, browser runtime and author-tool batch. macOS authoring and browser verification is deferred for this version. The default matrix for other versions includes macOS.

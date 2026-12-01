@@ -376,6 +376,8 @@ The selected fixed event workflow, reverse Context and owned-value handling use 
 
 ## Generate models and independent clients
 
+Model extraction follows the compilation reference selected by MSBuild and reads XML documentation belonging to the original resolved assembly. With a reference assembly, changes confined to a private method body can skip extraction. A changed contract or XML file invalidates it. When the SDK selects an implementation DLL, its bytes remain an input. Missing or damaged generated output is rebuilt.
+
 Author projects extract declaration facts; consumer projects select an output backend and explicit reference models. Independent consumers do not load the provider implementation. Choose the backend before applying its type and serializer limits.
 
 ### Ordinary declaration models

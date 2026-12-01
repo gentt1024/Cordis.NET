@@ -106,7 +106,7 @@ def main():
         rid = ('win-' if os.name == 'nt' else 'linux-') + architecture
         commands.extend([
             ('clr-deployment', [sys.executable, 'scripts/verify-clr-deployment.py', '--dotnet', shutil.which('dotnet') or 'dotnet',
-                                '--rid', rid, '--packages', str(packages), '--output', str(output / 'clr-deployment')]),
+                                '--dual-runtime', '--rid', rid, '--packages', str(packages), '--output', str(output / 'clr-deployment')]),
             ('clr-multi-entry', [sys.executable, 'scripts/verify-clr-multi-entry.py', '--packages', str(packages),
                                  '--output', str(output / 'clr-multi-entry')]),
         ])

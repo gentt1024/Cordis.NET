@@ -6,6 +6,10 @@ namespace DeploymentPlugin;
 
 public sealed class Entry : IClrPluginModule
 {
+    public int Value => 17;
+
+    private string ReadValue() => JsonSerializer.Serialize(Value);
+
     public IPlugin CreatePlugin() =>
         new Plugin<object?>
         {
@@ -13,7 +17,7 @@ public sealed class Entry : IClrPluginModule
             Apply = (context, _) =>
             {
                 var trace = context.Get<List<string>>("trace")!;
-                context.Provide("deployment-result", (Func<string>)(() => JsonSerializer.Serialize(17)));
+                context.Provide("deployment-result", (Func<string>)ReadValue);
                 context.Effect(() => (Action)(() => trace.Add("disposed")));
             },
         };
