@@ -32,6 +32,10 @@ public sealed class RemoteGenerator : IIncrementalGenerator
             "Cordis.Composition.RemoteServiceAttribute",
             static (node, _) => node is ClassDeclarationSyntax,
             static (syntax, _) => (INamedTypeSymbol)syntax.TargetSymbol);
+        var eventRoots = context.SyntaxProvider.ForAttributeWithMetadataName(
+            "Cordis.Composition.RemoteEventAttribute",
+            static (node, _) => node is DelegateDeclarationSyntax,
+            static (syntax, _) => SourceContractReader.MetadataName((INamedTypeSymbol)syntax.TargetSymbol)).Collect();
         var models = context
             .AdditionalTextsProvider
             .Where(static file => file.Path.EndsWith(".cordis.model.json", StringComparison.OrdinalIgnoreCase))
@@ -44,98 +48,113 @@ public sealed class RemoteGenerator : IIncrementalGenerator
         var referenceDocumentation = context
             .AdditionalTextsProvider
             .Combine(context.AnalyzerConfigOptionsProvider)
-            .Select(static (input, cancellation) =>
+            .Select(static (input, _) =>
             {
                 var (file, options) = input;
                 return options
                     .GetOptions(file)
                     .TryGetValue("build_metadata.AdditionalFiles.CordisTypertAssemblyIdentity", out var identity)
-                    ? (Identity: identity, Text: file.GetText(cancellation)?.ToString() ?? "")
-                    : (Identity: "", Text: "");
+                    ? (Identity: identity, File: file)
+                    : (Identity: "", File: file);
             })
             .Where(static input => input.Identity.Length != 0)
             .Collect();
         context.RegisterSourceOutput(
-            services
+            services.Collect().Combine(eventRoots)
                 .Combine(context.CompilationProvider)
                 .Combine(models)
                 .Combine(projectDirectory)
                 .Combine(referenceDocumentation),
             static (output, input) =>
             {
-                var ((((service, compilation), artifacts), directory), documentation) = input;
-                try
-                {
-                    var selector = service.ToDisplayString();
-                    var docs = documentation
-                        .GroupBy(value => value.Identity, StringComparer.Ordinal)
-                        .ToDictionary(
-                            group => group.Key,
-                            group => NativeXmlDocumentation.FromText(
-                                group.Key,
-                                group.Select(value => value.Text).Distinct(StringComparer.Ordinal).Single()),
-                            StringComparer.Ordinal);
-                    var authored = SourceContractReader.ReadServices(
-                        (CSharpCompilation)compilation,
-                        directory,
-                        selector,
-                        docs);
-                    var contract = DeclarationRemoteContract.Read(authored, selector).Single();
-                    var references = new List<DeclarationModelDocument>();
-                    foreach (var json in artifacts)
-                    {
-                        try
-                        {
-                            var artifact = DeclarationModelJson.Deserialize(json);
-                            references.Add(artifact);
-                            var roots = artifact
-                                .Roots.Select(id => artifact.Declarations.Single(value => value.Id == id))
-                                .Where(value => DeclarationAttributeProjection.Attribute(
-                                    value.Attributes,
-                                    "Cordis.Composition.RemoteServiceAttribute") is not null)
-                                .ToArray();
-                            var sameSource = roots.Any(value => value.Id == contract.Facts.Id);
-                            var sameKey = roots.Any(value => DeclarationAttributeProjection.String(
-                                    DeclarationAttributeProjection.Attribute(
-                                        value.Attributes,
-                                        "Cordis.Composition.RemoteServiceAttribute")!.Arguments.FirstOrDefault()) ==
-                                contract.Key);
-                            if (!sameSource && !sameKey)
-                                continue;
-                            var differences = DeclarationModelConformance.Compare(
-                                artifact,
-                                authored,
-                                sameSource ? selector : contract.Key);
-                            if (differences.Length == 0)
-                                continue;
-                            output.ReportDiagnostic(
-                                Diagnostic.Create(
-                                    Drift,
-                                    service.Locations[0],
-                                    "Published declaration model drift: " + string.Join("; ", differences)));
-                            return;
-                        }
-                        catch (Exception error)
-                        {
-                            output.ReportDiagnostic(
-                                Diagnostic.Create(
-                                    Drift,
-                                    service.Locations[0],
-                                    "Cannot verify declaration model: " + error.Message));
-                            return;
-                        }
-                    }
+                var (((((symbols, events), compilation), artifacts), directory), documentation) = input;
+                if (symbols.IsEmpty)
+                    return;
+                var prepared = new Lazy<SourceContractReader.PreparedCompilation>(
+                    () => SourceContractReader.Prepare((CSharpCompilation)compilation));
+                var aliases = symbols.ToLookup(SourceContractReader.ServiceKey, StringComparer.Ordinal);
+                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() => documentation
+                    .GroupBy(value => value.Identity, StringComparer.Ordinal)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => NativeXmlDocumentation.FromFiles(group.Key, group.Select(value => value.File), output.CancellationToken),
+                        StringComparer.Ordinal));
+                var models = artifacts
+                    .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
+                    .ToArray();
+                foreach (var symbol in symbols)
+                    Bind(symbol);
 
-                    var composed = DeclarationModelComposition.Compose(authored, references.ToArray());
-                    Emit(output, service, compilation, composed, contract);
-                }
-                catch (Exception error)
+                void Bind(INamedTypeSymbol service)
                 {
-                    output.ReportDiagnostic(
-                        Diagnostic.Create(
-                            Unsupported,
-                            service.Locations[0],
-                            "Cannot bind Remote declaration facts: " + error.Message));
+                    try
+                    {
+                        var selector = service.ToDisplayString();
+                        var matches = 1 + aliases[selector].Count(other => !SymbolEqualityComparer.Default.Equals(other, service));
+                        if (matches != 1)
+                            throw new InvalidDataException($"Exactly one authored Remote service must match '{selector}'; found {matches}.");
+                        var authored = SourceContractReader.ReadDeclarations(
+                            prepared.Value,
+                            directory,
+                            events.Prepend(SourceContractReader.MetadataName(service)),
+                            referenceDocumentation: docs.Value);
+                        var contract = DeclarationRemoteContract.Read(authored, selector).Single();
+                        var references = new List<DeclarationModelDocument>();
+                        foreach (var model in models)
+                        {
+                            try
+                            {
+                                var artifact = model.Value;
+                                references.Add(artifact);
+                                var roots = artifact
+                                    .Roots.Select(id => artifact.Declarations.Single(value => value.Id == id))
+                                    .Where(value => DeclarationAttributeProjection.Attribute(
+                                        value.Attributes,
+                                        "Cordis.Composition.RemoteServiceAttribute") is not null)
+                                    .ToArray();
+                                var sameSource = roots.Any(value => value.Id == contract.Facts.Id);
+                                var sameKey = roots.Any(value => DeclarationAttributeProjection.String(
+                                        DeclarationAttributeProjection.Attribute(
+                                            value.Attributes,
+                                            "Cordis.Composition.RemoteServiceAttribute")!.Arguments.FirstOrDefault()) ==
+                                    contract.Key);
+                                if (!sameSource && !sameKey)
+                                    continue;
+                                var differences = DeclarationModelConformance.Compare(
+                                    artifact,
+                                    authored,
+                                    sameSource ? selector : contract.Key);
+                                if (differences.Length == 0)
+                                    continue;
+                                output.ReportDiagnostic(
+                                    Diagnostic.Create(
+                                        Drift,
+                                        service.Locations[0],
+                                        "Published declaration model drift: " + string.Join("; ", differences)));
+                                return;
+                            }
+                            catch (Exception error)
+                            {
+                                output.ReportDiagnostic(
+                                    Diagnostic.Create(
+                                        Drift,
+                                        service.Locations[0],
+                                        "Cannot verify declaration model: " + error.Message));
+                                return;
+                            }
+                        }
+
+                        var composed = DeclarationModelComposition.Compose(authored, references.ToArray());
+                        Emit(output, service, compilation, composed, contract);
+                    }
+                    catch (Exception error)
+                    {
+                        output.ReportDiagnostic(
+                            Diagnostic.Create(
+                                Unsupported,
+                                service.Locations[0],
+                                "Cannot bind Remote declaration facts: " + error.Message));
+                    }
                 }
             });
     }

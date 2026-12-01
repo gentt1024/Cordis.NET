@@ -42,10 +42,19 @@
            Text="CORDISTYPERT: SDK Roslyn assemblies are missing from '$(_CordisTypertRoslynDirectory)'. Check the selected .NET SDK and RoslynCoreAssembliesPath." />
     <ItemGroup>
       <_CordisTypertToolInputs Include="$(CordisTypertDotnetHost)" Condition="Exists('$(CordisTypertDotnetHost)')" />
-      <_CordisTypertToolInputs Include="$(CordisTypertCompiler);$([System.IO.Path]::ChangeExtension('$(CordisTypertCompiler)', '.deps.json'));$([System.IO.Path]::ChangeExtension('$(CordisTypertCompiler)', '.runtimeconfig.json'))" />
+      <_CordisTypertToolInputs Include="$([System.IO.Path]::ChangeExtension('$(CordisTypertCompiler)', '.deps.json'));$([System.IO.Path]::ChangeExtension('$(CordisTypertCompiler)', '.runtimeconfig.json'))" />
+      <_CordisTypertToolInputs Include="$(CordisTypertCompiler)" />
       <_CordisTypertToolInputs Include="$([System.IO.Path]::GetDirectoryName('$(CordisTypertCompiler)'))/*.dll" />
       <_CordisTypertToolInputs Include="$(_CordisTypertRoslynDirectory)/Microsoft.CodeAnalysis.dll;$(_CordisTypertRoslynDirectory)/Microsoft.CodeAnalysis.CSharp.dll;$(_CordisTypertTargets)" />
+      <_CordisTypertDistinctTools Include="@(_CordisTypertToolInputs->DistinctWithCase())" />
+      <_CordisTypertExistingTools Include="@(_CordisTypertDistinctTools)" Condition="Exists('%(Identity)')" />
     </ItemGroup>
+    <GetFileHash Files="@(_CordisTypertExistingTools)">
+      <Output TaskParameter="Items" ItemName="_CordisTypertToolHashes" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_CordisTypertToolFingerprint>@(_CordisTypertDistinctTools->'%(FullPath)');@(_CordisTypertToolHashes->'%(FullPath)=%(FileHash)')</_CordisTypertToolFingerprint>
+    </PropertyGroup>
   </Target>
   <Target Name="CordisTypertEmitWeb" BeforeTargets="CoreCompile" DependsOnTargets="_CordisTypertIncrementalInputs"
           Condition="'$(CordisTypertWebModel)' != '' and '$(DesignTimeBuild)' != 'true'">
@@ -58,7 +67,7 @@
       <_CordisTypertWebPrevious Condition="Exists('$(CordisTypertOutputDirectory)web.incremental')">$([System.IO.File]::ReadAllText('$(CordisTypertOutputDirectory)web.incremental').Trim())</_CordisTypertWebPrevious>
     </PropertyGroup>
     <ItemGroup>
-      <_CordisTypertWebInputs Include="@(_CordisTypertToolInputs);$(CordisTypertWebModel);@(CordisTypertWebReferenceModel);$(CordisTypertOutputDirectory)web-reference-models.rsp" />
+      <_CordisTypertWebInputs Include="$(CordisTypertWebModel);@(CordisTypertWebReferenceModel);$(CordisTypertOutputDirectory)web-reference-models.rsp" />
       <_CordisTypertWebExistingInputs Include="@(_CordisTypertWebInputs)" Condition="Exists('%(Identity)')" />
       <_CordisTypertWebOutputs Include="$(_CordisTypertWebFiles)" />
       <_CordisTypertWebExistingOutputs Include="@(_CordisTypertWebOutputs)" Condition="Exists('%(Identity)')" />
@@ -68,7 +77,7 @@
       <Output TaskParameter="Items" ItemName="_CordisTypertWebInputHashes" />
     </GetFileHash>
     <WriteLinesToFile File="$(CordisTypertOutputDirectory)web.incremental.inputs" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8"
-        Lines="$(_CordisTypertWebCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);@(_CordisTypertWebInputs->'%(FullPath)');@(_CordisTypertWebInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertWebOutputs->'%(FullPath)')" />
+        Lines="$(_CordisTypertWebCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);$(_CordisTypertToolFingerprint);@(_CordisTypertWebInputs->'%(FullPath)');@(_CordisTypertWebInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertWebOutputs->'%(FullPath)')" />
     <GetFileHash Files="$(CordisTypertOutputDirectory)web.incremental.inputs">
       <Output TaskParameter="Hash" PropertyName="_CordisTypertWebInputHash" />
     </GetFileHash>
@@ -136,7 +145,7 @@
       <_CordisTypertModelPrevious Condition="Exists('$(CordisTypertModelPath).incremental')">$([System.IO.File]::ReadAllText('$(CordisTypertModelPath).incremental').Trim())</_CordisTypertModelPrevious>
     </PropertyGroup>
     <ItemGroup>
-      <_CordisTypertModelInputs Include="@(_CordisTypertToolInputs);@(_CordisTypertSources);@(_CordisTypertReference);@(_CordisTypertReference->'%(DocumentationPath)');$(CordisTypertOutputDirectory)model-roots.rsp;$(CordisTypertOutputDirectory)model-sources.rsp;$(CordisTypertOutputDirectory)model-references.rsp;$(CordisTypertOutputDirectory)model-reference-documents.rsp" />
+      <_CordisTypertModelInputs Include="@(_CordisTypertSources);@(_CordisTypertReference);@(_CordisTypertReference->'%(DocumentationPath)');$(CordisTypertOutputDirectory)model-roots.rsp;$(CordisTypertOutputDirectory)model-sources.rsp;$(CordisTypertOutputDirectory)model-references.rsp;$(CordisTypertOutputDirectory)model-reference-documents.rsp" />
       <_CordisTypertModelExistingInputs Include="@(_CordisTypertModelInputs)" Condition="Exists('%(Identity)')" />
       <_CordisTypertModelOutputs Include="$(CordisTypertModelPath)" />
       <_CordisTypertModelExistingOutputs Include="@(_CordisTypertModelOutputs)" Condition="Exists('%(Identity)')" />
@@ -146,7 +155,7 @@
       <Output TaskParameter="Items" ItemName="_CordisTypertModelInputHashes" />
     </GetFileHash>
     <WriteLinesToFile File="$(CordisTypertModelPath).incremental.inputs" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8"
-        Lines="$(_CordisTypertModelCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);@(_CordisTypertModelInputs->'%(FullPath)');@(_CordisTypertModelInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertModelOutputs->'%(FullPath)')" />
+        Lines="$(_CordisTypertModelCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);$(_CordisTypertToolFingerprint);@(_CordisTypertModelInputs->'%(FullPath)');@(_CordisTypertModelInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertModelOutputs->'%(FullPath)')" />
     <GetFileHash Files="$(CordisTypertModelPath).incremental.inputs">
       <Output TaskParameter="Hash" PropertyName="_CordisTypertModelInputHash" />
     </GetFileHash>
@@ -190,7 +199,7 @@
       <_CordisTypertDataPrevious Condition="Exists('$(_CordisTypertProjectionDirectory)data.incremental')">$([System.IO.File]::ReadAllText('$(_CordisTypertProjectionDirectory)data.incremental').Trim())</_CordisTypertDataPrevious>
     </PropertyGroup>
     <ItemGroup>
-      <_CordisTypertDataInputs Include="@(_CordisTypertToolInputs);$(CordisTypertDataModel);@(CordisTypertDataReferenceModel);$(_CordisTypertProjectionDirectory)data-roots.rsp;$(_CordisTypertProjectionDirectory)data-reference-models.rsp" />
+      <_CordisTypertDataInputs Include="$(CordisTypertDataModel);@(CordisTypertDataReferenceModel);$(_CordisTypertProjectionDirectory)data-roots.rsp;$(_CordisTypertProjectionDirectory)data-reference-models.rsp" />
       <_CordisTypertDataExistingInputs Include="@(_CordisTypertDataInputs)" Condition="Exists('%(Identity)')" />
       <_CordisTypertDataOutputs Include="$(CordisTypertDataSource)" />
       <_CordisTypertDataExistingOutputs Include="@(_CordisTypertDataOutputs)" Condition="Exists('%(Identity)')" />
@@ -200,7 +209,7 @@
       <Output TaskParameter="Items" ItemName="_CordisTypertDataInputHashes" />
     </GetFileHash>
     <WriteLinesToFile File="$(_CordisTypertProjectionDirectory)data.incremental.inputs" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8"
-        Lines="$(_CordisTypertDataCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);@(_CordisTypertDataInputs->'%(FullPath)');@(_CordisTypertDataInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertDataOutputs->'%(FullPath)')" />
+        Lines="$(_CordisTypertDataCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);$(_CordisTypertToolFingerprint);@(_CordisTypertDataInputs->'%(FullPath)');@(_CordisTypertDataInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertDataOutputs->'%(FullPath)')" />
     <GetFileHash Files="$(_CordisTypertProjectionDirectory)data.incremental.inputs">
       <Output TaskParameter="Hash" PropertyName="_CordisTypertDataInputHash" />
     </GetFileHash>
@@ -247,7 +256,7 @@
       <_CordisTypertClientPrevious Condition="Exists('$(_CordisTypertProjectionDirectory)client.incremental')">$([System.IO.File]::ReadAllText('$(_CordisTypertProjectionDirectory)client.incremental').Trim())</_CordisTypertClientPrevious>
     </PropertyGroup>
     <ItemGroup>
-      <_CordisTypertClientInputs Include="@(_CordisTypertToolInputs);$(CordisTypertClientModel);@(CordisTypertClientReferenceModel);$(_CordisTypertProjectionDirectory)client-reference-models.rsp" />
+      <_CordisTypertClientInputs Include="$(CordisTypertClientModel);@(CordisTypertClientReferenceModel);$(_CordisTypertProjectionDirectory)client-reference-models.rsp" />
       <_CordisTypertClientExistingInputs Include="@(_CordisTypertClientInputs)" Condition="Exists('%(Identity)')" />
       <_CordisTypertClientOutputs Include="$(CordisTypertClientSource)" />
       <_CordisTypertClientExistingOutputs Include="@(_CordisTypertClientOutputs)" Condition="Exists('%(Identity)')" />
@@ -257,7 +266,7 @@
       <Output TaskParameter="Items" ItemName="_CordisTypertClientInputHashes" />
     </GetFileHash>
     <WriteLinesToFile File="$(_CordisTypertProjectionDirectory)client.incremental.inputs" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8"
-        Lines="$(_CordisTypertClientCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);@(_CordisTypertClientInputs->'%(FullPath)');@(_CordisTypertClientInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertClientOutputs->'%(FullPath)')" />
+        Lines="$(_CordisTypertClientCommand);$(MSBuildProjectDirectory);$(Configuration);$(TargetFramework);$(NETCoreSdkVersion);$(RuntimeFrameworkVersion);$(DesignTimeBuild);$(_CordisTypertToolFingerprint);@(_CordisTypertClientInputs->'%(FullPath)');@(_CordisTypertClientInputHashes->'%(FullPath)=%(FileHash)');@(_CordisTypertClientOutputs->'%(FullPath)')" />
     <GetFileHash Files="$(_CordisTypertProjectionDirectory)client.incremental.inputs">
       <Output TaskParameter="Hash" PropertyName="_CordisTypertClientInputHash" />
     </GetFileHash>

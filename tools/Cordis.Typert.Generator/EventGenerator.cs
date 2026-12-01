@@ -29,38 +29,48 @@ public sealed class EventGenerator : IIncrementalGenerator
             .Select(static (file, token) => file.GetText(token)?.ToString() ?? "")
             .Collect();
         context.RegisterSourceOutput(
-            events.Combine(context.CompilationProvider).Combine(artifacts),
+            events.Collect().Combine(context.CompilationProvider).Combine(artifacts),
             static (output, input) =>
             {
-                var ((symbol, compilation), saved) = input;
-                try
+                var ((symbols, compilation), saved) = input;
+                if (symbols.IsEmpty)
+                    return;
+                var prepared = new Lazy<SourceContractReader.PreparedCompilation>(
+                    () => SourceContractReader.Prepare((CSharpCompilation)compilation));
+                var models = saved
+                    .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
+                    .ToArray();
+                foreach (var symbol in symbols)
                 {
-                    var model = SourceContractReader.ReadDeclarations(
-                        (CSharpCompilation)compilation,
-                        Directory.GetCurrentDirectory(),
-                        [symbol.ToDisplayString()]);
-                    var contract = DeclarationEventContract.Read(model, model.Roots.Single());
-                    foreach (var json in saved)
+                    try
                     {
-                        var artifact = DeclarationModelJson.Deserialize(json);
-                        if (!artifact.Roots.Contains(contract.Facts.Id))
-                            continue;
-                        var differences = DeclarationModelConformance.Compare(
-                            artifact,
-                            model,
-                            symbol.ToDisplayString());
-                        if (differences.Length != 0)
-                            throw new InvalidDataException(
-                                "Published event declaration drift: " + string.Join("; ", differences));
-                    }
+                        var model = SourceContractReader.ReadDeclarations(
+                            prepared.Value,
+                            Directory.GetCurrentDirectory(),
+                            [symbol.ToDisplayString()]);
+                        var contract = DeclarationEventContract.Read(model, model.Roots.Single());
+                        foreach (var savedModel in models)
+                        {
+                            var artifact = savedModel.Value;
+                            if (!artifact.Roots.Contains(contract.Facts.Id))
+                                continue;
+                            var differences = DeclarationModelConformance.Compare(
+                                artifact,
+                                model,
+                                symbol.ToDisplayString());
+                            if (differences.Length != 0)
+                                throw new InvalidDataException(
+                                    "Published event declaration drift: " + string.Join("; ", differences));
+                        }
 
-                    output.AddSource(
-                        symbol.ToDisplayString() + ".Events.g.cs",
-                        Emit(symbol, compilation, model, contract));
-                }
-                catch (Exception error)
-                {
-                    output.ReportDiagnostic(Diagnostic.Create(Unsupported, symbol.Locations[0], error.Message));
+                        output.AddSource(
+                            symbol.ToDisplayString() + ".Events.g.cs",
+                            Emit(symbol, compilation, model, contract));
+                    }
+                    catch (Exception error)
+                    {
+                        output.ReportDiagnostic(Diagnostic.Create(Unsupported, symbol.Locations[0], error.Message));
+                    }
                 }
             });
     }

@@ -19,7 +19,12 @@ internal sealed partial class SourceContractReader
         string projectDirectory,
         IEnumerable<string> metadataNames,
         bool allowEmpty = false,
-        IReadOnlyDictionary<string, NativeXmlDocumentation>? referenceDocumentation = null)
+        IReadOnlyDictionary<string, NativeXmlDocumentation>? referenceDocumentation = null) =>
+        ReadDeclarations(Prepare(compilation), projectDirectory, metadataNames, allowEmpty, referenceDocumentation);
+
+    internal sealed record PreparedCompilation(CSharpCompilation Compilation, Diagnostic[] DeclarationErrors);
+
+    internal static PreparedCompilation Prepare(CSharpCompilation compilation)
     {
         foreach (var tree in compilation
                      .SyntaxTrees.Where(tree => tree.Options.DocumentationMode == DocumentationMode.None)
@@ -40,6 +45,17 @@ internal sealed partial class SourceContractReader
             .GetDeclarationDiagnostics()
             .Where(value => value.Severity == DiagnosticSeverity.Error)
             .ToArray();
+        return new(compilation, declarationErrors);
+    }
+
+    internal static DeclarationModelDocument ReadDeclarations(
+        PreparedCompilation prepared,
+        string projectDirectory,
+        IEnumerable<string> metadataNames,
+        bool allowEmpty = false,
+        IReadOnlyDictionary<string, NativeXmlDocumentation>? referenceDocumentation = null)
+    {
+        var (compilation, declarationErrors) = prepared;
         var reader = new SourceContractReader(compilation, projectDirectory, referenceDocumentation);
         foreach (var diagnostic in declarationErrors)
             reader.diagnostics.Add(
@@ -638,7 +654,7 @@ internal sealed partial class SourceContractReader
         return values.ToArray();
     }
 
-    private static string MetadataName(INamedTypeSymbol type) => type.ContainingType is not null
+    internal static string MetadataName(INamedTypeSymbol type) => type.ContainingType is not null
         ? MetadataName(type.ContainingType) + "+" + type.MetadataName
         : (type.ContainingNamespace.IsGlobalNamespace ? "" : type.ContainingNamespace.ToDisplayString() + ".") +
         type.MetadataName;
