@@ -24,8 +24,12 @@ internal static class BundleFiles
             throw new InvalidDataException(
                 "The deployment has no Cordis file receipt. Reinstall this legacy or incomplete deployment before loading it.");
         RejectLink(new FileInfo(receipt));
-        using var input = File.OpenRead(receipt);
-        var expected = JsonSerializer.Deserialize<Dictionary<string, string>>(input) ??
+        return VerifyContents(directory, File.ReadAllBytes(receipt));
+    }
+
+    internal static IReadOnlyDictionary<string, string> VerifyContents(string directory, ReadOnlySpan<byte> receipt)
+    {
+        var expected = JsonSerializer.Deserialize<Dictionary<string, string>>(receipt) ??
             throw new InvalidDataException("The deployment file receipt is invalid.");
         if (!Matches(directory, expected))
             throw new InvalidDataException("The deployment files differ from their published receipt.");
