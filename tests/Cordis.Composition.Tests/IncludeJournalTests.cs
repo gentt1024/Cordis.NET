@@ -7,6 +7,39 @@ public sealed class IncludeJournalTests
 {
     private const string One = """[{"id":"a","name":"example","config":"one"}]""";
 
+    [Fact]
+    public async Task File_refresh_starts_unrelated_rows_while_removed_row_finishes_cleanup()
+    {
+        var cleaning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resolver = new StaticModuleResolver()
+            .Register("old", new Plugin<object?>
+            {
+                Apply = (ctx, _) => ctx.Effect(() => new Cleanup(async () =>
+                {
+                    cleaning.SetResult();
+                    await release.Task;
+                }))
+            })
+            .Register("other", new Plugin<object?> { Apply = (_, _) => started.SetResult() });
+        await using var app = await Fixture.Open("""[{"id":"old","name":"old"}]""", resolver: resolver);
+        await File.WriteAllTextAsync(app.FilePath, """[{"id":"new","name":"other"}]""");
+        var refresh = app.Include.RefreshAsync();
+        try
+        {
+            await cleaning.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(refresh.IsCompleted);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await refresh;
+        }
+        Assert.Empty(app.Diagnostics);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -257,6 +290,11 @@ public sealed class IncludeJournalTests
         Assert.Equal("saved", saved.Config);
     }
 
+    private sealed class Cleanup(Func<Task> finish) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => new(finish());
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("cordis-journal-");
@@ -274,7 +312,7 @@ public sealed class IncludeJournalTests
             get;
         } = [];
 
-        internal static async Task<Fixture> Open(string source, string? inner = null)
+        internal static async Task<Fixture> Open(string source, string? inner = null, StaticModuleResolver? resolver = null)
         {
             var app = new Fixture();
             try
@@ -284,7 +322,7 @@ public sealed class IncludeJournalTests
                     await File.WriteAllTextAsync(Path.Combine(app.directory.FullName, "inner.json"), inner);
                 await app.context.RunAsync(async ctx =>
                 {
-                    var resolver = new StaticModuleResolver().Register(
+                    resolver ??= new StaticModuleResolver().Register(
                         "example",
                         new Plugin<object?>
                         {

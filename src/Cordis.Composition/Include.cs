@@ -238,13 +238,7 @@ public sealed class Include : EntryTree
             while (pendingApply)
             {
                 pendingApply = false;
-                var rows = EffectiveRows();
-                // Drain sibling withdrawals before admitting a replacement provider for the same service (#40).
-                var retained = rows.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
-                var removed = Root.Data.Where(row => !retained.Contains(row.Id)).ToArray();
-                await Task.WhenAll(removed.Select(row => Root.RemoveAsync(row.Id)));
-                if (!pendingApply && !stopping)
-                    await Root.UpdateAsync(rows);
+                await Root.UpdateAsync(EffectiveRows());
             }
         }
         finally

@@ -779,7 +779,9 @@ public sealed class Entry
         }
 
         var plugin = module.Plugin;
-        await PatchContextAsync([]);
+        // Upstream awaits the scope patch before registering the Fiber, even on a cached import.
+        // Keep that turn on the owner context so a sibling withdrawal can publish its change first.
+        await PatchContextAsync([]).ConfigureAwait(ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.ContinueOnCapturedContext);
         LastError = null;
         Removing = false;
         IsTreeCarrier = plugin is ITreeCarrierPlugin;
