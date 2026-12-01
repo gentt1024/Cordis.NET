@@ -4,6 +4,8 @@ English | [中文](porting-differences.zh.md)
 
 Use a stable ID to connect an investigation with its decision. Entries in the two tables are questions to review unless a disposition is given below. The historical review named 57 items, including existing adaptations and a corrected label. The 12 candidate groups describe upstream changes that can affect several of those items. Neither table measures defects or coverage.
 
+For the candidate configuration and composition behavior adopted on this branch, file concurrency limits and source links, see [Compatibility](compatibility.md#configuration-updates-and-composition-writes).
+
 ## How to use this register
 
 - The historical comparison used [PR #38 at 1139c13](https://github.com/gentt1024/Cordis.NET/commit/1139c1309c67dfa263eaaf7c772eda1b95126535). The local links below lead to owners on this branch. Results for that PR apply to its tested tree.

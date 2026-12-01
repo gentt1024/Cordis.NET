@@ -400,9 +400,13 @@ public sealed class UpstreamTests
 
     [Theory]
     [InlineData(1)]
-    [InlineData(2)]
     [InlineData(3)]
-    public async Task InertiaSerializesLoadAndUnload(int scenario)
+    public Task InertiaSerializesLoadAndUnload(int scenario) => ObserveInertiaAsync(scenario);
+
+    [Fact]
+    public Task Reprovision_during_load_retires_the_candidate_binding_before_reactivation() => ObserveInertiaAsync(2);
+
+    private static async Task ObserveInertiaAsync(int scenario)
     {
         await using var root = new Context();
         await root.RunAsync(async ctx =>

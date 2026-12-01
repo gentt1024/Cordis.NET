@@ -10,6 +10,8 @@ Plugin<T>、ConfigSchema<T> 与配置引用使用 Core，ConfigObject<T>、Loade
 
 完整数据对象使用 ConfigObject<T> 与完整字段列表，每个 Field 关联原始键、descriptor 和纯值投影；辅助接口提供实时绑定、普通比较及包含默认值的完整简化。每个字段都须声明。嵌套实时路径、不透明值或自定义相等／转换使用 ConfigSchema<T>，标量可直接使用 Plugin<T>.Config。
 
+对于键值配置，ConfigSchema.Data(descriptor, validate) 通过同一声明生成 volatile 引用。校验器负责转换和默认值，Apply 在声明的位置收到 ConfigReference<object?>。每次独立解析候选值产生自己的引用。
+
 Plugin<T>.Config 仍是校验权威，同时提供 Config 与 Configuration 时须指向同一 validator 委托。注册一起捕获 validator、descriptor 和投影。自定义 IPlugin 适配器可通过 IConfigurationPlugin.CaptureConfiguration 提供捕获声明。
 
 ## 运行实时字段示例
@@ -88,8 +90,7 @@ await root.RunAsync(async context =>
     await loader.WaitAsync();
     Console.WriteLine($"old={old.Value}, restarted={references[^1].Value}");
 
-    entry.Fiber!.Update(Raw(4, "batch"));
-    await loader.WaitAsync();
+    await entry.Fiber!.UpdateAsync(Raw(4, "batch"));
     var savedRaw = entry.Options.Config;
 
     var beforeReplacement = references[^1];
@@ -102,15 +103,15 @@ record Settings(int Limit, string Label);
 
 运行 `dotnet run --project ConfigExample`。第一次实时更新输出 `live=2, initial=1`，引用改变而该次激活的初始 record 不变；修改 label 会重启并输出 `old=2, restarted=3`；替换实现输出 `retired=4, replacement=4`。退出的引用停留在所属激活最后提交的值。
 
-直接 Fiber.Update 使用 Loader 保存 hook 与 WithSimplify，savedRaw 包含两个字段；文件树会写入该数据。兼容实时更新不调用普通 update／save hook，`noSave: true` 只跳过持久化，不跳过生命周期。静态 Native AOT 的代码变化须重新发布，运行时 ReplacePluginAsync 不是 AOT 代码加载器。
+直接调用 Fiber.UpdateAsync 时，Loader 收到原始输入并将其写回所属 Entry。对于已是配置类型的输入，作者提供的 WithSimplify 可将其转为持久化数据；示例传入的 map 则按描述简化。noSave: true 跳过这次持久化通知。文件何时落盘取决于所属 EntryTree。
 
 ## 保持校验与描述一致
 
 descriptor 的键、形状和默认值须与 validator 一致。POCO 的 WithOrdinaryEquality 比较每个普通字段、排除实时字段；WithSimplify 返回可以再次校验的完整原始数据。仅当 validator 能恢复相同值时才可省略默认值。结构 map 可使用 descriptor 比较／简化。
 
-每个固定实时字段恰好需要一个投影，缺失、多余或被阻断的投影会被拒绝。库不反射 POCO 字段，也不证明自定义校验实现了描述中的默认值。实时投影是分离的不可变原始值、数组或字符串键 map；相同快照复用值对象，重复的无环分支分别复制。函数、不透明实例和环不能成为实时快照，普通配置仍可持有不透明值和递归图。
+类型化适配器中，每个固定实时字段恰好需要一个投影，缺失、多余或被阻断的投影会被拒绝。库不反射 POCO 字段，也不证明自定义校验实现了描述中的默认值。实时投影是分离的不可变原始值、数组或字符串键 map；相同快照复用值对象，重复的无环分支分别复制。函数、不透明实例和环不能成为实时快照，普通配置仍可持有不透明值和递归图。
 
-复合快照使用 object、IReadOnlyList<object?> 或 IReadOnlyDictionary<string, object?>，不期待重建任意类型化集合。GetConfigReference 的字符串重载选择一个成员，对象键列表重载选择嵌套路径；无参 GetConfigReference 和 WithVolatileValue 描述根值，通知路径为空字符串。以可回收插件类型为参数的引用可能保留该程序集。
+复合快照使用 object、IReadOnlyList<object?> 或 IReadOnlyDictionary<string, object?>，不期待重建任意类型化集合。GetConfigReference 的字符串重载选择一个成员，对象键列表重载选择嵌套路径；无参 GetConfigReference 和 WithVolatileValue 描述根值，通知路径为空键段数组。以可回收插件类型为参数的引用可能保留该程序集。
 
 ## 描述类型化输入与 lazy 分支
 
@@ -143,7 +144,7 @@ WithDescriptionData 将已验证 POCO 一次性投影为解析 lazy 描述所需
 
 含 lazy 的 union 需要与 validator 分支选择一致的显式 selector，未使用分支不展开。缺少 selector 的 lazy union 被拒绝；带 selector 的 union 不能序列化，因为无法保存其回调，应保留作者声明用于重建。
 
-兼容更新保留只读引用身份。被拒绝的原始输入保留在 Entry.Options.Config 和 Fiber.RawConfig，但有效配置与引用保持已接受值。force 更新仍处理部分释放和 patch Context，是否重新挂载取决于最终变化。Core 的 RetainRawConfiguration、TryPrepareConfigurationUpdate 和 Commit 是 Loader 集成 API，要求所属执行域，只允许一次新鲜提交，本身不通知或保存，不是并发属性更新 API。
+通过 Fiber.ResolveConfig 可以独立解析候选值。直接更新活动 Fiber 时，校验先于持久化通知；若校验失败，原始和有效配置均保持原值。Loader 收到仅涉及 volatile 字段的文件更新时，会先保留新的原始输入供下次激活使用，即使当前值校验失败也如此。成功的实时提交保留原有引用，loader/volatile-update 传递变更路径的键段数组，根路径为 []。插件需要等待异步更新钩子时使用 UpdateAsync。
 
 ## 显式应用元数据与独立导出
 

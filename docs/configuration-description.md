@@ -10,6 +10,8 @@ Use Core for Plugin<T>, ConfigSchema<T> and configuration references. Add Compos
 
 Use ConfigObject<T> for complete data objects with a field list. Each Field ties one raw key, descriptor and pure value projection together; the helper supplies live bindings, ordinary comparisons and complete simplification including defaults. Declare every field. Use ConfigSchema<T> directly for nested live paths, opaque values or custom equality/conversion. A scalar can use Plugin<T>.Config directly.
 
+For dictionary-shaped configuration, ConfigSchema.Data(descriptor, validate) creates volatile references from the declaration. The validator provides conversions and defaults. Apply receives a ConfigReference<object?> at each declared volatile boundary. Independently resolved candidates own their own references.
+
 Plugin<T>.Config remains the validation authority. If both Config and Configuration are supplied, they must reference the same validator delegate. Registration captures validator, descriptor and projections together. Custom IPlugin adapters can implement IConfigurationPlugin.CaptureConfiguration to supply that captured declaration.
 
 ## Run the live-field example
@@ -88,8 +90,7 @@ await root.RunAsync(async context =>
     await loader.WaitAsync();
     Console.WriteLine($"old={old.Value}, restarted={references[^1].Value}");
 
-    entry.Fiber!.Update(Raw(4, "batch"));
-    await loader.WaitAsync();
+    await entry.Fiber!.UpdateAsync(Raw(4, "batch"));
     var savedRaw = entry.Options.Config;
 
     var beforeReplacement = references[^1];
@@ -102,13 +103,13 @@ record Settings(int Limit, string Label);
 
 Run `dotnet run --project ConfigExample`. The first live update prints `live=2, initial=1`: the reference changes while the activation's initial record does not. Changing label restarts and prints `old=2, restarted=3`. Replacing the implementation prints `retired=4, replacement=4`. Retired references retain their activation's final committed value.
 
-Direct Fiber.Update uses Loader's save hook and WithSimplify; savedRaw includes both fields. A file-backed tree writes that data. Compatible live updates do not invoke the ordinary update/save hook. `noSave: true` skips persistence, not lifecycle. Static Native AOT code changes require republishing; runtime ReplacePluginAsync is not an AOT code loader.
+When you await Fiber.UpdateAsync, Loader receives the original input and commits it to the owning entry. A typed input can use the author’s WithSimplify conversion. The map in this example uses descriptor simplification. Pass noSave: true to suppress the persistence notification. The owning EntryTree controls the file write.
 
 ## Keep validation and description consistent
 
 Descriptor keys, shapes and defaults must match the validator. For a POCO, WithOrdinaryEquality compares every ordinary field and excludes live fields; WithSimplify returns complete raw data that can be validated again. It may omit a default only when the validator restores the same value. Structural maps can use descriptor comparison/simplification.
 
-Each fixed live field needs exactly one projection. Missing, extra or blocked projections are refused; the library does not reflect POCO fields or prove that custom validation implements the described defaults. Live projections are detached immutable primitives, arrays or string-key maps. Equal snapshots reuse their value object; repeated acyclic branches are copied independently. Functions, opaque instances and cycles cannot become live snapshots. Ordinary configuration can still hold opaque values and recursive graphs.
+For the typed adapter, each fixed live field needs exactly one projection. Missing, extra or blocked projections are refused; the library does not reflect POCO fields or prove that custom validation implements the described defaults. Live projections are detached immutable primitives, arrays or string-key maps. Equal snapshots reuse their value object; repeated acyclic branches are copied independently. Functions, opaque instances and cycles cannot become live snapshots. Ordinary configuration can still hold opaque values and recursive graphs.
 
 Use object, IReadOnlyList<object?> or IReadOnlyDictionary<string, object?> for composite snapshots rather than expecting arbitrary typed collections to be reconstructed. The string GetConfigReference overload names one member; the object-key-list overload selects nested paths. Parameterless GetConfigReference and WithVolatileValue describe a root value with empty notification path. A reference typed with a collectible plugin's type can retain that assembly.
 
@@ -143,7 +144,7 @@ WithDescriptionData projects validated POCO input once into the complete plain s
 
 A lazy union needs an explicit selector that agrees with the validator. Unused branches remain unexpanded. A lazy union without a selector is refused; a selector-bearing union cannot be serialized because its callback cannot be preserved. Retain the author declaration to reconstruct it.
 
-Readonly references keep identity across compatible updates. Rejected raw input remains in Entry.Options.Config and Fiber.RawConfig, but effective configuration and references keep accepted values. A force update still processes partial disposal and patch Context; remounting depends on resulting changes. Core's RetainRawConfiguration, TryPrepareConfigurationUpdate and Commit are Loader integration APIs: they require the owning execution domain, allow one fresh commit and do not notify or save by themselves. They are not a concurrent property-update API.
+Fiber.ResolveConfig evaluates a candidate independently. A direct update of an active fiber validates before notifying its persistence owner. Rejected validation preserves both RawConfig and EffectiveConfig. For a file edit confined to volatile fields, Loader retains the latest raw input for the next activation even if live validation fails. A successful live commit preserves existing reference identities. The loader/volatile-update event carries a list of key-segment paths, with [] for the root. Await UpdateAsync when an update hook can complete asynchronously.
 
 ## Explicit application metadata and independent exports
 

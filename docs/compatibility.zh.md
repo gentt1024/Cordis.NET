@@ -2,9 +2,17 @@
 
 [English](compatibility.md) | 中文
 
+## 配置更新与组合写回
+
+本分支提前采用 DSH 候选 `9c2670d` 的 Fiber 更新、Loader 提交和 Include Journal。正式行为锁仍指向 `687f282`。Fiber 独立解析候选，保存通知携带原始输入，更新完成后只有仍属于当前激活的结果能发布。数据插件可从声明直接取得 volatile 引用；CLR 类型化插件可保留显式投影。Settings 从活动配置读取当前值，从继承层插值并通过声明校验得到基值；查看表单不会刷新运行图。编辑在现有队列中重新协调、检查修订并校验完整候选。[配置声明](configuration-description.zh.md)
+
+显式的 Entry 编辑报告原组、目标组和变化的选项。Include 按条目和字段合并待写变化，插入子树的 patch 保存其条目，最后覆写某个字段的 patch 保存该字段，其余字段回到本文件。外部编辑在冲突字段上优先，写入失败保留未保存的修改供重试。跨树移动先检查 ID 冲突。替换文件内提供同名服务的行时，Include 等待已删除行退出，再交给原组更新算法载入下一组行。
+
+文件写回沿用临时文件替换。每次重试会复读文件；检查与 rename 之间仍有跨进程竞争窗口。内存根树没有可写父文件。局部 realm 迁移保留服务的实际注册位置，清理沿该位置撤销服务。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [EntryTree](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/loader/src/config/tree.ts) · [Journal](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/include/src/journal.ts)
+
 ## Core 服务绑定寿命
 
-服务通知沿用锁定上游的按名检查和 Active 发布边界。本分支提前采用固定候选 DSH `9c2670d3bce5275e0d1610272958121af87787bb` 的绑定身份、激活快照及依赖者退出次序。同一提供者重新注册同名服务会产生新绑定。即使消费者还在加载，旧激活也须清理，随后才能使用新绑定。提供者的资源保留到持有该绑定的消费者完成清理。活动 Fiber 显式撤回服务时，若已无依赖者，可以同步完成。Fiber 自身退出时还会给子级一次清理继承服务的机会。已被取代的启动失败仍上报诊断，新目标可继续启动。若注册本身已被移除，其所有者仍可通过等待取得在途启动的异常。按正式基线，显式重启或更换绑定可以恢复已经失败的插件。退出依赖插件协作，没有固定完成时限。正式上游锁仍为 DSH 0.2.1-rc.2。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
+服务通知沿用锁定上游的按名检查和 Active 发布边界。本分支提前采用固定候选 DSH `9c2670d3bce5275e0d1610272958121af87787bb` 的绑定身份、激活快照及依赖者退出次序。同一提供者重新注册同名服务会产生新绑定。即使消费者还在加载，旧激活也须清理，随后才能使用新绑定。提供者的资源保留到持有该绑定的消费者完成清理。活动 Fiber 显式撤回服务时，若已无依赖者，可以同步完成。Fiber 自身退出时还会给子级一次清理继承服务的机会。已被取代的启动失败仍上报诊断，新目标可继续启动。当条目在旧激活失败前已撤销时，运行时报告原异常，清理完成后移除操作成功。按正式基线，显式重启或更换绑定可以恢复已经失败的插件。退出依赖插件协作，没有固定完成时限。正式上游锁仍为 DSH 0.2.1-rc.2。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
 
 Registry 删除时先撤销运行时身份，再通知各 Fiber 并启动同组清理。监听器可以在退出过程中重新注册同一插件，旧 Fiber 只从原注册中移除。Registry 撤销后，Loader 保留已保存的条目选择。移除条目时，所属组先从树中摘除条目，随后发出末项为 `false` 的 `loader/partial-dispose`。此时异步清理可能仍在运行，显式删除会等待清理结束。文件驱动的 Include 会并行清理已移除的根条目，完成后再应用下一份组合，使新模块能够接管原服务名。直接编辑组时，无依赖的兄弟条目可以在清理期间启动。条目跨组移动时，扩展 Context 继承当前父级的 Fiber。事件观察者能识别 `parallel` 分发，每个 waterfall 监听器可以向下委派一次。这些行为覆盖字符串事件名。候选版本的 Symbol 事件和保留实例的异步配置更新有各自的契约。
 

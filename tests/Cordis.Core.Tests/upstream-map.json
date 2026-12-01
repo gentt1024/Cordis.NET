@@ -559,19 +559,15 @@
       "sourceFile": "packages/core/tests/fiber.spec.ts",
       "sourceTitle": "Fiber / inertia lock 2",
       "sourceCommit": "56b3d4f725681cf4556c1a8695a709cc3b6eed74",
-      "dotnet": [
-        "Cordis.Core.Tests.UpstreamTests.InertiaSerializesLoadAndUnload(scenario: 2)"
-      ],
+      "dotnet": [],
       "keyAssertions": [
         "expect(fiber.state).to.equal(FiberState.LOADING)",
         "expect(fiber.state).to.equal(FiberState.LOADING)",
         "expect(fiber.state).to.equal(FiberState.ACTIVE)"
       ],
-      "status": "adapted-test-passed",
-      "adaptation": "Candidate DSH 9c2670d uses service binding identity. Unlike the origin case, re-providing foo from the same root retires the first load and starts a second after cleanup. The old active-at-first-completion assertion applies only to the historical origin. Context.RunAsync models one synchronous execution turn; controlled TaskCompletionSource signals replace fake timers. Explicit delegates replace JS function/class syntax. EffectHandle.Ready replaces the awaitable disposer, and DisposeAsync replaces invoking it; structural owner joining remains separately tested. The test releases its load and cleanup barriers in finally if an assertion fails, while preserving their normal release points.",
-      "evidence": [
-        "tests/Cordis.Core.Tests/TestResults/core-tests.trx"
-      ],
+      "status": "partial",
+      "adaptation": "The historical source asserts ACTIVE at the first load's completion. With binding identity from DSH candidate 9c2670d the old activation unloads before its replacement becomes active. The separate native test Reprovision_during_load_retires_the_candidate_binding_before_reactivation exercises this candidate behavior. Its result supplies no pass for the historical assertion.",
+      "evidence": [],
       "platform": "Windows x64 .NET 10; same portable code used by JIT/AOT"
     },
     {
