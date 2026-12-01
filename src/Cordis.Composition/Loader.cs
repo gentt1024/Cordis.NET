@@ -644,9 +644,13 @@ public sealed class Entry
             if (Fiber is not null)
             {
                 Removing = true;
-                // Detach only after teardown succeeds. A teardown error propagates
-                // with the Fiber and removal marker still present, as before.
-                await Fiber.DisposeAsync();
+                var previousFiber = Fiber;
+                await previousFiber.DisposeAsync();
+                // Self-disposal removes the registration before its effects have finished.
+                // Keep the owner and its diagnostics if a resource did not retire.
+                await WaitForRetirementAsync(previousFiber);
+                if (previousFiber.CleanupErrors.Count != 0)
+                    return;
                 Fiber = null;
                 Removing = false;
             }
@@ -725,6 +729,16 @@ public sealed class Entry
     /// </summary>
     public async Task InitAsync()
     {
+        if (Fiber is { Uid: null } previous)
+        {
+            await WaitForRetirementAsync(previous);
+            if (previous.CleanupErrors.Count > 0)
+            {
+                LastError = new AggregateException($"Resources for entry {Id} did not retire.", previous.CleanupErrors);
+                throw LastError;
+            }
+        }
+
         try
         {
             await (Initializing ??= InitializeAsync());
@@ -736,6 +750,18 @@ public sealed class Entry
 
         if (Fiber is not null)
             _ = NotifySettledAsync(Fiber);
+    }
+
+    private static async Task WaitForRetirementAsync(Fiber fiber)
+    {
+        try
+        {
+            await fiber.WaitAsync();
+        }
+        catch (Exception error) when (fiber.State == FiberState.Disposed && ReferenceEquals(error, fiber.Error))
+        {
+            // An earlier activation failure does not prevent clean teardown.
+        }
     }
 
     private async Task NotifySettledAsync(Fiber fiber)

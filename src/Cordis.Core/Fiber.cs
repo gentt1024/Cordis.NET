@@ -70,7 +70,8 @@ public sealed class Fiber : IAsyncDisposable
                 Context.AddIntercept(pair.Key, pair.Value);
     }
 
-    internal PluginRuntime? Registration
+    /// <summary>The plugin registration that owns this fiber, retained after disposal. The root has no registration.</summary>
+    public PluginRuntime? Registration
     {
         get;
     }

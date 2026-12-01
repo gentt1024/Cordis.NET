@@ -20,7 +20,7 @@ public sealed class ProfileSession : IAsyncDisposable
     private readonly string[] profilePaths;
     private string? successfulProfileInputs;
     private string? appliedRootJson;
-    private Exception? retirementFailure;
+    private Exception? transitionFailure;
     private bool disposed;
 
     private static StringComparer PathComparer =>
@@ -325,10 +325,10 @@ public sealed class ProfileSession : IAsyncDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
         try
         {
-            if (retirementFailure is not null)
+            if (transitionFailure is not null)
                 throw new InvalidOperationException(
-                    "A previous profile retirement did not complete; a host restart is required before retrying.",
-                    retirementFailure);
+                    "A previous profile transition did not complete; a host restart is required before retrying.",
+                    transitionFailure);
             var priorEntries = new Dictionary<string, EntrySnapshot>(StringComparer.Ordinal);
             await Context.RunAsync(_ =>
             {
@@ -482,7 +482,6 @@ public sealed class ProfileSession : IAsyncDisposable
                 if ((await OwnedRouteChangesAsync(changes, staleEntries, pending)).Count != changes.Count)
                     throw new InvalidOperationException(
                         "Module ownership changed during profile preparation. Refresh the saved profile.");
-                await RetireProfileModulesAsync(changes);
             }
 
             if (successor is not null || changes.Count > 0)
@@ -495,13 +494,18 @@ public sealed class ProfileSession : IAsyncDisposable
                 var rows = captured is null ? EntryPatches.Apply(basis, patches) : basis;
                 var stopped = new List<StoppedRow>();
                 var cleanupFailed = false;
+                var cannotRestoreOldRoutes = false;
                 try
                 {
+                    if (changes.Count > 0)
+                        await RetireProfileModulesAsync(changes, () => cannotRestoreOldRoutes = true);
                     await StopDroppedRowsAsync(rows, stopped, () => cleanupFailed = true);
                     if (successor is not null && changes.Count > 0)
                         packages!.ValidateReplacement(successor, changes);
                     foreach (var change in changes)
                     {
+                        // Publication belongs to the adapter and can fail after changing some exports.
+                        cannotRestoreOldRoutes = true;
                         await change.PublishAsync();
                         acceptedLocal[change.Name] = change.Directory;
                     }
@@ -511,10 +515,14 @@ public sealed class ProfileSession : IAsyncDisposable
                 }
                 catch (Exception error)
                 {
-                    if (cleanupFailed)
-                        retirementFailure = error;
-                    else
-                        await RestoreRowsAsync(stopped);
+                    if (cleanupFailed || cannotRestoreOldRoutes)
+                    {
+                        RequiresRestart = true;
+                        transitionFailure = error;
+                        throw;
+                    }
+
+                    await RestoreRowsAsync(stopped);
                     if (error is DeploymentRestartRequiredException restart)
                         return await RequestRestartAsync(restart.Reason, scope);
                     throw;
@@ -581,12 +589,14 @@ public sealed class ProfileSession : IAsyncDisposable
         catch (Exception error)
         {
             // The watcher queue reports failures; direct callers also receive the exception.
-            LastError = error;
+            LastError = transitionFailure ?? error;
             throw;
         }
     }
 
-    private Task RetireProfileModulesAsync(IReadOnlyList<ProfilePackageRouteChange> changes) =>
+    private Task RetireProfileModulesAsync(
+        IReadOnlyList<ProfilePackageRouteChange> changes,
+        Action requireRestartOnFailure) =>
         Context.RunAsync(async ctx =>
         {
             // Every stale runtime releases its contributions against the old routes.
@@ -594,25 +604,50 @@ public sealed class ProfileSession : IAsyncDisposable
             var plugins = changes
                 .SelectMany(change => change.Loaded)
                 .Select(module => module.Plugin)
-                .DistinctBy(plugin => plugin.Identity)
+                .DistinctBy(plugin => plugin.Identity, ReferenceEqualityComparer.Instance)
                 .ToArray();
+            // Registry no longer lists fibers that began self-disposal. Loader entries may still own
+            // their wrappers and cleanup diagnostics, including errors from an earlier disposal.
+            var identities = plugins.Select(plugin => plugin.Identity).ToHashSet(ReferenceEqualityComparer.Instance);
             var retiring = plugins
                 .SelectMany(plugin => ctx.Registry.Get(plugin)?.Fibers ?? [])
+                .Concat(
+                    Loader
+                        .Entries()
+                        .Select(entry => entry.Fiber)
+                        .OfType<Fiber>()
+                        .Where(fiber =>
+                            fiber.Registration is { } registration && identities.Contains(registration.Identity)))
                 .Distinct()
-                .Select(fiber => (Fiber: fiber, Errors: fiber.CleanupErrors.Count))
                 .ToArray();
-            try
+            if (retiring.Length == 0)
+                return;
+            requireRestartOnFailure();
+
+            void RequireCleanRetirement()
             {
-                await Task.WhenAll(plugins.Select(plugin => ctx.Registry.DeleteAsync(plugin)));
-                var errors = retiring.SelectMany(item => item.Fiber.CleanupErrors.Skip(item.Errors)).ToArray();
+                var errors = retiring
+                    .SelectMany(fiber => fiber.CleanupErrors)
+                    .Distinct<Exception>(ReferenceEqualityComparer.Instance)
+                    .ToArray();
                 if (errors.Length != 0)
                     throw new AggregateException("Linked module retirement did not complete.", errors);
             }
-            catch (Exception error)
-            {
-                retirementFailure = error;
-                throw;
-            }
+
+            RequireCleanRetirement();
+            await Task.WhenAll(plugins.Select(plugin => ctx.Registry.DeleteAsync(plugin)));
+            foreach (var fiber in retiring)
+                try
+                {
+                    // A repeated public disposer can return while an earlier owner is still releasing the fiber.
+                    await fiber.WaitAsync();
+                }
+                catch (Exception error) when (fiber.State == FiberState.Disposed && ReferenceEquals(error, fiber.Error))
+                {
+                    // Wait also rethrows a settled activation error. The corrected build may replace a failed plugin.
+                }
+
+            RequireCleanRetirement();
         });
 
     private async Task<IReadOnlyList<ProfilePackageRouteChange>> OwnedRouteChangesAsync(
@@ -973,7 +1008,7 @@ public sealed class ProfileSession : IAsyncDisposable
 
     private void Report(Exception error)
     {
-        LastError = error;
+        LastError = transitionFailure ?? error;
         try
         {
             diagnostic?.Invoke(error);
