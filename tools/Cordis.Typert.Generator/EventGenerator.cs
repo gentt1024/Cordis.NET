@@ -35,8 +35,8 @@ public sealed class EventGenerator : IIncrementalGenerator
                 var ((symbols, compilation), saved) = input;
                 if (symbols.IsEmpty)
                     return;
-                var prepared = new Lazy<SourceContractReader.PreparedCompilation>(
-                    () => SourceContractReader.Prepare((CSharpCompilation)compilation));
+                var prepared = new Lazy<SourceContractReader.PreparedCompilation>(() =>
+                    SourceContractReader.Prepare((CSharpCompilation)compilation));
                 var models = saved
                     .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
                     .ToArray();

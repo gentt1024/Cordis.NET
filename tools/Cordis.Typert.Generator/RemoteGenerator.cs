@@ -32,10 +32,12 @@ public sealed class RemoteGenerator : IIncrementalGenerator
             "Cordis.Composition.RemoteServiceAttribute",
             static (node, _) => node is ClassDeclarationSyntax,
             static (syntax, _) => (INamedTypeSymbol)syntax.TargetSymbol);
-        var eventRoots = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "Cordis.Composition.RemoteEventAttribute",
-            static (node, _) => node is DelegateDeclarationSyntax,
-            static (syntax, _) => SourceContractReader.MetadataName((INamedTypeSymbol)syntax.TargetSymbol)).Collect();
+        var eventRoots = context
+            .SyntaxProvider.ForAttributeWithMetadataName(
+                "Cordis.Composition.RemoteEventAttribute",
+                static (node, _) => node is DelegateDeclarationSyntax,
+                static (syntax, _) => SourceContractReader.MetadataName((INamedTypeSymbol)syntax.TargetSymbol))
+            .Collect();
         var models = context
             .AdditionalTextsProvider
             .Where(static file => file.Path.EndsWith(".cordis.model.json", StringComparison.OrdinalIgnoreCase))
@@ -60,7 +62,9 @@ public sealed class RemoteGenerator : IIncrementalGenerator
             .Where(static input => input.Identity.Length != 0)
             .Collect();
         context.RegisterSourceOutput(
-            services.Collect().Combine(eventRoots)
+            services
+                .Collect()
+                .Combine(eventRoots)
                 .Combine(context.CompilationProvider)
                 .Combine(models)
                 .Combine(projectDirectory)
@@ -70,14 +74,17 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                 var (((((symbols, events), compilation), artifacts), directory), documentation) = input;
                 if (symbols.IsEmpty)
                     return;
-                var prepared = new Lazy<SourceContractReader.PreparedCompilation>(
-                    () => SourceContractReader.Prepare((CSharpCompilation)compilation));
+                var prepared = new Lazy<SourceContractReader.PreparedCompilation>(() =>
+                    SourceContractReader.Prepare((CSharpCompilation)compilation));
                 var aliases = symbols.ToLookup(SourceContractReader.ServiceKey, StringComparer.Ordinal);
                 var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() => documentation
                     .GroupBy(value => value.Identity, StringComparer.Ordinal)
                     .ToDictionary(
                         group => group.Key,
-                        group => NativeXmlDocumentation.FromFiles(group.Key, group.Select(value => value.File), output.CancellationToken),
+                        group => NativeXmlDocumentation.FromFiles(
+                            group.Key,
+                            group.Select(value => value.File),
+                            output.CancellationToken),
                         StringComparer.Ordinal));
                 var models = artifacts
                     .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
@@ -90,9 +97,11 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                     try
                     {
                         var selector = service.ToDisplayString();
-                        var matches = 1 + aliases[selector].Count(other => !SymbolEqualityComparer.Default.Equals(other, service));
+                        var matches = 1 + aliases[selector]
+                            .Count(other => !SymbolEqualityComparer.Default.Equals(other, service));
                         if (matches != 1)
-                            throw new InvalidDataException($"Exactly one authored Remote service must match '{selector}'; found {matches}.");
+                            throw new InvalidDataException(
+                                $"Exactly one authored Remote service must match '{selector}'; found {matches}.");
                         var authored = SourceContractReader.ReadDeclarations(
                             prepared.Value,
                             directory,

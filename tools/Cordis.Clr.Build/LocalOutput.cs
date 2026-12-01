@@ -6,8 +6,16 @@ using Cordis.Clr;
 internal static class LocalOutput
 {
     internal static string? Run(
-        string project, string declaration, string configuration, string framework, string runtime,
-        string name, string version, string assembly, string inputs, string operation)
+        string project,
+        string declaration,
+        string configuration,
+        string framework,
+        string runtime,
+        string name,
+        string version,
+        string assembly,
+        string inputs,
+        string operation)
     {
         var sourceRoot = Path.GetDirectoryName(declaration)!;
         var selected = LocalBuildFiles.SelectProject(sourceRoot, out _);

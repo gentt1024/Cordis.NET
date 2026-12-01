@@ -14,15 +14,22 @@ public sealed class IncludeJournalTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resolver = new StaticModuleResolver()
-            .Register("old", new Plugin<object?>
-            {
-                Apply = (ctx, _) => ctx.Effect(() => new Cleanup(async () =>
+            .Register(
+                "old",
+                new Plugin<object?>
                 {
-                    cleaning.SetResult();
-                    await release.Task;
-                }))
-            })
-            .Register("other", new Plugin<object?> { Apply = (_, _) => started.SetResult() });
+                    Apply = (ctx, _) => ctx.Effect(() => new Cleanup(async () =>
+                    {
+                        cleaning.SetResult();
+                        await release.Task;
+                    }))
+                })
+            .Register(
+                "other",
+                new Plugin<object?>
+                {
+                    Apply = (_, _) => started.SetResult()
+                });
         await using var app = await Fixture.Open("""[{"id":"old","name":"old"}]""", resolver: resolver);
         await File.WriteAllTextAsync(app.FilePath, """[{"id":"new","name":"other"}]""");
         var refresh = app.Include.RefreshAsync();
@@ -37,6 +44,7 @@ public sealed class IncludeJournalTests
             release.TrySetResult();
             await refresh;
         }
+
         Assert.Empty(app.Diagnostics);
     }
 
@@ -312,7 +320,10 @@ public sealed class IncludeJournalTests
             get;
         } = [];
 
-        internal static async Task<Fixture> Open(string source, string? inner = null, StaticModuleResolver? resolver = null)
+        internal static async Task<Fixture> Open(
+            string source,
+            string? inner = null,
+            StaticModuleResolver? resolver = null)
         {
             var app = new Fixture();
             try

@@ -25,9 +25,13 @@ internal sealed class NativeXmlDocumentation : DocumentationProvider
                 StringComparer.Ordinal));
     }
 
-    internal static NativeXmlDocumentation FromFiles(string assemblyIdentity, IEnumerable<AdditionalText> files, CancellationToken token)
+    internal static NativeXmlDocumentation FromFiles(
+        string assemblyIdentity,
+        IEnumerable<AdditionalText> files,
+        CancellationToken token)
     {
         var inputs = files.ToArray();
+
         string Read(AdditionalText input) => input.GetText(token)?.ToString() ?? "";
         // Multiple sidecars for one assembly must agree even if a declaration does not request their text.
         if (inputs.Length > 1)
