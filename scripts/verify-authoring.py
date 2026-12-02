@@ -509,7 +509,7 @@ def application_contracts(gate: Gate):
     provenance = json.loads((ROOT / "examples/Probes/client/vendor/provenance.json").read_text(encoding="utf-8-sig"))
     lock = json.loads((ROOT / "upstream.lock.json").read_text(encoding="utf-8-sig"))
     # The retained reference source is pinned independently of the build tools.
-    if provenance["commit"] not in json.dumps(lock):
+    if provenance["commit"] != lock["harness"]["commit"]:
         raise RuntimeError("Client provenance does not match the formal fixed DSH commit")
     for source in provenance["files"]:
         path = ROOT / "examples/Probes/client" / source["file"]
