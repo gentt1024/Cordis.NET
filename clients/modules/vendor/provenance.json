@@ -2,24 +2,20 @@
   "files": [
     {
       "upstreamPath": "packages/client/modules/src/client/system.ts",
-      "sha256": "0953d346d3a642c3cde2b72b19a23f96d4285c8394a3774d5b64cc24c4d2de84",
-      "file": "modules/system.ts",
-      "localSha256": "f3333fc85ca0a454327ebe3eb705346130a53d51f177597583134c2d93c57ca5",
-      "adaptation": "Adopt the package-asset require hook from 9c2670d3bce5275e0d1610272958121af87787bb."
+      "sha256": "f3333fc85ca0a454327ebe3eb705346130a53d51f177597583134c2d93c57ca5",
+      "file": "modules/system.ts"
     },
     {
       "upstreamPath": "packages/client/modules/src/client/manifest.ts",
-      "sha256": "dca304d22bda0d467b47dba653d245eaf335f3b225af24decd8a294e91840c6b",
-      "file": "modules/manifest.ts",
-      "localSha256": "0f68b01d2d5d7982bfca9e6854fe448b0c68601618fa9314774c8ca2e43f07aa",
-      "adaptation": "The native browser wrapper owns release admission before graph parsing. Local declaration ordering and documentation, and malformed-field diagnostic ordering inside the parser, remain unchanged. Adopt the package-asset require hook from 9c2670d3bce5275e0d1610272958121af87787bb."
+      "sha256": "d18d83549dbe786ffd319e4bc18ffb0a03deb507a67bd3b00c06d7d087532b8b",
+      "file": "modules/manifest.ts"
     },
     {
       "upstreamPath": "packages/client/modules/src/client/entries.ts",
-      "sha256": "a0347ea85e10c19669ea83f24e8faa0e9748343038c6671abce950a802276dbb",
+      "sha256": "1a26faf4eb66d6ede6cde5c919b11ce04320c787da088f25d8dfa9b0e58d3a8d",
       "file": "modules/entries.ts",
-      "localSha256": "21d5f4ce316cb7c57eb6db298e384cdb2c8e6ad4445a7699acd8acebf5fb4c61",
-      "adaptation": "The native browser wrapper owns one release gate shared by sync and management reconnection, rather than adding a second entries gate. Subscriber isolation remains inline. The installed-code recovery correction is retained: invalidate revision with module cache and record the replacement Fiber before startup settlement; no automatic rollback. From candidate 9c2670d3bce5275e0d1610272958121af87787bb, initial row creation errors reach the boot audit and retries of unchanged configuration do not persist."
+      "localSha256": "4935613bc3c2a33099601691c6e37c2bb105431f96f39e6a2cdfeca307883354",
+      "adaptation": "The SDK checks release admission once before decoding the native graph and again on a later connection. ClientEntries receives admitted graphs. Invalidate the recorded code revision with the module cache and record the replacement before awaiting activation so an explicit retry can recover failed startup."
     },
     {
       "upstreamPath": "packages/client/modules/src/client/entry-lifecycle.ts",
@@ -36,7 +32,7 @@
       "sha256": "756a26411ba30c4da16e48c5367a6b941b8f2f381c2e49823bc5fca65e35aada",
       "file": "modules/release-change.ts",
       "localSha256": "3327808c3ca5c8ada4d22ff81572f91e54be32e908c05d3890253ec5992f85fa",
-      "adaptation": "Capture release admission before synchronous notification callbacks; reentrant sync cannot change the decision for the current frame."
+      "adaptation": "Return the admission decision for the observed frame even if a synchronous subscriber observes another release."
     },
     {
       "upstreamPath": "packages/client/modules/src/client/notify.ts",
@@ -44,5 +40,5 @@
       "file": "modules/notify.ts"
     }
   ],
-  "commit": "687f282e8625c6b8d11ff58211a90524be2e4317"
+  "commit": "9c2670d3bce5275e0d1610272958121af87787bb"
 }

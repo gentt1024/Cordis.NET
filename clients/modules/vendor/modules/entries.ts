@@ -4,6 +4,7 @@ import type { Entry, Loader } from '@deepseek-ai/cordis-plugin-loader'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { parseBootManifest } from './manifest.ts'
 import type { BootManifest, ClientModuleLoader } from './manifest.ts'
+import { notifySubscribers } from './notify.ts'
 import { removeOwnedStyles, tearDownEntryFiber } from './entry-lifecycle.ts'
 
 /** Page-local failures do not change the Host's bundle enablement. */
@@ -137,14 +138,7 @@ export class ClientEntries {
 
   private publish(snapshot: ClientEntryState): void {
     this.snapshot = snapshot
-    for (const listener of [...this.listeners]) {
-      try {
-        listener()
-      } catch (error) {
-        // The page controller has no owning plugin Context for a scoped logger.
-        console.error('client-modules: synchronization subscriber failed', error)
-      }
-    }
+    notifySubscribers(this.listeners, 'synchronization')
   }
 
   private enqueue(task: () => Promise<void>, subject = 'graph'): Promise<void> {

@@ -14,7 +14,9 @@ npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alp
 
 For direct browser loading, serve the complete built runtime directory at a same-origin path such as `/client-runtime`. Keep its modules, declarations and `LICENSES.txt` together. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) shows native Host artifact mapping. Runtime and author-tool archives have separate roles and are both on the [matching release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4).
 
-The SDK build resolves public Core, Cosmokit, Loader, Slots and Connection packages from its npm lock. Serve the entire runtime directory, including the shared `shared-*.mjs` chunks. The shell module table gives plugins the same Context, Service and Slots objects as the host page. The retained modules sources record the Git baseline and file hashes for two fixes, explicit recovery after failed activation and stable release admission during reentrant notification.
+The SDK uses the DSH 0.2.2-rc.5 client packages with Cordis 4.1.0, Loader 1.1.0 and Cosmokit 1.9.0. Serve the entire runtime directory, including its shared `shared-*.mjs` chunks. Plugins receive the same Context, Service and Slots objects as the host page. Browser boot supplies its module resolver before importing entries. Node filesystem resolution is available only in a Node host.
+
+The npm lock identifies the published packages. The source record lists the Git revision and hashes for each file retained from upstream. Five match the upstream source exactly. The two adapted files preserve recovery after failed activation and the release decision when a subscriber reenters during notification. [Source provenance](vendor/provenance.json)
 
 ## Select modules and serve package images
 

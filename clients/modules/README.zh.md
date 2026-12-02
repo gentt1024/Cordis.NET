@@ -14,7 +14,9 @@ npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alp
 
 直接在浏览器加载时，将完整构建运行时目录放在 `/client-runtime` 等页面同源路径下，保留模块、声明与 `LICENSES.txt`。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md)展示原生 Host 制品映射。运行时与作者工具归档职责不同，均位于[对应发行](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。
 
-构建 SDK 时，npm 锁固定 Core、Cosmokit、Loader、Slots 和 Connection 的公开包。浏览器从同一 SDK 目录加载入口和共享的 `shared-*.mjs`，插件通过 shell 模块表得到同一个 Context、Service 和 Slots。部署时复制整个运行时目录。保留的 modules 源码按 Git 提交和文件摘要记录两处修正，覆盖激活失败后的显式恢复和通知重入时的接纳结果。
+SDK 使用 DSH 0.2.2-rc.5 的客户端包、Cordis 4.1.0、Loader 1.1.0 与 Cosmokit 1.9.0。部署时复制整个运行时目录，包括共享的 `shared-*.mjs` 文件。插件得到与宿主页相同的 Context、Service 和 Slots 对象。浏览器启动时先装配模块解析器，再导入条目。Node 文件系统解析只适用于 Node 宿主。
+
+npm 锁标识公开包，源码记录另列保留文件的 Git 修订与逐文件摘要。其中五份与上游源码逐字节一致；另外两份保留激活失败后的恢复行为，以及订阅者在通知中重入时本次发布的准入结果。[源码记录](vendor/provenance.json)
 
 ## 选择模块并提供包内图片
 
