@@ -1,8 +1,10 @@
 """Compile an independent CLR application and consume the actual public CLI run command."""
+import asyncio
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import tempfile
 from xml.sax.saxutils import escape
@@ -63,3 +65,40 @@ for arguments, forwarded, code, marker in (
     else:
         assert lines.index("APP_READY") < lines.index("APP_LATE_READY") < lines.index("APP_DISPOSED")
 print("PASS independent CLI application: verbatim arguments, help/error, readiness and orderly exit without a feed or web listener")
+
+async def interrupt_cli(args, started, first, expected):
+    proc = await asyncio.create_subprocess_exec(dotnet, str(cli), "run", str(profile), *args,
+        cwd=directory, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    lines = []
+    try:
+        async with asyncio.timeout(30):
+            async for raw in proc.stdout:
+                line = raw.decode(errors="replace").strip()
+                lines.append(line)
+                if line == started:
+                    proc.send_signal(first)
+                    if line == "APP_STARTUP_PENDING":
+                        proc.stdin.write(b"complete activation\n")
+                        await proc.stdin.drain()
+                elif line == "APP_CLEANUP_PENDING" and "--hang-cleanup" in args:
+                    proc.send_signal(signal.SIGINT)
+            code = await proc.wait()
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+    assert code == expected and started in lines, (code, lines)
+    if started == "APP_STARTUP_PENDING":
+        assert "APP_READY" not in lines, lines
+    if "--hang-cleanup" in args:
+        assert "APP_CLEANUP_PENDING" in lines and "APP_DISPOSED" not in lines, lines
+        assert not any("five-second grace" in line for line in lines), lines
+    else:
+        assert lines.count("APP_DISPOSED") == 1, lines
+
+
+if os.name == "posix":
+    asyncio.run(interrupt_cli(["--wait-for-signal"], "APP_READY", signal.SIGINT, 130))
+    asyncio.run(interrupt_cli(["--wait-for-signal", "--hang-cleanup"], "APP_READY", signal.SIGTERM, 130))
+    asyncio.run(interrupt_cli(["--signal-during-startup"], "APP_STARTUP_PENDING", signal.SIGTERM, 0))
+    print("PASS CLI process signals: SIGINT drains once; a second interrupt exits during blocked SIGTERM cleanup")

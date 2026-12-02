@@ -58,6 +58,8 @@ cordis run artifacts/cli-profile --source artifacts/managed-feed --url http://12
 
 保持该 Host 运行，另一个进程不能同时拥有同一 Profile。离线修改包声明使用 profile manifest 的写锁。物理删除保留文件前应先停止所有消费者。这条路线在普通运行时加载 CLR 代码，静态 AOT 应用使用库并通过重新发布更新代码。
 
+应用请求退出时，CLI 采用第一个退出码并等待活动 Profile 清理。支持 POSIX 信号的平台上，首次 SIGINT 以 130 退出，首次 SIGTERM 以 0 退出；启动期间收到的信号同样启动清理。清理期间再次收到进程中断会立即退出。五秒宽限期从第一次退出请求开始。若插件在 Apply 中等待自己的清理，启动与退出会互相等待，宽限期结束后进程强制退出。嵌入式 Host 自行决定进程的寿命。
+
 ## 检查、安装与移除插件
 
 在第二个终端连接运行中的 Host：
