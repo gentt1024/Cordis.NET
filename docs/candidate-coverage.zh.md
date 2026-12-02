@@ -2,11 +2,13 @@
 
 [English](candidate-coverage.md) | 中文
 
-本索引保留升级调查的 C01–C22 编号及 S1–S10 审查记录。正式[行为锁](../upstream.lock.json)现选择 DSH `687f282e8625c6b8d11ff58211a90524be2e4317`（`0.2.1-rc.2`）和已记录的 Windows 源码适配，执行身份为 `fba488001a6c2d37787d800beeab54a770c826a1`。Core/Loader 来源仍为 `56b3d4f725681cf4556c1a8695a709cc3b6eed74`。晋升保留具名 native 适配与支持边界，不宣称覆盖全部 DSH 产品。
+当前行为基线是 DSH `0.2.2-rc.5`，即 `9c2670d3bce5275e0d1610272958121af87787bb`。原测试在记录的派生树 `f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6` 上运行，Core/Loader 原测试来自 `0b96d9fd517b998e44e2209560c9e5f0671ce933`。完整范围、工具包锁和按文件发现数量见 [执行清单](../reference/candidate-manifest.json) 和 [数量清单](../reference/candidate-suite-counts.json)。原始测试执行与 Native 对照分别记录。
 
 每行列出实现及负责验证该能力的检查，不宣称每个上游 setup、helper 或断言均已逐项匹配。“已实现”“已执行”“已审查断言”仍遵循各自独立的[兼容性定义](compatibility.zh.md#状态词汇)。不可变的[历史 inventory](upstream-tests.json)及其原有裁决保持不变。原始源码用例通过证明源码执行；native 消费者通过证明该消费者的合同。两者单独都不能证明全部断言等价。
 
 有界的[候选增量审查](candidate-delta-review.json)将变化的合同关联到精确的上游用例身份和具体原生断言，并记录测试准备、辅助函数假设及原生适配。发现门禁在生成映射收据前核对候选源 blob 和原生文件哈希。正式基线的 blob 记录已审查的 Git 比较，发现任务的 checkout 不需要包含较早历史。某项合同审查完成，不代表对应源文件或整个候选清单的全部断言已移植；执行结果另由冻结提交的收据证明。
+
+以下表格和 S10 数字记录 rc.2 时的能力与历史验收。当前配置差分直接使用 rc.5：C15 保留 Active 的已接纳输入，C23 复制插入数据，C25 在激活退出时撤销本代更新 hook。原 rc.2 断言及对应验收保存在提交 `8bb7ff1`。
 
 ## C01–C22 实现与检查索引
 

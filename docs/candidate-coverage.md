@@ -2,11 +2,13 @@
 
 English | [中文](candidate-coverage.zh.md)
 
-This index retains the C01–C22 identifiers and S1–S10 review trail from the upgrade investigation. The formal [behavior lock](../upstream.lock.json) now selects DSH `687f282e8625c6b8d11ff58211a90524be2e4317` (`0.2.1-rc.2`) with the recorded Windows source adaptation, executed as `fba488001a6c2d37787d800beeab54a770c826a1`. Core/Loader source origin remains `56b3d4f725681cf4556c1a8695a709cc3b6eed74`. Promotion preserves the named native adaptations and support boundaries; it does not claim complete DSH product coverage.
+The current behavior baseline is DSH `0.2.2-rc.5` at `9c2670d3bce5275e0d1610272958121af87787bb`. The original tests run on the recorded derived tree `f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6`; Core/Loader originals come from `0b96d9fd517b998e44e2209560c9e5f0671ce933`. The [execution manifest](../reference/candidate-manifest.json) and [file counts](../reference/candidate-suite-counts.json) identify the selected scope. Original execution and native differential results have separate receipts.
 
 Each row identifies implementation and checks that exercise a capability. It does not assert that every upstream setup, helper or assertion has been individually matched. “Implemented”, “executed” and “assertion reviewed” retain their separate [compatibility meanings](compatibility.md#status-vocabulary). The immutable [historical inventory](upstream-tests.json) and its existing dispositions are unchanged. Passing upstream source cases establishes source execution; passing a native consumer establishes that consumer's contract. Neither alone proves complete assertion equivalence.
 
 The bounded [candidate delta review](candidate-delta-review.json) links changed contracts to exact upstream case identities and named native assertions. It records setup/helper assumptions and native adaptations. The discovery gate checks candidate source blobs and native file hashes before publishing the mapping receipt. Formal-baseline blobs record the reviewed Git comparison; the discovery checkout does not need that older history. A reviewed contract does not mark every assertion in its source file, or the whole candidate inventory, as ported. Execution remains a separate receipt bound to the frozen commit.
+
+The table and S10 counts below describe the previous rc.2 acceptance. Current configuration traces compare rc.5 directly. C15 retains accepted active input, C23 copies inserted data, and C25 retires update hooks with their activation. The original rc.2 assertions and reviewed mappings remain at `8bb7ff1`.
 
 ## C01–C22 implementation and check index
 

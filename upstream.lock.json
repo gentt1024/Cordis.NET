@@ -3,36 +3,43 @@
   "purpose": "Pinned behavior baseline; not by itself evidence of conformance",
   "harness": {
     "repository": "deepseek-ai/deepseek-harness",
-    "commit": "687f282e8625c6b8d11ff58211a90524be2e4317",
-    "releaseCommitLabel": "0.2.1-rc.2",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "releaseCommitLabel": "0.2.2-rc.5",
     "sourceAdaptation": "reference/candidate-adaptation.json"
   },
   "cordis": {
     "path": "vendor/cordis",
     "packageName": "@deepseek-ai/cordis",
-    "packageVersion": "4.0.5"
+    "packageVersion": "4.1.0"
   },
   "sourceOrigins": [
     {
       "repository": "cordiverse/cordis",
-      "commit": "56b3d4f725681cf4556c1a8695a709cc3b6eed74",
+      "commit": "0b96d9fd517b998e44e2209560c9e5f0671ce933",
       "paths": [
         "packages/core",
-        "packages/loader"
+        "packages/loader",
+        "packages/include"
       ],
-      "authority": "origin and original-test lookup; DSH vendored modifications still take precedence"
+      "authority": "Origin recorded in pinned DSH vendor/README.md; DSH vendored modifications take precedence"
     },
     {
-      "repository": "deepseek-harness/cordis",
-      "commit": "abb0a307cb1d3b0947f455d590cf5ba922d4caa4",
+      "repository": "cordiverse/cordis",
+      "commit": "01b396240ce47cf2779c40af9bc445bb748fe112",
       "paths": [
-        "packages/include",
         "packages/group",
         "packages/timer",
-        "packages/hmr",
         "packages/logger-console"
       ],
-      "authority": "origins recorded by pinned DSH vendor/README.md; verify on inventory"
+      "authority": "Origin recorded in pinned DSH vendor/README.md; DSH vendored modifications take precedence"
+    },
+    {
+      "repository": "cordiverse/cordis",
+      "commit": "ed8a7755c26a27a72064a21dea036ad1d1d6833c",
+      "paths": [
+        "packages/hmr"
+      ],
+      "authority": "Origin recorded in pinned DSH vendor/README.md; DSH vendored modifications take precedence"
     }
   ],
   "noFloatingBaseline": true

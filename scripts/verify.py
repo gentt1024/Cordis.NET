@@ -115,23 +115,6 @@ def compare(label, first, second):
     print(f"PASS {label}", flush=True)
 
 
-def native_core_contract(locked_reference):
-    """Start with the actual U0 run. Only C15 and C23 adopt DSH 9c2670d's contracts."""
-    expected = json.loads(locked_reference)
-    c15, = (case for case in expected["cases"] if case["id"] == "C15-pending-and-active-config-update")
-    common = ["deferred-validation", "apply:good", "invalid-update-preserves-active-config"]
-    if c15["trace"] != common + ["restart-uses-raw-config", "apply:good", "recovered"]:
-        raise AssertionError("C15 locked source did not retain the rejected raw input")
-    c15["trace"] = common + ["apply:good", "restart-uses-last-accepted-raw-config", "apply:good", "updated"]
-
-    c23, = (case for case in expected["cases"] if case["id"] == "C23-patch-aliases-and-layer-order")
-    common = ";later-hit;replace-config;two-warnings"
-    if c23["trace"] != ["array-copy;shared-unpatched;cloned-base;insert-alias" + common]:
-        raise AssertionError("C23 locked source did not expose the original patch ownership")
-    c23["trace"] = ["array-copy;cloned-unpatched;cloned-base;insert-copy" + common]
-    return json.dumps(expected).encode("utf-8")
-
-
 def record_source_results(reports):
     inventory = json.loads((ROOT / "docs/upstream-tests.json").read_text(encoding="utf-8"))["tests"]
     target = json.loads((ROOT / "upstream.lock.json").read_text(encoding="utf-8"))["harness"]["commit"]
@@ -423,7 +406,7 @@ def main():
             runner = ["node", "--experimental-transform-types", "reference/run-upgrade-reference.mjs",
                       f"--dsh={options.dsh.resolve()}"]
             reference = run("dsh-core", [*runner, "--established"])
-            compare("dsh-core-differential", native_core_contract(reference), jit)
+            compare("dsh-core-differential", reference, jit)
             reference = run("dsh-upgrade", runner)
             compare("dsh-upgrade-differential", reference, upgrade_jit)
             if options.defer_upstream_source_tests:

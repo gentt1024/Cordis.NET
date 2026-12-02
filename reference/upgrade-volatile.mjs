@@ -14,13 +14,13 @@ async function entryGenerations(Context, Loader, Schema) {
     const loaderFiber = ctx.plugin(Loader).ctx.fiber; await loaderFiber.await();
     const loader = ctx.loader; loader.builtins.upgrade = plugin;
     await loader.root.update([{ id: 'p', name: 'cordis:upgrade', config: raw(1) }]); await loader.await();
-    const entry = loader.resolve('p'), first = entry.fiber, effective = first.config;
+    const entry = loader.resolve('p'), first = entry.fiber, effective = first.effectiveConfig;
     trace.push(`initial:${references[0].get()};apply:${applies}`);
     await entry.update({ config: raw(2) }); await loader.await();
-    assert.equal(entry.fiber, first); assert.equal(first.config, effective);
+    assert.equal(entry.fiber, first); assert.equal(first.effectiveConfig, effective);
     trace.push(`live:${references[0].get()};apply:${applies};notice:${notices}`);
     await entry.update({ config: raw(-1) }); await loader.await();
-    trace.push(`invalid-raw:${entry.fiber._config.limit};live:${references[0].get()};apply:${applies}`);
+    trace.push(`invalid-raw:${entry.fiber.rawConfig.limit};live:${references[0].get()};apply:${applies}`);
     await entry.update({ config: raw(3, 'changed') }); await loader.await();
     trace.push(`mixed:old:${references[0].get()};new:${references[1].get()};apply:${applies}`);
     entry.fiber.update(raw(4, 'changed'), true); await loader.await();

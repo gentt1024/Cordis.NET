@@ -66,8 +66,7 @@ const history = historical.tests.map(record => {
 const reviewBytes = readFileSync(new URL('../docs/candidate-delta-review.json', import.meta.url));
 const review = JSON.parse(reviewBytes);
 const formal = JSON.parse(readFileSync(new URL('../upstream.lock.json', import.meta.url), 'utf8'));
-const previous = JSON.parse(readFileSync(new URL('./upgrade-source.json', import.meta.url), 'utf8'));
-if (review.formal !== previous.commit || formal.harness.commit !== adaptation.upstreamCommit) throw new Error('Review ancestry or formal source differs');
+if (review.upstreamCandidate !== adaptation.upstreamCommit || review.formal !== '687f282e8625c6b8d11ff58211a90524be2e4317' || formal.harness.commit !== adaptation.upstreamCommit) throw new Error('Review ancestry or formal source differs');
 const nativeDeltaReview = validateCandidateReview(review, frozen, {
   blobFor: file => gitBlob(dsh, manifest.dsh, file),
   readNative: file => { const bytes = readFileSync(new URL('../' + file, import.meta.url));

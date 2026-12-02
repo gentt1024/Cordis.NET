@@ -1,5 +1,5 @@
 {
-  "targetCommit": "639ed015397290b3745d163aafe02ffee4aa3f84",
+  "targetCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
   "pairedScenarios": [
     {
       "id": "C01-greeting-lifecycle",
@@ -230,7 +230,7 @@
       "kind": "paired-source-contract-probe",
       "reference": "reference/scenarios.mjs#C15-pending-and-active-config-update",
       "dotnet": "tests/Cordis.Conformance/Scenarios.cs::ConfigUpdate",
-      "keyAssertions": "The locked source defers Pending validation and keeps rejected raw input on an active fiber. DSH 9c2670d and native retain the last accepted raw input and can restart. Loader volatile resolution is covered separately.",
+      "keyAssertions": "Pending configuration is stored. An invalid direct update to a live fiber preserves its accepted raw/effective configuration and restart succeeds.",
       "platform": "Windows/Linux JIT and static Native AOT",
       "evidence": [
         "docs/validation.md",
@@ -438,7 +438,7 @@
       "kind": "paired-source-contract-probe",
       "reference": "reference/extended-scenarios.mjs#C23-patch-aliases-and-layer-order",
       "dotnet": "tests/Cordis.Conformance/ExtendedScenarios.cs::Patches",
-      "keyAssertions": "The locked source shares untouched rows and inserted input. DSH 9c2670d and native detach both. Both versions check later patch hits, field replacement, base preservation and the two warnings.",
+      "keyAssertions": "Entry clones preserve layer and patch order, matched cloned values change, the caller’s inserted value remains untouched, and warnings retain unmatched target/alias diagnostics.",
       "platform": "Windows/Linux JIT and static Native AOT",
       "evidence": [
         "docs/validation.md",
@@ -466,11 +466,11 @@
       ]
     },
     {
-      "id": "C25-fiber-local-update-hooks-survive-reload",
+      "id": "C25-fiber-local-update-hooks-follow-activation",
       "kind": "paired-source-contract-probe",
-      "reference": "reference/extended-scenarios.mjs#C25-fiber-local-update-hooks-survive-reload",
+      "reference": "reference/extended-scenarios.mjs#C25-fiber-local-update-hooks-follow-activation",
       "dotnet": "tests/Cordis.Conformance/ExtendedScenarios.cs::UpdateHooks",
-      "keyAssertions": "Ordered trace equality without sorting, plus the explicit state/value/identity assertions in both paired functions. U-prefixed cases duplicate corresponding original effect coverage and are not additional original tests.",
+      "keyAssertions": "An activation releases its update hook on restart. The ordered trace calls each live activation hook exactly once.",
       "platform": "Windows/Linux JIT and static Native AOT",
       "evidence": [
         "docs/validation.md",

@@ -23,7 +23,7 @@ COUNTS = ROOT / "reference/candidate-suite-counts.json"
 CONFIG = str(ROOT / "reference/vitest-candidate.config.mjs")
 VITEST = str(ROOT / "reference/candidate-tools/node_modules/vitest/vitest.mjs")
 COLLECTOR = str(ROOT / "reference/collect-candidate-tests.mjs")
-ORIGIN = "56b3d4f725681cf4556c1a8695a709cc3b6eed74"
+ORIGIN = "0b96d9fd517b998e44e2209560c9e5f0671ce933"
 
 
 class SuiteExecutionError(RuntimeError):

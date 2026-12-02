@@ -41,15 +41,15 @@ export async function runExtendedScenarios(Context, applyPatches) {
   await run('C23-patch-aliases-and-layer-order', async (_ctx, trace) => {
     const base = [{ id: 'a', name: 'alpha', config: { old: 1, keep: 2 } }];
     const cloneArray = applyPatches(base, [], () => {});
-    assert.notEqual(cloneArray, base); assert.equal(cloneArray[0], base[0]);
+    assert.notEqual(cloneArray, base); assert.notEqual(cloneArray[0], base[0]);
     const inserted = { id: 'b', name: 'beta', config: { v: 1 } };
     const patch = [{ insert: [inserted] }, { id: 'b', config: { v: 2 } }, { id: 'a', name: 'wrong', disabled: true }, { id: 'a', config: { new: 3 } }, { id: 'missing', disabled: true }];
     const warnings = [];
     const result = applyPatches(base, patch, m => warnings.push(m));
-    assert.notEqual(result[0], base[0]); assert.equal(result[1], inserted); assert.equal(inserted.config.v, 2);
+    assert.notEqual(result[0], base[0]); assert.notEqual(result[1], inserted); assert.equal(inserted.config.v, 1); assert.equal(result[1].config.v, 2);
     assert.deepEqual(result[0].config, { new: 3 }); assert.deepEqual(base[0].config, { old: 1, keep: 2 });
     assert.equal(result[0].disabled, undefined); assert.equal(warnings.length, 2);
-    trace.push('array-copy;shared-unpatched;cloned-base;insert-alias;later-hit;replace-config;two-warnings');
+    trace.push('array-copy;cloned-unpatched;cloned-base;insert-copy;later-hit;replace-config;two-warnings');
   });
   await run('C24-patch-group-include-boundaries', async (_ctx, trace) => {
     const base = [{ id: 'g', name: 'cordis:group', group: true, config: [{ id: 'child', name: 'a' }] }, { id: 'i', name: 'cordis:include', config: { initial: [{ id: 'hidden', name: 'b' }] } }];
@@ -58,12 +58,12 @@ export async function runExtendedScenarios(Context, applyPatches) {
     assert.equal(rows[0].config[0].disabled, true); assert.equal(rows[1].config.initial[0].disabled, undefined); assert.equal(warnings.length, 2);
     trace.push('group-traversed;include-boundary;two-warnings');
   });
-  await run('C25-fiber-local-update-hooks-survive-reload', async (ctx, trace) => {
+  await run('C25-fiber-local-update-hooks-follow-activation', async (ctx, trace) => {
     let generation = 0;
     const fiber = ctx.plugin((child) => {
       const current = ++generation;
       trace.push(`apply:${current}`);
-      child.on('internal/update', (_config, _noSave, next) => {
+      child.on('internal/update', (_config, next) => {
         trace.push(`hook:${current}`);
         return next();
       });
@@ -71,7 +71,7 @@ export async function runExtendedScenarios(Context, applyPatches) {
     await fiber.await();
     fiber.update(1); await fiber.await();
     fiber.update(2); await fiber.await();
-    assert.deepEqual(trace, ['apply:1', 'hook:1', 'apply:2', 'hook:1', 'hook:2', 'apply:3']);
+    assert.deepEqual(trace, ['apply:1', 'hook:1', 'apply:2', 'hook:2', 'apply:3']);
   });
   await run('C28-internal-set-has-no-dispatch-receiver', async (ctx, trace) => {
     ctx.provide('value', 1);

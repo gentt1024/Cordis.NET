@@ -176,12 +176,12 @@ describe.skipIf(true)('platform excluded', () => {
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(discovery.exists(), 'Failed collection published an accepted inventory')
 
-    def fixtures(self, target_platform="Windows", process_cases=False):
+    def fixtures(self, target_platform="Windows", platform_cases=False):
         # Literal expected modulo partition of 4800 independent source cases.
         matrix = [["composition", MATRIX, f"matrix > case {index:04d}", 0] for index in range(4800)]
         twins = [["core", "core.spec.ts", "parameters > same title", index] for index in (0, 1)]
         process = []
-        if process_cases:
+        if platform_cases:
             process = [rule["case"] for rule in candidate.manifest()["platformSkips"]]
         inventory = sorted([*matrix, *twins, list(SKIPPABLE), *process])
         tools = candidate.tool_identity()
@@ -218,6 +218,7 @@ describe.skipIf(true)('platform excluded', () => {
             counts = {("composition", MATRIX): 4800, ("core", "core.spec.ts"): 2, SKIPPABLE[:2]: 1}
             if any(case[1].endswith("operations-process.spec.ts") for case in frozen["inventory"]):
                 counts[("composition", "packages/boot/plugin-manager/tests/operations-process.spec.ts")] = 3
+                counts[("composition", "scripts/cordis-include-journal.spec.ts")] = 1
             with patch.object(candidate, "approved_counts", return_value=counts), \
                  patch.object(candidate, "source_hashes", return_value={"source": "digest"}):
                 return candidate.aggregate(root, inventory, "checkpoint", target_platform, "workflow:1")
@@ -285,22 +286,22 @@ describe.skipIf(true)('platform excluded', () => {
         with self.assertRaisesRegex(ValueError, "frozen candidate"):
             self.merge(frozen, reports)
 
-    def test_only_exact_upstream_windows_process_skips_can_merge(self):
-        value = self.merge(*self.fixtures(process_cases=True))
-        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4806, 4802, 4))
-        value = self.merge(*self.fixtures("Linux", process_cases=True), target_platform="Linux")
-        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4806, 4805, 1))
+    def test_only_exact_upstream_windows_platform_skips_can_merge(self):
+        value = self.merge(*self.fixtures(platform_cases=True))
+        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4807, 4802, 5))
+        value = self.merge(*self.fixtures("Linux", platform_cases=True), target_platform="Linux")
+        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4807, 4806, 1))
         mutations = [
             lambda rows: rows[-1].update(skipReason="unreviewed reason"),
             lambda rows: rows[-1]["case"].__setitem__(2, "another title"),
             lambda rows: rows[-1]["case"].__setitem__(3, 1),
         ]
         for mutate in mutations:
-            frozen, reports = self.fixtures(process_cases=True)
+            frozen, reports = self.fixtures(platform_cases=True)
             mutate(reports[0]["outcomes"])
             with self.assertRaises(ValueError):
                 self.merge(frozen, reports)
-        frozen, reports = self.fixtures("Linux", process_cases=True)
+        frozen, reports = self.fixtures("Linux", platform_cases=True)
         reports[0]["outcomes"][-1].update(status="skipped", skipReason="Windows-only fixture")
         with self.assertRaises(ValueError):
             self.merge(frozen, reports, target_platform="Linux")

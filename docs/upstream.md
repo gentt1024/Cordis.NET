@@ -8,11 +8,14 @@ The locked upstream commit is distinct from the locally assembled verification c
 
 | Role | Repository | Revision or version |
 |---|---|---|
-| Behavior target | `deepseek-ai/deepseek-harness` | `687f282e8625c6b8d11ff58211a90524be2e4317` |
-| Harness release label | DeepSeek Harness | `0.2.1-rc.2` |
-| Vendored package | `@deepseek-ai/cordis` | `4.0.5` |
-| Core and loader origin | `cordiverse/cordis` | `56b3d4f725681cf4556c1a8695a709cc3b6eed74` |
-| Extension origin recorded upstream | `deepseek-harness/cordis` | `abb0a307cb1d3b0947f455d590cf5ba922d4caa4` |
+| Behavior target | `deepseek-ai/deepseek-harness` | `9c2670d3bce5275e0d1610272958121af87787bb` |
+| Harness release label | DeepSeek Harness | `0.2.2-rc.5` |
+| Vendored package | `@deepseek-ai/cordis` | `4.1.0` |
+| Core and loader origin | `cordiverse/cordis` | `0b96d9fd517b998e44e2209560c9e5f0671ce933` |
+| Group, Timer and Logger Console | `cordiverse/cordis` | `01b396240ce47cf2779c40af9bc445bb748fe112` |
+| HMR | `cordiverse/cordis` | `ed8a7755c26a27a72064a21dea036ad1d1d6833c` |
+
+The release tag points directly to the reviewed commit. Later 0.2.3 alpha tags identify different revisions. The Windows manifest-path patch derives `f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6` from rc.5; all platforms use that same tree.
 
 `upstream.lock.json` is authoritative. The implementation uses the DSH vendored source when it differs from an origin repository. Code behavior, source tests, and upstream documentation are separate evidence categories. The archived vendor README is retained as a [historical snapshot](reference/dsh-vendor-readme.snapshot.md), including its original local links.
 
