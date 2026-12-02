@@ -41,7 +41,11 @@ export default defineConfig({ root,
   test: { environment: 'node',
     execArgv: ['--experimental-transform-types', ...(process.allowedNodeEnvironmentFlags.has('--webstorage') ? ['--no-webstorage'] : [])],
     setupFiles: suite === 'browser' ? [] : [fileURLToPath(new URL('./candidate-native-specifier-hooks.mjs', import.meta.url))],
-    server: { deps: { external: suite === 'browser' ? [] : [/vendor[/\\]/] } },
+    // Loader and its resolver need the same mocked filesystem as the original tests.
+    // HMR decorators must pass through the upstream source transform.
+    server: { deps: { external: suite === 'browser' ? [] : [
+      suite === 'composition' ? /vendor[/\\](?!(?:loader|hmr)[/\\])/ : /vendor[/\\]/,
+    ] } },
     include: selection?.include ?? spec.include,
     exclude: manifest.excludedSourceTests.filter(item => (item.repository ?? 'dsh') === spec.repository).map(item => item.file),
     testNamePattern: selection?.testNamePattern ? new RegExp(selection.testNamePattern) : undefined,
