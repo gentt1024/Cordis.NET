@@ -1105,6 +1105,8 @@ public sealed class Loader : EntryTree
             try
             {
                 var retirementErrors = await StopReplacementFibersAsync(rows.Select(row => row.Fiber));
+                var previousPlugins = pairs.Select(pair => pair.Previous.Plugin);
+                CheckRetiredPlugins(previousPlugins, retirementErrors);
                 if (retirementErrors.Count != 0)
                 {
                     var primary = retirementErrors[0];
@@ -1116,6 +1118,12 @@ public sealed class Loader : EntryTree
                     System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(primary).Throw();
                 }
 
+                var candidates = rows
+                    .Select(row => row.Replacement)
+                    .DistinctBy(plugin => plugin.Identity, ReferenceEqualityComparer.Instance)
+                    .ToArray();
+                // An independently registered candidate can predate this replacement.
+                var existing = candidates.SelectMany(plugin => Context.Registry.Get(plugin)?.Fibers ?? []).ToHashSet();
                 var activated = new List<(Fiber Fiber, Entry? Entry)>();
                 try
                 {
@@ -1136,6 +1144,7 @@ public sealed class Loader : EntryTree
                 catch (Exception primary)
                 {
                     var cleanupErrors = await StopReplacementFibersAsync(activated.Select(row => row.Fiber));
+                    CheckRetiredPlugins(candidates.Concat(previousPlugins), cleanupErrors, existing);
                     var recoveryErrors = new List<Exception>();
                     var recovery = PluginRecoveryState.NotAttempted;
                     // A candidate with unconfirmed cleanup must not overlap a newly restored V1.
@@ -1216,6 +1225,25 @@ public sealed class Loader : EntryTree
                         row.Entry.Removing = false;
             }
         });
+    }
+
+    private void CheckRetiredPlugins(
+        IEnumerable<IPlugin> plugins,
+        List<Exception> failures,
+        IReadOnlySet<Fiber>? existing = null)
+    {
+        foreach (var plugin in plugins.DistinctBy(plugin => plugin.Identity, ReferenceEqualityComparer.Instance))
+        {
+            var remaining = Context
+                .Registry.Get(plugin)
+                ?.Fibers.FirstOrDefault(fiber => existing?.Contains(fiber) != true);
+            if (remaining is null)
+                continue;
+            var error = new InvalidOperationException(
+                $"Plugin {plugin.Name ?? "(unnamed)"} is still registered as fiber {remaining.Uid} after retirement.");
+            failures.Add(error);
+            ReportReplacementFailure(error);
+        }
     }
 
     private async Task<List<Exception>> StopReplacementFibersAsync(IEnumerable<Fiber> fibers)

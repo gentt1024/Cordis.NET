@@ -71,6 +71,53 @@ public sealed class ProfileSessionDeploymentTests
         Assert.Contains("host restart is required", retry.Message);
     }
 
+    [Fact]
+    public async Task Reentrant_registration_during_linked_retirement_requires_restart_before_publication()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Worker();
+        var plans = new List<ProfilePackageRouteChange>();
+        var launch = fixture.Launch with
+        {
+            PreparePackageRoutesAsync = _ => Task.FromResult<IReadOnlyList<ProfilePackageRouteChange>>(plans)
+        };
+        await using var session = await ProfileSession.StartAsync(
+            fixture.Config,
+            launch,
+            fixture.Modules,
+            enableHmr: false);
+        var entry = session.Loader.Resolve("root:worker");
+        var previous = entry.Module!;
+        Fiber? reentered = null;
+        await session.Context.RunAsync(ctx =>
+        {
+            entry.Fiber!.Context.Effect(() => (Action)(() => reentered = ctx.Plugin(previous.Plugin, "reentered")));
+            return Task.CompletedTask;
+        });
+        var published = false;
+        plans.Add(
+            new(
+                "worker",
+                Path.Combine(fixture.Directory, "next"),
+                fixture.Directory,
+                fixture.WorkerDirectory,
+                [previous],
+                () =>
+                {
+                    published = true;
+                    return Task.CompletedTask;
+                }));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        await reentered!.WaitAsync();
+        Assert.Equal(FiberState.Active, reentered.State);
+        Assert.False(published);
+        Assert.True(session.RequiresRestart);
+        Assert.Same(error, session.LastError);
+        var retry = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        Assert.Same(error, retry.InnerException);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]

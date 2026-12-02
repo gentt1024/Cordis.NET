@@ -500,8 +500,26 @@ public sealed class ProfileSession : IAsyncDisposable
                     if (changes.Count > 0)
                         await RetireProfileModulesAsync(changes, () => cannotRestoreOldRoutes = true);
                     await StopDroppedRowsAsync(rows, stopped, () => cleanupFailed = true);
-                    if (successor is not null && changes.Count > 0)
-                        packages!.ValidateReplacement(successor, changes);
+                    if (changes.Count > 0)
+                    {
+                        // Cleanup can register the old callback again under a new owner.
+                        // Leave that registration intact and keep the old route for restart.
+                        await Context.RunAsync(ctx =>
+                        {
+                            foreach (var change in changes)
+                                if (change.Loaded.Any(module => ctx.Registry.Has(module.Plugin)))
+                                {
+                                    cannotRestoreOldRoutes = true;
+                                    throw new InvalidOperationException(
+                                        $"An implementation of {change.Name} was registered again during retirement.");
+                                }
+
+                            return Task.CompletedTask;
+                        });
+                        if (successor is not null)
+                            packages!.ValidateReplacement(successor, changes);
+                    }
+
                     foreach (var change in changes)
                     {
                         // Publication belongs to the adapter and can fail after changing some exports.
