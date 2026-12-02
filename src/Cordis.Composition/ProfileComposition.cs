@@ -145,6 +145,37 @@ public static class ProfileComposition
         PackageManifest manifest,
         Func<string, Task<string>> read)
     {
+        var current = await LoadBundlesAsync(launch, manifest, read);
+        var layers = await ReadLayersAsync(launch, current.Bundles, read);
+        var names = current.Bundles.Select(b => b.Name).ToArray();
+        return new(layers, names)
+        {
+            SelectedBundles = current.SelectedBundles,
+            SkippedBundles = current.SkippedBundles
+        };
+    }
+
+    // Ownership inspection reads the selected bundle's declared patches even if it can no longer run.
+    // Preserve the original layer order so group overrides attribute only surviving rows to their owner.
+    internal static async Task<IReadOnlyList<ConfigurationLayer>> ReadBundleOwnershipLayersAsync(
+        ProfileLaunch launch,
+        PackageManifest manifest,
+        Func<string, Task<string>> read,
+        Bundle inspected)
+    {
+        var current = await LoadBundlesAsync(launch, manifest, read);
+        var admitted = current.Bundles.ToLookup(bundle => bundle.Name, StringComparer.Ordinal);
+        var ordered = manifest.Bundles.SelectMany(name => name == inspected.Name
+            ? new[] { inspected }
+            : admitted[name].Take(1));
+        return await ReadLayersAsync(launch, ordered, read);
+    }
+
+    private static Task<Profile> LoadBundlesAsync(
+        ProfileLaunch launch,
+        PackageManifest manifest,
+        Func<string, Task<string>> read)
+    {
         var admission = launch.RuntimeIdentity is { } runtime
             ? DshProfilePolicy.CreateAdmission(
                 launch.Profile.Directory,
@@ -152,7 +183,7 @@ public static class ProfileComposition
                 launch.CompatibilityWarning,
                 launch.CompatibilityPackageName)
             : null;
-        var current = await Profiles.LoadAsync(
+        return Profiles.LoadAsync(
             launch.Profile.Directory,
             launch.InstallationBundles,
             launch.LocalBundles,
@@ -160,9 +191,16 @@ public static class ProfileComposition
             admission,
             manifest,
             read);
+    }
+
+    private static async Task<IReadOnlyList<ConfigurationLayer>> ReadLayersAsync(
+        ProfileLaunch launch,
+        IEnumerable<Bundle> bundles,
+        Func<string, Task<string>> read)
+    {
         var homePath = Path.Combine(launch.Home, "cordis.patch.yml");
-        var layers = current
-            .Bundles.SelectMany(bundle => bundle.PatchLayers)
+        var layers = bundles
+            .SelectMany(bundle => bundle.PatchLayers)
             .Append(
                 new ConfigurationLayer(
                     launch.Profile.UserLayer.Source,
@@ -183,12 +221,7 @@ public static class ProfileComposition
                             Disabled = true
                         }
                     ]));
-        var names = current.Bundles.Select(b => b.Name).ToArray();
-        return new(layers, names)
-        {
-            SelectedBundles = current.SelectedBundles,
-            SkippedBundles = current.SkippedBundles
-        };
+        return layers;
     }
 
     /// <summary>

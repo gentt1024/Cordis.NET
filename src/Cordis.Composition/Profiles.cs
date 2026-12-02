@@ -442,7 +442,7 @@ public static class Profiles
         };
     }
 
-    internal static async Task<Bundle> ReadBundleAsync(
+    internal static Task<Bundle> ReadBundleAsync(
         string name,
         string directory,
         PackageManifest manifest,
@@ -451,6 +451,15 @@ public static class Profiles
     {
         manifest.AssertBundlePlatform();
         admitBundle?.Invoke(manifest);
+        return ReadBundlePatchesAsync(name, directory, manifest, read);
+    }
+
+    internal static async Task<Bundle> ReadBundlePatchesAsync(
+        string name,
+        string directory,
+        PackageManifest manifest,
+        Func<string, Task<string>>? read = null)
+    {
         var paths = manifest.BundlePatchFiles.Select(path => Path.GetFullPath(Path.Combine(directory, path))).ToArray();
         var layers = new List<ConfigurationLayer>();
         foreach (var path in paths)

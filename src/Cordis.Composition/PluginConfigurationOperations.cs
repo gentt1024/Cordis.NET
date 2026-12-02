@@ -350,19 +350,19 @@ public sealed partial class PluginConfigurationOperations(
                 }
 
                 metadata = info.Value.Manifest;
-                var bundle = await Profiles.ReadBundleAsync(name, info.Value.Directory, metadata, inputs.ReadAsync);
+                var bundle = await Profiles.ReadBundlePatchesAsync(
+                    name,
+                    info.Value.Directory,
+                    metadata,
+                    inputs.ReadAsync);
+                var selection = enabled ? manifest : WithBundles(manifest, manifest.Bundles.Append(name).ToArray());
+                await CheckManagementOwnershipAsync(inputs, selection, bundle);
+                metadata.AssertBundlePlatform();
                 var patches = bundle.Patches;
                 var declared = InsertedRows(patches)
                     .Where(p => p.Id.Length > 0 && p.Name.Length > 0)
                     .ToArray();
                 var ids = declared.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
-                var candidate = await CreateCandidateAsync(
-                    inputs,
-                    WithBundles(manifest, enabled ? manifest.Bundles : manifest.Bundles.Append(name).ToArray()));
-                if (ProtectsManager(ComposedBundleRows(candidate, bundle.PatchPaths)))
-                    managementBundles.TryAdd(name, 0);
-                else
-                    managementBundles.TryRemove(name, out _);
                 var reason = managementBundles.ContainsKey(name) ? "management-required" : null;
                 result.Add(
                     new(
@@ -518,26 +518,19 @@ public sealed partial class PluginConfigurationOperations(
                 if ((enabled || !previous.Contains(name)) && info is null)
                     throw new Refusal("not-bundle");
                 Bundle? bundle = null;
-                if (info is { } resolved)
+                if (info is { } resolved && (enabled || previous.Contains(name)))
                 {
-                    try
-                    {
-                        bundle = await Profiles.ReadBundleAsync(
-                            name,
-                            resolved.Directory,
-                            resolved.Manifest,
-                            inputs.ReadAsync);
-                    }
-                    catch (UnsupportedBundlePlatformException) when (!enabled)
-                    {
-                        // An existing selection can be removed even when its layer cannot run on this Host.
-                    }
+                    if (enabled)
+                        resolved.Manifest.AssertBundlePlatform();
+                    bundle = await Profiles.ReadBundlePatchesAsync(
+                        name,
+                        resolved.Directory,
+                        resolved.Manifest,
+                        inputs.ReadAsync);
+                    if (!enabled && await CheckManagementOwnershipAsync(inputs, manifest, bundle))
+                        throw new Refusal("management-required");
                 }
 
-                if (!enabled && previous.Contains(name) && bundle is not null &&
-                    ProtectsManager(
-                        ComposedBundleRows(await CreateCandidateAsync(inputs, manifest), bundle.PatchPaths)))
-                    throw new Refusal("management-required");
                 var next = enabled
                     ? previous.Concat(previous.Contains(name) ? [] : new[] { name }).ToArray()
                     : previous.Where(item => item != name).ToArray();
@@ -726,22 +719,46 @@ public sealed partial class PluginConfigurationOperations(
         return manifest.HasBundleDeclaration ? (manifest, directory!) : null;
     }
 
-    private bool ProtectsManager(IEnumerable<EntryOptions> rows) =>
-        rows
-            .Any(row => ProtectedModules.Contains(row.Name) || include.Owner?.Id + ":" + row.Id == ownerEntryId);
+    private async Task<bool> CheckManagementOwnershipAsync(
+        ProfileInputs inputs,
+        PackageManifest manifest,
+        Bundle bundle)
+    {
+        var layers = await ProfileComposition.ReadBundleOwnershipLayersAsync(
+            inputs.Launch,
+            manifest,
+            inputs.ReadCandidateAsync,
+            bundle);
+        var rows = ComposedBundleRows(
+            include.Filename,
+            await inputs.ReadAsync(include.Filename),
+            layers,
+            bundle.PatchPaths);
+        var protects = rows.Any(row =>
+            ProtectedModules.Contains(row.Name) || include.Owner?.Id + ":" + row.Id == ownerEntryId);
+        if (protects)
+            managementBundles.TryAdd(bundle.Name, 0);
+        else
+            managementBundles.TryRemove(bundle.Name, out _);
+        return protects;
+    }
 
     private static IEnumerable<EntryOptions> ComposedBundleRows(
         ProfileCandidate candidate,
+        IReadOnlyList<string> sources) =>
+        ComposedBundleRows(candidate.BaseSource, candidate.BaseText, candidate.Composition.Layers, sources);
+
+    private static IEnumerable<EntryOptions> ComposedBundleRows(
+        string baseSource,
+        string baseText,
+        IReadOnlyList<ConfigurationLayer> layers,
         IReadOnlyList<string> sources)
     {
-        var layers = candidate.Composition.Layers;
         var bundlePatches = layers
             .Where(layer => sources.Contains(layer.Source))
             .SelectMany(layer => layer.Patches)
             .ToHashSet(ReferenceEqualityComparer.Instance);
-        var basis = ConfigurationFile.ParseEntries(
-            candidate.BaseText,
-            Path.GetExtension(candidate.BaseSource) == ".json");
+        var basis = ConfigurationFile.ParseEntries(baseText, Path.GetExtension(baseSource) == ".json");
         var owned = new HashSet<EntryOptions>(ReferenceEqualityComparer.Instance);
         var composed = EntryPatches.Apply(
             basis,
