@@ -17,6 +17,8 @@ The locked upstream commit is distinct from the locally assembled verification c
 
 The release tag points directly to the reviewed commit. Later 0.2.3 alpha tags identify different revisions. The Windows manifest-path patch derives `f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6` from rc.5; all platforms use that same tree.
 
+DSH vendor change V27 accepts an explicit entry ID containing `:` while nested path lookup still splits on it. The DSH original `scripts/cordis-entry-commit.spec.ts` checks that behavior. Cordis rc.11’s original `on an id containing the separator` instead checks rejection, so that one test loads rc.11’s Loader. All other origin cases exercise the DSH vendor. Both original files run unchanged. The [native Entry commit test](../tests/Cordis.Composition.Tests/EntryCommitTests.cs) also checks that the entry is active and a nested lookup fails.
+
 `upstream.lock.json` is authoritative. The implementation uses the DSH vendored source when it differs from an origin repository. Code behavior, source tests, and upstream documentation are separate evidence categories. The archived vendor README is retained as a [historical snapshot](reference/dsh-vendor-readme.snapshot.md), including its original local links.
 
 ## Updating the baseline

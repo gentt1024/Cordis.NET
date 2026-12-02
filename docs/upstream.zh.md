@@ -17,6 +17,8 @@
 
 上游标签直接指向锁定提交。选择已审查的 rc.5；后续 0.2.3 alpha 标签位于其他提交。Windows 清单路径补丁从该提交重建为 `f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6`，所有平台使用同一派生树。
 
+DSH vendor 的 V27 接受含冒号的显式条目 ID，嵌套查找仍按冒号拆分。DSH 原测试 `scripts/cordis-entry-commit.spec.ts` 验证该行为。Cordis rc.11 的原用例 `on an id containing the separator` 要求拒绝，此用例加载 rc.11 的 Loader；其余来源仓库用例继续使用 DSH vendor。两侧原始测试文件均原样执行。[Native 提交测试](../tests/Cordis.Composition.Tests/EntryCommitTests.cs) 同时核对挂载为 Active 与嵌套查找拒绝。
+
 `upstream.lock.json` 是权威记录。DSH vendored 源码与来源仓库不同时，实现以 vendored 源码为准。代码行为、源码测试与上游文档属于不同证据类别。vendor README 作为[历史快照](reference/dsh-vendor-readme.snapshot.md)保留，其中也保留了原始本地链接。
 
 ## 更新基线

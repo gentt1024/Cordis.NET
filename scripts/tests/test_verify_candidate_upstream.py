@@ -43,6 +43,7 @@ class CandidateGateTests(unittest.TestCase):
 
     def run_observation_fixture(self, root, failed_label=None, drifting=False, timeout=None):
         frozen, _ = self.fixtures()
+        frozen['inventory'].append(list(candidate.ORIGIN_COLON_ID))
         for suite in ('remote', 'metadata', 'browser'):
             frozen['inventory'].append([suite, suite + '.spec.ts', 'ordinary', 0])
         frozen['inventory'].sort()
@@ -80,12 +81,23 @@ class CandidateGateTests(unittest.TestCase):
                 self.assertIs(caught.exception, timeout)
         return calls, json.loads((output / 'result.json').read_text()), output
 
+    def test_origin_separator_case_has_one_owner_and_the_rest_still_exercise_the_vendor(self):
+        origin = candidate.ORIGIN_COLON_ID
+        sibling = (*origin[:2], "Loader: entry failure > on a missing plugin", 0)
+        other = ("core", "packages/core/tests/effect.spec.ts", "effect", 0)
+        checks = candidate.original_selections("core", {origin, sibling, other})
+        self.assertEqual(checks[0][3], {sibling, other})
+        self.assertEqual(checks[1][2:], ({origin, sibling}, {origin}))
+        self.assertTrue(checks[1][1]["originLoader"])
+        with self.assertRaisesRegex(ValueError, "Missing original Loader"):
+            candidate.original_selections("core", {sibling, other})
+
     def test_independent_suites_continue_after_runtime_failure_but_receipt_stays_failed(self):
         for failed in ('linked-resolution-matrix', 'original-composition'):
             with self.subTest(failed=failed), tempfile.TemporaryDirectory() as temporary:
                 calls, result, output = self.run_observation_fixture(Path(temporary), failed)
                 self.assertEqual(calls, ['linked-resolution-matrix', 'original-composition', 'original-remote',
-                                         'original-metadata', 'original-browser', 'original-core'])
+                                         'original-metadata', 'original-browser', 'original-core', 'original-origin-loader'])
                 self.assertEqual(result['status'], 'failed')
                 self.assertEqual([row['name'] for row in result['suiteFailures']], [failed])
                 self.assertEqual(result['outcomes'], [])

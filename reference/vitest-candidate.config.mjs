@@ -20,7 +20,7 @@ const routing = { name: 'candidate-origin-source-routing', enforce: 'pre', resol
   if (filename) return filename;
   if (suite !== 'core' || !importer || !id.startsWith('.')) return;
   const requested = resolve(dirname(importer), id);
-  if (requested === loader) return '\0cordis-candidate-loader-export-shim';
+  if (requested === loader) return selection?.originLoader ? resolve(loader, 'index.ts') : '\0cordis-candidate-loader-export-shim';
   if (requested === core || normalize(requested).startsWith(normalize(core) + '/')) {
     const suffix = relative(core, requested);
     return resolve(dsh, 'vendor/cordis/src', suffix ? suffix.replace(/\.ts$/, '') + '.ts' : 'index.ts');
