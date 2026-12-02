@@ -3,6 +3,7 @@
 This directory preserves historical decision logs, research memos, earlier baseline upgrade records, candidate-slice diaries, and upstream snapshots for provenance and auditability.
 
 - **Not current contracts:** Do not treat files in this directory as current consumer guides or active runtime specifications. For current documentation, start from the root [README](../../README.md), [Compatibility](../compatibility.md), [Porting differences](../porting-differences.md), and [Validation](../validation.md).
+- **Original Git provenance:** The files below were extracted or moved from commit [`be8b599`](https://github.com/gentt1024/Cordis.NET/tree/be8b599b60a073b27f218f6058f7ff5dd8df56c4/docs) (and earlier commits retained in Git history).
 - **Historical versions are preserved as recorded:** References to earlier baselines (`0.2.0-rc.2`, `0.2.1-rc.2`, `0.2.0-alpha.*`, `0.2.1-alpha.*`) inside archived documents reflect their original checkpoints and are intentionally kept unchanged.
 - **No ongoing bilingual sync required:** Existing Chinese historical originals are archived alongside their English counterparts, but files under `docs/archive/` are exempt from ongoing bilingual synchronization and newly archived internal records do not require translations.
 

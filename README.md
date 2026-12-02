@@ -18,7 +18,7 @@ dotnet add MyApp package Cordis.NET.Core --version 0.2.1-alpha.4
 Follow [your first plugin](docs/getting-started.md) for the complete program, expected output, and shutdown. No repository checkout is required.
 
 - **Latest published preview:** [v0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4) (DSH `0.2.1-rc.2` baseline; includes NuGet packages, browser runtime/author-tool archives, checksums, and validation evidence).
-- **Current source (`main`):** Targets the upcoming `0.2.2-alpha.1` release on the locked DSH `0.2.2-rc.5` / Cordis `4.1.0` baseline (and may be consumed earlier via internal candidate builds from source). See [CHANGELOG](CHANGELOG.md) (`Unreleased`) and [release and source status](docs/development.md#current-support-and-release-status) before adopting changes added after `0.2.1-alpha.4`.
+- **Current source:** Targets the upcoming `0.2.2-alpha.1` release on the locked DSH `0.2.2-rc.5` / Cordis `4.1.0` baseline (and may be consumed earlier via internal candidate builds from source). See [CHANGELOG](CHANGELOG.md) (`Unreleased`) and [release and source status](docs/development.md#current-support-and-release-status) before adopting changes added after `0.2.1-alpha.4`.
 
 Use matching versions of all Cordis.NET packages and generated tools.
 
@@ -58,6 +58,6 @@ dotnet run --project examples/Composition/Composition.csproj
 
 ## Project scope
 
-Behavior on `main` follows the fixed revision in [upstream.lock.json](upstream.lock.json), currently DSH `0.2.2-rc.5` with vendored Cordis `4.1.0`. [Compatibility](docs/compatibility.md) records the .NET adaptations and supported interoperability. Arbitrary TypeScript plugins are not a supported .NET deployment format.
+Behavior in this source follows the fixed revision in [upstream.lock.json](upstream.lock.json), currently DSH `0.2.2-rc.5` with vendored Cordis `4.1.0`. [Compatibility](docs/compatibility.md) records the .NET adaptations and supported interoperability. Arbitrary TypeScript plugins are not a supported .NET deployment format.
 
 Cordis.NET is independently maintained and is not an official project of DeepSeek, Cordiverse, or Microsoft. It is an early preview; public APIs may change before a stable release. Published package and tag identities remain fixed.

@@ -71,4 +71,4 @@ dotnet run --project MyApp
 | 安装独立部署的 CLR 插件 | [托管插件](../examples/ManagedPlugin/README.zh.md)、[托管应用](../examples/ManagedApplication/README.zh.md)和 [CLR 制品流程](clr-artifacts.zh.md)。 |
 | 从命令行校验或预览配置 | 安装匹配版本的 `Cordis.NET.Tool`，见 [CLI 指南](../tools/Cordis.Cli/README.zh.md)。 |
 
-Cordis.NET 包与工具应使用匹配版本；切换版本时，重新构建生成式提供者和客户端。已发布预览版的浏览器归档位于 [0.2.1-alpha.4 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。`main` 上在 `0.2.1-alpha.4` 之后新增的能力面向下一目标版本 `0.2.2-alpha.1`（或源码构建的内部候选制品），使用前请核对[发行与源码状态](development.zh.md#当前支持与发行状态)与 [CHANGELOG](../CHANGELOG.md)。
+Cordis.NET 包与工具应使用匹配版本；切换版本时，重新构建生成式提供者和客户端。已发布预览版的浏览器归档位于 [0.2.1-alpha.4 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。当前源码在 `0.2.1-alpha.4` 之后新增的能力面向下一目标版本 `0.2.2-alpha.1`（或源码构建的内部候选制品），使用前请核对[发行与源码状态](development.zh.md#当前支持与发行状态)与 [CHANGELOG](../CHANGELOG.md)。

@@ -1,6 +1,6 @@
 # Historical Compatibility & Slice Log (2026-10 to 2026-11)
 
-> **Historical archive.** Preserved verbatim from `docs/compatibility.md` as historical decision and candidate-slice evidence for earlier releases (`0.2.0-alpha.*` through `0.2.1-alpha.4`). For current behavior contracts and platform adaptations, see [Compatibility and platform adaptations](../compatibility.md).
+> **Historical archive.** Preserved verbatim from [`docs/compatibility.md` at `be8b599`](https://github.com/gentt1024/Cordis.NET/blob/be8b599b60a073b27f218f6058f7ff5dd8df56c4/docs/compatibility.md) as historical decision and candidate-slice evidence for earlier releases (`0.2.0-alpha.*` through `0.2.1-alpha.4`). For current behavior contracts and platform adaptations, see [Compatibility and platform adaptations](../compatibility.md).
 
 ## SDK security servicing, 2026-11-05
 

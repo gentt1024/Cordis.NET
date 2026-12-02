@@ -8,7 +8,7 @@ Cordis.NET 遵循 [upstream.lock.json](../upstream.lock.json) 中锁定的 DeepS
 
 ## 当前基线与作者迁移
 
-`main`（面向下一目标版本 `0.2.2-alpha.1` 及源码构建的内部候选制品）的正式行为基线为 DSH `0.2.2-rc.5`（`9c2670d`），其中 Cordis 为 `4.1.0`。从已发布的 `0.2.1-alpha.4`（DSH `0.2.1-rc.2`）升级时：
+当前源码（面向下一目标版本 `0.2.2-alpha.1` 及源码构建的内部候选制品）的正式行为基线为 DSH `0.2.2-rc.5`（`9c2670d`），其中 Cordis 为 `4.1.0`。从已发布的 `0.2.1-alpha.4`（DSH `0.2.1-rc.2`）升级时：
 
 - **Gateway 调用：**直接调用 `TypertGateway.InvokeAsync` / `StreamAsync` 必须显式传入已准入的 `TypertPeer`，构造 `TypertHostConnection` 必须提供显式 `TypertPeerOptions`。
 - **日志等级：**`Error = 0`、`Warn = 1`、`Info = 2`、`Debug = 3`。自定义日志导出器应将显式默认阈值移入 `Levels["default"]`，按名称配置的等级优先。已保存的消息记录中，旧 `Info`（`1`）改为 `2`，旧 `Warn`（`2`）改为 `1`；数字筛选阈值按需保留的消息集合迁移（旧值 `1` 在新顺序下无完全等价连续阈值；旧值 `2` 与新值 `2` 均包含 Error、Warn 与 Info）。
@@ -28,7 +28,7 @@ Cordis.NET 遵循 [upstream.lock.json](../upstream.lock.json) 中锁定的 DeepS
 
 ## Client 模块来源与发布
 
-Loader 按入口说明符与所属树的 base URI 识别来源。未禁用且已有活跃 Fiber 的入口可贡献客户端模块，撤下最后一个来源后撤销对应行。显式选择名单的宿主可继续调用 `ClientModuleCatalog.CaptureAsync`。Loader 协调来源时重读包元数据；生产端调用 `RebuiltAsync` 刷新选定制品，来源、声明与字节均相同时保留现有发布。
+Loader 按入口说明符与所属树的 base URI 识别来源。未禁用且已有 Fiber（包括 Pending Fiber）的入口可贡献客户端模块，撤下最后一个来源后撤销对应行。显式选择名单的宿主可继续调用 `ClientModuleCatalog.CaptureAsync`。Loader 协调来源时重读包元数据；生产端调用 `RebuiltAsync` 刷新选定制品，来源、声明与字节均相同时保留现有发布。
 
 预编译包可通过 `./assets/*` 导出与内容修订化不可变 URL 提供受授权图片（`CordisManagement.MapClientModuleAssets`）。图暂时无法排序时可继续交付上一份已捕获脚本，实时资源读取仍反映当前选择。通过 `clients/tools` 内联图片的作者路径继续可用。支持范围限于声明的客户端模块与导出资产，不含完整产品外壳、Worker 或通用静态目录托管。
 

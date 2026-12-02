@@ -14,7 +14,7 @@ Keep required CI checks green; local supplements do not turn a failed complete g
 ## Current release and source
 
 - **Latest published release:** [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4) (DSH `0.2.1-rc.2` baseline). That release page owns its final tag, package/symbol hashes, browser archives, and formal CI run. Earlier PR and local-candidate runs do not replace published release receipts.
-- **Current `main` source (targeting `0.2.2-alpha.1`):** Pins DSH `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`, Cordis `4.1.0`) in [upstream.lock.json](../upstream.lock.json). Internal candidate artifacts built from source for early consumption are validated against this source tree, not labeled as a formal NuGet publication.
+- **Current source (targeting `0.2.2-alpha.1`):** Pins DSH `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`, Cordis `4.1.0`) in [upstream.lock.json](../upstream.lock.json). Internal candidate artifacts built from this source for early consumption are validated against this source tree, not labeled as a formal NuGet publication.
 
 Core and upgrade differential traces compare directly with output from `9c2670d3bce5275e0d1610272958121af87787bb`. Windows original-source tests record a separate verification patch identity. The real-browser consumer changes a client module source through the running profile Loader and checks publication, unchanged content, and HTTP responses after withdrawal of the last source.
 
@@ -44,7 +44,10 @@ Earlier release evidence remains attached to its respective tag and does not val
 ## Accepted risks and evidence boundaries
 
 - **Cold Jint startup latency:** Cold Jint construction and native initialization can delay HMR refresh, queued work, and draining shutdown. Historical timeouts remain recorded failures, and passing CI does not establish a product latency bound. The HMR reconciliation regression allows up to 30 seconds per refresh (including first Jint use) while still requiring error publication, retained state, recovery, and cleanup.
-- **Platform and IDE scope:** Windows x64 and Ubuntu x64 have full runtime, package, and AOT validation. macOS covers same-batch authoring/browser consumers only (not full runtime, application, or AOT acceptance). Rider acceptance does not cover other IDEs. Windows document opening proves system handoff, not editor contents or other desktop platforms. WPF, Avalonia, Godot .NET, and Blazor remain named consumer integrations requiring their own evidence (see [remaining support boundaries](development.md#remaining-support-boundaries)).
+- **Platform and IDE scope:**
+  - **Current U1 (`0.2.2-rc.5`) acceptance:** Covers Windows x64 and Linux x64 (runtime, upstream source shards, package/AOT, and .NET 10 / .NET 11 portable CLR consumption). macOS is not part of this U1 acceptance pass.
+  - **Historical macOS evidence:** Earlier published releases (`0.2.0-alpha.5.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`) included same-batch macOS authoring/browser consumer checks only (not full runtime, application, or AOT acceptance); `0.2.1-alpha.4` deferred macOS validation.
+  - **IDE and UI boundaries:** Rider acceptance does not cover other IDEs. Windows document opening proves system handoff, not editor contents or other desktop platforms. WPF, Avalonia, Godot .NET, and Blazor remain named consumer integrations requiring their own evidence (see [remaining support boundaries](development.md#remaining-support-boundaries)).
 - **Author-directory protection:** Prevents accidental output/input overlap, not hostile concurrent filesystem modification.
 
 ## Historical evidence

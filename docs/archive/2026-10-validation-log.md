@@ -1,6 +1,6 @@
 # Historical Validation & S1–S10 Candidate Log (2026-10)
 
-> **Historical archive.** Preserved verbatim from `docs/validation.md` as historical pre-promotion validation evidence for `0.2.1-alpha.1` (DSH `0.2.1-rc.2`). For current validation procedures and evidence, see [Validation](../validation.md).
+> **Historical archive.** Preserved verbatim from [`docs/validation.md` at `be8b599`](https://github.com/gentt1024/Cordis.NET/blob/be8b599b60a073b27f218f6058f7ff5dd8df56c4/docs/validation.md) as historical pre-promotion validation evidence for `0.2.1-alpha.1` (DSH `0.2.1-rc.2`). For current validation procedures and evidence, see [Validation](../validation.md).
 
 ## Historical 0.2.1-alpha.1 preparation
 

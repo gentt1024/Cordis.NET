@@ -10029,7 +10029,7 @@
         "commit": "687f282e8625c6b8d11ff58211a90524be2e4317",
         "source": "packages/boot/app-boot/tests/profile-resolution.spec.ts",
         "scope": "S4 Profile successor publication",
-        "evidence": "docs/validation.md#candidate-profile-and-package-reinstall-2026-10-22"
+        "evidence": "docs/archive/2026-10-validation-log.md#candidate-profile-and-package-reinstall-2026-10-22"
       },
       "mappingSource": "tests/Cordis.Composition.Tests/deployment-upstream-map.json",
       "componentEvidence": [

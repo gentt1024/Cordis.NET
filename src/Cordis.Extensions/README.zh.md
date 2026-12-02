@@ -12,7 +12,7 @@
 dotnet add package Cordis.NET.Extensions --version 0.2.1-alpha.4
 ```
 
-本文档描述 `main` 当前源码契约（DSH `0.2.2-rc.5` / Cordis `4.1.0`，面向下一目标版本 `0.2.2-alpha.1`）。`0.2.1-alpha.4` 之后引入的变更（包括下方更新后的串行定时器节拍行为）适用于本源码的内部候选制品及即将发布的 `0.2.2-alpha.1`。详见 [CHANGELOG（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md)。
+本文档描述当前源码契约（DSH `0.2.2-rc.5` / Cordis `4.1.0`，面向下一目标版本 `0.2.2-alpha.1`）。`0.2.1-alpha.4` 之后引入的变更（包括下方更新后的串行定时器节拍行为）适用于本源码的内部候选制品及即将发布的 `0.2.2-alpha.1`。详见 [CHANGELOG（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md)。
 
 ## 按任务使用
 

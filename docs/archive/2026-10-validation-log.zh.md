@@ -1,6 +1,6 @@
 # 历史验证与 S1–S10 候选记录（2026-10）
 
-> **历史归档。** 自 `docs/validation.zh.md` 原样保留，记录 `0.2.1-alpha.1`（DSH `0.2.1-rc.2`）晋升前的历史候选验证证据。现行验证流程与证据见[验证说明](../validation.zh.md)。归档文档不再要求日常双语同步。
+> **历史归档。** 自 [`be8b599` 的 `docs/validation.zh.md`](https://github.com/gentt1024/Cordis.NET/blob/be8b599b60a073b27f218f6058f7ff5dd8df56c4/docs/validation.zh.md) 原样保留，记录 `0.2.1-alpha.1`（DSH `0.2.1-rc.2`）晋升前的历史候选验证证据。现行验证流程与证据见[验证说明](../validation.zh.md)。归档文档不再要求日常双语同步。
 
 ## 历史记录：0.2.1-alpha.1 准备
 

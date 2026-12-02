@@ -1,6 +1,6 @@
 # 历史兼容性与切片记录（2026-10 至 2026-11）
 
-> **历史归档。** 自 `docs/compatibility.zh.md` 原样保留，记录早期版本（`0.2.0-alpha.*` 至 `0.2.1-alpha.4`）的候选切片与决策过程。现行行为契约与平台适配见[兼容性与平台适配](../compatibility.zh.md)。归档文档不再要求日常双语同步。
+> **历史归档。** 自 [`be8b599` 的 `docs/compatibility.zh.md`](https://github.com/gentt1024/Cordis.NET/blob/be8b599b60a073b27f218f6058f7ff5dd8df56c4/docs/compatibility.zh.md) 原样保留，记录早期版本（`0.2.0-alpha.*` 至 `0.2.1-alpha.4`）的候选切片与决策过程。现行行为契约与平台适配见[兼容性与平台适配](../compatibility.zh.md)。归档文档不再要求日常双语同步。
 
 ## SDK 安全维护，2026-11-05
 

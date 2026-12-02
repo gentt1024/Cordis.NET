@@ -5,7 +5,7 @@
 ## 当前支持与发行状态
 
 - **最近已发布预览版：**[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)（DSH `0.2.1-rc.2` 基线）。对应发行页列出公开状态、最终源码标签及制品校验和。
-- **当前源码（`main`）：**已在 [upstream.lock.json](../upstream.lock.json) 中锁定至 DSH `0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）与 vendored Cordis `4.1.0`，面向下一正式预览目标 **`0.2.2-alpha.1`**。正式发布前也可能从本源码构建供内部消费的候选制品。自 `0.2.1-alpha.4` 以来的破坏性迁移与新增能力见 [CHANGELOG（英文）](../CHANGELOG.md)（`Unreleased`），正式发布门禁见[发行准备](publication-readiness.zh.md)。
+- **当前源码：**已在 [upstream.lock.json](../upstream.lock.json) 中锁定至 DSH `0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）与 vendored Cordis `4.1.0`，面向下一正式预览目标 **`0.2.2-alpha.1`**。正式发布前也可能从本源码构建供内部消费的候选制品。自 `0.2.1-alpha.4` 以来的破坏性迁移与新增能力见 [CHANGELOG（英文）](../CHANGELOG.md)（`Unreleased`），正式发布门禁见[发行准备](publication-readiness.zh.md)。
 
 包与工具应使用同批版本；PR 或本地候选构建通过不等于正式公开发布。
 
@@ -16,7 +16,7 @@
 | 声明 | 共同模型、显式引用、普通 build／pack 和首次 design-time 生成；下表列出支持和拒绝形状。 |
 | Remote | 共享 unary／multipart 和文本 mux Connection、scoped 客户端、反向 Context／owned value、Peer 路由及固定事件；互通有明确范围，不包含所有 DSH SDK 传输。 |
 | CLR | 准备／发布回执、稳定 LoadDirectory、重启升级、逻辑移除保留文件；要求普通运行时，业务排空／就绪归应用。 |
-| 平台与证据 | 已发布版本在 Windows／Ubuntu 有完整运行时、包与 AOT 验证；macOS 覆盖具名作者与浏览器消费者，不代表完整运行时、应用或 AOT 验收。精确源码身份、失败及限制见[验证记录](validation.zh.md)。 |
+| 平台与证据 | 本轮 U1（`0.2.2-rc.5`）验收覆盖 Windows x64 与 Linux x64（含 .NET 10 / .NET 11 portable CLR 消费）；早期发行版本的历史 macOS 证据仅覆盖具名作者与浏览器消费者，不代表完整运行时、应用或 AOT 验收。精确源码身份、失败及限制见[验证说明](validation.zh.md)。 |
 
 ## 维护导航
 
@@ -66,7 +66,7 @@ MSBuild 按解析得到的完整程序集身份，将引用的 XML 文档作为�
 |---|---|---|---|---|
 | 公开 DTO、数组、支持的集合与字符串键字典 | 使用选定 codec 与实际作者 metadata。 | 在声明投影范围内支持。 | 公开顶层非泛型 class，公开可读且有公开 set/init 的属性，无继承／接口或参数化构造器。 | 支持的公开 DTO 形状，保留输入／输出方向。 |
 | 显式引用源码模型 | Host 组合保留 Service 漂移检查，引用初始化事实需要所属源码模型。 | 精确程序集限定身份，缺失／冲突源码事实拒绝生成。 | 相同身份与源码要求，引用不增加根。 | 相同身份与源码要求，不加载提供者 DLL。 |
-| 值类型 struct 与 readonly record struct | 取决于注册 metadata／codec。 | 支持数据载体，包括经构造器接收 wire 值的只读成员。 | 拒绝。 | 当前 DTO 投影拒绝。 |
+| 值类型 struct 与 readonly record struct | 取决于注册 metadata／codec。 | 支持数据载体，包括经构造器接收 wire 值的只读成员。 | 拒绝。 | 尚未作为 Web DTO 目标单独验证（普通 class 与 record 为已支持的 Web DTO 形状）；带 `SetsRequiredMembers` 或构造器不唯一的声明会被拒绝。 |
 | 闭合作者泛型，如 Response<Row> | 在 codec 范围内绑定已注册的闭合类型。 | 支持无约束数据定义及实际闭合参数，不执行任意开放泛型 endpoint 或约束行为。 | 拒绝作者泛型 DTO。 | 支持无约束数据定义及闭合实参替换（保留嵌套实参可空性、条件输出省略及按构造闭包区分的独立 Schema 定义）；拒绝开放泛型端点与带约束泛型。 |
 | getter-only／readonly 成员 | 输出服从实际 metadata 与方向。 | 生成 JSON 构造参数可接收只读 wire 数据，不复制 accessor 体。 | 要求公开 set/init 属性，拒绝字段／getter-only 载体。 | 仅支持的方向性成员事实，不执行 accessor。 |
 | System.Guid | 默认 STJ UUID 字符串合同。 | 原生 Guid，包括支持的 nullable／容器组合。 | 支持数据子集中的原生 Guid。 | string 与 UUID Schema，不包含任意 ID 包装或 Guid 字典键。 |

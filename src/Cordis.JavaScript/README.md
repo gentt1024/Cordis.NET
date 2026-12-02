@@ -12,7 +12,7 @@ Use the .NET 10 SDK and matching Cordis.NET package versions. Install the latest
 dotnet add package Cordis.NET.JavaScript --version 0.2.1-alpha.4
 ```
 
-For changes on `main` targeting `0.2.2-alpha.1` or internal candidate builds from source, see [CHANGELOG](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md).
+For changes in current source targeting `0.2.2-alpha.1` or internal candidate builds from source, see [CHANGELOG](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md).
 
 ## Use this package
 

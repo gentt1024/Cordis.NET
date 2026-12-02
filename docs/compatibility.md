@@ -8,7 +8,7 @@ This document records **current** behavior contracts, author migrations, and ret
 
 ## Current baseline and author migration
 
-The formal behavior baseline on `main` (targeting `0.2.2-alpha.1` and internal candidate builds from source) is DSH `0.2.2-rc.5` (`9c2670d`) with Cordis `4.1.0`. When upgrading from published `0.2.1-alpha.4` (DSH `0.2.1-rc.2`):
+The formal behavior baseline in this source (targeting `0.2.2-alpha.1` and internal candidate builds from source) is DSH `0.2.2-rc.5` (`9c2670d`) with Cordis `4.1.0`. When upgrading from published `0.2.1-alpha.4` (DSH `0.2.1-rc.2`):
 
 - **Gateway calls:** Direct `TypertGateway.InvokeAsync` / `StreamAsync` callers must supply an explicit admitted `TypertPeer`, and `TypertHostConnection` requires explicit `TypertPeerOptions`.
 - **Log levels:** `Error = 0`, `Warn = 1`, `Info = 2`, `Debug = 3`. Custom log exporters should move explicit defaults into `Levels["default"]`; named level entries take precedence. In persisted records, migrate old `Info` (`1`) to `2` and old `Warn` (`2`) to `1`; migrate numeric filter thresholds according to the message set you want to see (old `1` had no exact cutoff in the new order; old `2` and new `2` both include Error, Warn, and Info).
@@ -28,7 +28,7 @@ An older implementation can re-register itself during cleanup. Before retirement
 
 ## Client module sources and publication
 
-Loader identifies sources by entry specifier and the owning tree's base URI. Enabled entries with an active Fiber contribute client modules; withdrawing the final source withdraws its row. Hosts that select an explicit roster can continue calling `ClientModuleCatalog.CaptureAsync`. Loader reconciliation rereads package metadata; producer calls to `RebuiltAsync` refresh selected artifacts, preserving the existing publication when sources, declarations, and bytes are unchanged.
+Loader identifies sources by entry specifier and the owning tree's base URI. Enabled entries with a Fiber (including a Pending Fiber) contribute client modules; withdrawing the final source withdraws its row. Hosts that select an explicit roster can continue calling `ClientModuleCatalog.CaptureAsync`. Loader reconciliation rereads package metadata; producer calls to `RebuiltAsync` refresh selected artifacts, preserving the existing publication when sources, declarations, and bytes are unchanged.
 
 Precompiled packages can serve authorized images through the `./assets/*` export using immutable content-revisioned URLs (`CordisManagement.MapClientModuleAssets`). When graph ordering fails temporarily, the last captured scripts can continue serving while live asset reads reflect the current selection. Inline image authoring via `clients/tools` remains supported. Support is bounded to declared client modules and exported assets; full product shells, Workers, and general static directory hosting are out of scope.
 

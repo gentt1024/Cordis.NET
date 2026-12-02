@@ -12,7 +12,7 @@
 dotnet add package Cordis.NET.JavaScript --version 0.2.1-alpha.4
 ```
 
-面向 `0.2.2-alpha.1` 的 `main` 源码变更或内部候选制品请见 [CHANGELOG（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md)。
+当前源码面向 `0.2.2-alpha.1` 的变更或内部候选制品请见 [CHANGELOG（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md)。
 
 ## 按任务使用
 

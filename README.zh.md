@@ -18,7 +18,7 @@ dotnet add MyApp package Cordis.NET.Core --version 0.2.1-alpha.4
 接着阅读[第一个插件](docs/getting-started.zh.md)，完成程序、观察输出并正确退出。无需克隆仓库。
 
 - **最近已发布预览版：**[v0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)（DSH `0.2.1-rc.2` 基线；包含 NuGet 包、浏览器运行时与作者工具归档、校验和及验证证据）。
-- **当前源码（`main`）：**基于锁定的 DSH `0.2.2-rc.5` / Cordis `4.1.0` 基线，面向下一正式预览目标 `0.2.2-alpha.1`（正式发布前也可能以内部候选制品形式提供）。采用 `0.2.1-alpha.4` 之后的变更前，请核对 [CHANGELOG（英文）](CHANGELOG.md)（`Unreleased`）与[发行与源码状态](docs/development.zh.md#当前支持与发行状态)。
+- **当前源码：**基于锁定的 DSH `0.2.2-rc.5` / Cordis `4.1.0` 基线，面向下一正式预览目标 `0.2.2-alpha.1`（正式发布前也可能以内部候选制品形式提供）。采用 `0.2.1-alpha.4` 之后的变更前，请核对 [CHANGELOG（英文）](CHANGELOG.md)（`Unreleased`）与[发行与源码状态](docs/development.zh.md#当前支持与发行状态)。
 
 请保持所有 Cordis.NET 包与生成工具的版本一致。
 
@@ -58,6 +58,6 @@ dotnet run --project examples/Composition/Composition.csproj
 
 ## 项目范围
 
-`main` 分支的行为依据 [upstream.lock.json](upstream.lock.json) 固定的版本，目前为 DSH `0.2.2-rc.5`，其中 vendored Cordis 为 `4.1.0`。[兼容性与平台适配](docs/compatibility.zh.md)记录 .NET 适配和互通范围。任意 TypeScript 插件不属于受支持的 .NET 部署格式。
+当前源码的行为依据 [upstream.lock.json](upstream.lock.json) 固定的版本，目前为 DSH `0.2.2-rc.5`，其中 vendored Cordis 为 `4.1.0`。[兼容性与平台适配](docs/compatibility.zh.md)记录 .NET 适配和互通范围。任意 TypeScript 插件不属于受支持的 .NET 部署格式。
 
 Cordis.NET 独立维护，不是 DeepSeek、Cordiverse 或 Microsoft 的官方项目。目前仍是早期预览，公共 API 在稳定版前可能调整；已发布包与 tag 的身份保持不变。
