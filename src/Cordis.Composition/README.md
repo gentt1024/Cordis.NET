@@ -6,13 +6,13 @@ Compose configured applications with Loader, profiles, and coordinated edits, or
 
 ## Install
 
-Use the .NET 10 SDK and matching Cordis.NET package versions. Install the latest published preview (`0.2.1-alpha.4`):
+Use the .NET 10 SDK and matching Cordis.NET package versions. Install the preview (`0.2.2-alpha.1`):
 
 ```console
-dotnet add package Cordis.NET.Composition --version 0.2.1-alpha.4
+dotnet add package Cordis.NET.Composition --version 0.2.2-alpha.1
 ```
 
-This README describes the current source contract (DSH `0.2.2-rc.5` / Cordis `4.1.0`, targeting `0.2.2-alpha.1`). Capabilities added after `0.2.1-alpha.4` (such as `dsh.bundle.platforms`, `ClientModuleRegistry`, and explicit `TypertPeerOptions` on `TypertHostConnection`) apply to internal candidate builds from this source and the upcoming `0.2.2-alpha.1` release. See [CHANGELOG](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md).
+This version uses DSH `0.2.2-rc.5` / Cordis `4.1.0`. See the [migration notes](../../docs/compatibility.md) when upgrading.
 
 ## Use this package
 

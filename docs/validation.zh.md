@@ -13,8 +13,8 @@
 
 ## 当前发行与源码
 
-- **最近已发布预览版：**[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)（DSH `0.2.1-rc.2` 基线）。对应发行页拥有最终标签、包/符号摘要、浏览器归档及正式 CI 运行记录；早先的 PR 或本地候选运行不替代正式发行回执。
-- **当前源码（面向 `0.2.2-alpha.1`）：**在 [upstream.lock.json](../upstream.lock.json) 中固定 DSH `0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`，Cordis `4.1.0`）。在正式发布前从本源码构建供内部消费的候选制品，其验证仅对应当前源码树，不标注为正式 NuGet 发布。
+- **0.2.2-alpha.1 发行证据：**[发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)提供此版本的标签、正式发布工作流、制品清单和摘要。
+- **源码基线：**[上游锁](../upstream.lock.json)固定 DSH `0.2.2-rc.5`（`9c2670d`）及 Cordis `4.1.0`。
 
 Core 与升级差分轨迹直接与 `9c2670d3bce5275e0d1610272958121af87787bb` 的输出对照；Windows 原始源码测试记录独立的验证补丁身份。真实浏览器消费者通过运行中的 Profile Loader 切换客户端模块来源，验证发布、无改动重建与撤回最后一个来源后的 HTTP 响应。
 
@@ -34,7 +34,7 @@ Core 与升级差分轨迹直接与 `9c2670d3bce5275e0d1610272958121af87787bb` �
 
 ## 已发行版本证据
 
-- **[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)：**最近发布的预览版。该版验证要求 Windows 与 Linux 消费同一批 Linux 生产的包、浏览器运行时与作者工具；该版本暂缓 macOS 作者工具与浏览器验证。
+- **[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)：**该版验证要求 Windows 与 Linux 消费同一批 Linux 生产的包、浏览器运行时与作者工具；该版本暂缓 macOS 作者工具与浏览器验证。
 - **[0.2.1-alpha.2](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.2)：**在标签提交 `4da57d783d77f31ee94839fce099183a06ad3367` 通过[正式运行 41412379531](https://github.com/gentt1024/Cordis.NET/actions/runs/41412379531) 的全部 18 个任务。
 - **[0.2.1-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.1)：**2026-10-27 发布；在标签提交 `a2728c7e929a01a586fc714d9b397eaf9549e153`（固定 DSH `687f282e8625c6b8d11ff58211a90524be2e4317`）通过[正式运行 40428314986](https://github.com/gentt1024/Cordis.NET/actions/runs/40428314986) 的全部 18 个任务。
 - **[0.2.0-alpha.5.2](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.0-alpha.5.2)：**通过其[七任务正式运行](https://github.com/gentt1024/Cordis.NET/actions/runs/39145687915)。

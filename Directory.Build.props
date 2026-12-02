@@ -9,12 +9,12 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.2.1-alpha.4</Version>
+    <Version>0.2.2-alpha.1</Version>
     <Authors>gentt1024 and Cordis.NET contributors</Authors>
     <Description>A native .NET implementation of the pinned DeepSeek Harness Cordis model.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>dotnet;plugin-system;modularity;cordis</PackageTags>
-    <PackageReleaseNotes>Build CLR plugins from local source, manage profile dependencies offline and register trusted workspaces through a running Host. Compose Entry and patch configuration schemas from a prepared profile. Distribute the matching browser SDK with its shared modules. See the changelog for migration and validation details.</PackageReleaseNotes>
+    <PackageReleaseNotes>Adopts DSH 0.2.2-rc.5 and Cordis 4.1.0. Rebuild consumers for the logger severity and explicit Gateway Peer changes. Includes linked CLR output recovery, incremental Typert models and Loader-driven browser modules. See the changelog and compatibility guide.</PackageReleaseNotes>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/gentt1024/Cordis.NET.git</RepositoryUrl>
     <PackageProjectUrl>https://github.com/gentt1024/Cordis.NET</PackageProjectUrl>

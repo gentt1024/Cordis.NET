@@ -4,7 +4,7 @@ English | [中文](plugin-authoring.zh.md)
 
 This guide covers in-process plugin authoring, configuration binding, external callbacks, scoped registries, application boot, and profile lifecycle hooks. For your first runnable plugin, start with [getting started](getting-started.md). For how packages, modules, entries, and `Inject` relate, see [core concepts](core-concepts.md).
 
-These guides describe the current source contract (DSH `0.2.2-rc.5` / Cordis `4.1.0`, targeting `0.2.2-alpha.1`). When consuming the latest published preview (`0.2.1-alpha.4`) or an internal candidate build from source, check [release and source status](development.md#current-support-and-release-status) and [CHANGELOG](../CHANGELOG.md).
+These guides cover Cordis.NET `0.2.2-alpha.1`. See the [compatibility guide](compatibility.md) when upgrading from an earlier version.
 
 ## Start with the runnable example
 

@@ -4,7 +4,7 @@
 
 本指南介绍进程内插件编写、配置绑定、外部回调接入、作用域注册表、应用启动与 Profile 生命周期钩子。运行第一个插件请先看[快速开始](getting-started.zh.md)；包、模块、条目与 `Inject` 的关系见[核心概念](core-concepts.zh.md)。
 
-本指南描述当前源码契约（DSH `0.2.2-rc.5` / Cordis `4.1.0`，面向下一目标版本 `0.2.2-alpha.1`）。若消费最近已发布的预览版（`0.2.1-alpha.4`）或源码构建的内部候选制品，请核对[发行与源码状态](development.zh.md#当前支持与发行状态)与 [CHANGELOG](../CHANGELOG.md)。
+这些指南对应 Cordis.NET `0.2.2-alpha.1`。从之前版本升级请参阅[兼容性说明](compatibility.zh.md)。
 
 ## 从可运行示例开始
 

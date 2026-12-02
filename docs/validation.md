@@ -13,8 +13,8 @@ Keep required CI checks green; local supplements do not turn a failed complete g
 
 ## Current release and source
 
-- **Latest published release:** [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4) (DSH `0.2.1-rc.2` baseline). That release page owns its final tag, package/symbol hashes, browser archives, and formal CI run. Earlier PR and local-candidate runs do not replace published release receipts.
-- **Current source (targeting `0.2.2-alpha.1`):** Pins DSH `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`, Cordis `4.1.0`) in [upstream.lock.json](../upstream.lock.json). Internal candidate artifacts built from this source for early consumption are validated against this source tree, not labeled as a formal NuGet publication.
+- **0.2.2-alpha.1 release evidence:** The [release page](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1) identifies the tag, formal workflow, manifest and checksums for this version.
+- **Source baseline:** The [upstream lock](../upstream.lock.json) pins DSH `0.2.2-rc.5` (`9c2670d`) and Cordis `4.1.0`.
 
 Core and upgrade differential traces compare directly with output from `9c2670d3bce5275e0d1610272958121af87787bb`. Windows original-source tests record a separate verification patch identity. The real-browser consumer changes a client module source through the running profile Loader and checks publication, unchanged content, and HTTP responses after withdrawal of the last source.
 
@@ -34,7 +34,7 @@ Configuration differential traces compare `0.2.2-rc.5` directly (including C15 p
 
 ## Released version evidence
 
-- **[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4):** Latest published preview. Release validation required Windows and Linux consumption of the same Linux-produced packages, browser runtime, and author tools; macOS authoring/browser validation was deferred for that release.
+- **[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4):** Release validation required Windows and Linux consumption of the same Linux-produced packages, browser runtime, and author tools; macOS authoring/browser validation was deferred for that release.
 - **[0.2.1-alpha.2](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.2):** Passed all 18 jobs in [formal run 41412379531](https://github.com/gentt1024/Cordis.NET/actions/runs/41412379531) at tag commit `4da57d783d77f31ee94839fce099183a06ad3367`.
 - **[0.2.1-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.1):** Published 2026-10-27; passed all 18 jobs in [formal run 40428314986](https://github.com/gentt1024/Cordis.NET/actions/runs/40428314986) at tag commit `a2728c7e929a01a586fc714d9b397eaf9549e153` on fixed DSH `687f282e8625c6b8d11ff58211a90524be2e4317`.
 - **[0.2.0-alpha.5.2](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.0-alpha.5.2):** Passed its [seven-job formal run](https://github.com/gentt1024/Cordis.NET/actions/runs/39145687915).

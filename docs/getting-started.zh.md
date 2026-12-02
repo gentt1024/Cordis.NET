@@ -2,7 +2,7 @@
 
 [English](getting-started.md) | 中文
 
-本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。示例使用最近发布的预览版 `0.2.1-alpha.4`。你需要 .NET 10 SDK 和 nuget.org 访问能力，无需克隆仓库或安装 Node。
+本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。示例使用预览版 `0.2.2-alpha.1`。你需要 .NET 10 SDK 和 nuget.org 访问能力，无需克隆仓库或安装 Node。
 
 ## 创建应用
 
@@ -10,7 +10,7 @@
 
 ```console
 dotnet new console -n MyApp -f net10.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.1-alpha.4 --source https://api.nuget.org/v3/index.json
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1 --source https://api.nuget.org/v3/index.json
 ```
 
 `Cordis.NET.Core` 提供插件运行时，这个程序不需要其他包。从 Cordis.NET 源码开发时，使用仓库 `global.json` 固定的 SDK。
@@ -71,4 +71,4 @@ dotnet run --project MyApp
 | 安装独立部署的 CLR 插件 | [托管插件](../examples/ManagedPlugin/README.zh.md)、[托管应用](../examples/ManagedApplication/README.zh.md)和 [CLR 制品流程](clr-artifacts.zh.md)。 |
 | 从命令行校验或预览配置 | 安装匹配版本的 `Cordis.NET.Tool`，见 [CLI 指南](../tools/Cordis.Cli/README.zh.md)。 |
 
-Cordis.NET 包与工具应使用匹配版本；切换版本时，重新构建生成式提供者和客户端。已发布预览版的浏览器归档位于 [0.2.1-alpha.4 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。当前源码在 `0.2.1-alpha.4` 之后新增的能力面向下一目标版本 `0.2.2-alpha.1`（或源码构建的内部候选制品），使用前请核对[发行与源码状态](development.zh.md#当前支持与发行状态)与 [CHANGELOG](../CHANGELOG.md)。
+保持包与工具版本一致。切换版本后重新构建生成式提供者与客户端。浏览器归档见 [0.2.2-alpha.1 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)，迁移说明见[变更记录](../CHANGELOG.md)。

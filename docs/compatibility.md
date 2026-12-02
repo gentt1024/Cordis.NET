@@ -8,7 +8,7 @@ This document records **current** behavior contracts, author migrations, and ret
 
 ## Current baseline and author migration
 
-The formal behavior baseline in this source (targeting `0.2.2-alpha.1` and internal candidate builds from source) is DSH `0.2.2-rc.5` (`9c2670d`) with Cordis `4.1.0`. When upgrading from published `0.2.1-alpha.4` (DSH `0.2.1-rc.2`):
+The formal behavior baseline in Cordis.NET `0.2.2-alpha.1` is DSH `0.2.2-rc.5` (`9c2670d`) with Cordis `4.1.0`. When upgrading from published `0.2.1-alpha.4` (DSH `0.2.1-rc.2`):
 
 - **Gateway calls:** Direct `TypertGateway.InvokeAsync` / `StreamAsync` callers must supply an explicit admitted `TypertPeer`, and `TypertHostConnection` requires explicit `TypertPeerOptions`.
 - **Log levels:** `Error = 0`, `Warn = 1`, `Info = 2`, `Debug = 3`. Custom log exporters should move explicit defaults into `Levels["default"]`; named level entries take precedence. In persisted records, migrate old `Info` (`1`) to `2` and old `Warn` (`2`) to `1`; migrate numeric filter thresholds according to the message set you want to see (old `1` had no exact cutoff in the new order; old `2` and new `2` both include Error, Warn, and Info).

@@ -4,8 +4,8 @@ English | [中文](development.zh.md)
 
 ## Current support and release status
 
-- **Latest published preview:** [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4) (DSH `0.2.1-rc.2` baseline). Its release page owns its publication status, final source tag, and artifact checksums.
-- **Current source:** Locked to DSH `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`) with vendored Cordis `4.1.0` in [upstream.lock.json](../upstream.lock.json), targeting the next preview release **`0.2.2-alpha.1`**. Internal candidate artifacts may be built from this source for early consumption before formal publication. See [CHANGELOG](../CHANGELOG.md) (`Unreleased`) for breaking migrations and additions since `0.2.1-alpha.4`, and [publication readiness](publication-readiness.md) for formal release gates.
+- **Release identity:** [0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1). The release page records availability, final tag and artifact checksums.
+- **Source baseline:** The [upstream lock](../upstream.lock.json) pins DSH `0.2.2-rc.5` (`9c2670d`) and Cordis `4.1.0`. See the [changelog](../CHANGELOG.md) for migration from `0.2.1-alpha.4` and the [release procedure](publication-readiness.md) for formal validation.
 
 Use one matching package and tool batch; a passing PR or local candidate build does not establish formal publication.
 

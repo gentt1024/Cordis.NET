@@ -9,12 +9,12 @@ Load browser plugin factories, reconcile entries and manage their Cordis effects
 Install the published archive for package imports and declarations:
 
 ```console
-npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alpha.4/cordis-net-client-modules-0.2.1-alpha.4.tgz
+npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.1/cordis-net-client-modules-0.2.2-alpha.1.tgz
 ```
 
-For direct browser loading, serve the complete built runtime directory at a same-origin path such as `/client-runtime`. Keep its modules, declarations and `LICENSES.txt` together. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) shows native Host artifact mapping. Runtime and author-tool archives for the latest published preview (`0.2.1-alpha.4`) are on the [matching release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4).
+For direct browser loading, serve the complete built runtime directory at a same-origin path such as `/client-runtime`. Keep its modules, declarations and `LICENSES.txt` together. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) shows native Host artifact mapping. Runtime and author-tool archives for the preview (`0.2.2-alpha.1`) are on the [matching release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1).
 
-In this source (targeting `0.2.2-alpha.1` and internal candidate builds from source), the SDK uses the DSH `0.2.2-rc.5` client packages with Cordis `4.1.0`, Loader `1.1.0`, and Cosmokit `1.9.0` (including `ClientModuleRegistry`, `MapClientModuleAssets`, and `require.asset` below). Serve the entire runtime directory, including its shared `shared-*.mjs` chunks. Plugins receive the same Context, Service and Slots objects as the host page. Browser boot supplies its module resolver before importing entries. Node filesystem resolution is available only in a Node host.
+In Cordis.NET `0.2.2-alpha.1`, the SDK uses the DSH `0.2.2-rc.5` client packages with Cordis `4.1.0`, Loader `1.1.0`, and Cosmokit `1.9.0` (including `ClientModuleRegistry`, `MapClientModuleAssets`, and `require.asset` below). Serve the entire runtime directory, including its shared `shared-*.mjs` chunks. Plugins receive the same Context, Service and Slots objects as the host page. Browser boot supplies its module resolver before importing entries. Node filesystem resolution is available only in a Node host.
 
 The npm lock identifies the published packages. The source record lists the Git revision and hashes for each file retained from upstream. Five match the upstream source exactly. The two adapted files preserve recovery after failed activation and the release decision when a subscriber reenters during notification. [Source provenance](vendor/provenance.json)
 

@@ -8,7 +8,7 @@ Cordis.NET 遵循 [upstream.lock.json](../upstream.lock.json) 中锁定的 DeepS
 
 ## 当前基线与作者迁移
 
-当前源码（面向下一目标版本 `0.2.2-alpha.1` 及源码构建的内部候选制品）的正式行为基线为 DSH `0.2.2-rc.5`（`9c2670d`），其中 Cordis 为 `4.1.0`。从已发布的 `0.2.1-alpha.4`（DSH `0.2.1-rc.2`）升级时：
+Cordis.NET `0.2.2-alpha.1` 的正式行为基线为 DSH `0.2.2-rc.5`（`9c2670d`），其中 Cordis 为 `4.1.0`。从已发布的 `0.2.1-alpha.4`（DSH `0.2.1-rc.2`）升级时：
 
 - **Gateway 调用：**直接调用 `TypertGateway.InvokeAsync` / `StreamAsync` 必须显式传入已准入的 `TypertPeer`，构造 `TypertHostConnection` 必须提供显式 `TypertPeerOptions`。
 - **日志等级：**`Error = 0`、`Warn = 1`、`Info = 2`、`Debug = 3`。自定义日志导出器应将显式默认阈值移入 `Levels["default"]`，按名称配置的等级优先。已保存的消息记录中，旧 `Info`（`1`）改为 `2`，旧 `Warn`（`2`）改为 `1`；数字筛选阈值按需保留的消息集合迁移（旧值 `1` 在新顺序下无完全等价连续阈值；旧值 `2` 与新值 `2` 均包含 Error、Warn 与 Info）。

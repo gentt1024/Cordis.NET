@@ -8,17 +8,17 @@ The project is a faithful, idiomatic .NET port of the DSH-maintained Cordis runt
 
 ## Get started
 
-Install the latest published preview (`0.2.1-alpha.4`) in a .NET 10 application:
+Install the preview (`0.2.2-alpha.1`) in a .NET 10 application:
 
 ```console
 dotnet new console -n MyApp -f net10.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.1-alpha.4
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1
 ```
 
 Follow [your first plugin](docs/getting-started.md) for the complete program, expected output, and shutdown. No repository checkout is required.
 
-- **Latest published preview:** [v0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4) (DSH `0.2.1-rc.2` baseline; includes NuGet packages, browser runtime/author-tool archives, checksums, and validation evidence).
-- **Current source:** Targets the upcoming `0.2.2-alpha.1` release on the locked DSH `0.2.2-rc.5` / Cordis `4.1.0` baseline (and may be consumed earlier via internal candidate builds from source). See [CHANGELOG](CHANGELOG.md) (`Unreleased`) and [release and source status](docs/development.md#current-support-and-release-status) before adopting changes added after `0.2.1-alpha.4`.
+- **Release artifacts:** See the [v0.2.2-alpha.1 release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1) for NuGet packages, browser archives, checksums and validation evidence.
+- **Behavior baseline:** DSH `0.2.2-rc.5` / Cordis `4.1.0`. See the [changelog](CHANGELOG.md) and [compatibility guide](docs/compatibility.md) when upgrading.
 
 Use matching versions of all Cordis.NET packages and generated tools.
 

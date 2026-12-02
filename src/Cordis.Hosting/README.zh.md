@@ -6,13 +6,13 @@
 
 ## 安装
 
-使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装最近发布的预览版（`0.2.1-alpha.4`）：
+使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装预览版（`0.2.2-alpha.1`）：
 
 ```console
-dotnet add package Cordis.NET.Hosting --version 0.2.1-alpha.4
+dotnet add package Cordis.NET.Hosting --version 0.2.2-alpha.1
 ```
 
-当前源码面向 `0.2.2-alpha.1` 的变更或内部候选制品请见 [CHANGELOG（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md)。
+本版采用 DSH `0.2.2-rc.5` / Cordis `4.1.0`。升级请参阅[版本迁移说明](../../docs/compatibility.zh.md)。
 
 ## 按任务使用
 

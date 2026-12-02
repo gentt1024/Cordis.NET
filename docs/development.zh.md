@@ -4,8 +4,8 @@
 
 ## 当前支持与发行状态
 
-- **最近已发布预览版：**[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)（DSH `0.2.1-rc.2` 基线）。对应发行页列出公开状态、最终源码标签及制品校验和。
-- **当前源码：**已在 [upstream.lock.json](../upstream.lock.json) 中锁定至 DSH `0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）与 vendored Cordis `4.1.0`，面向下一正式预览目标 **`0.2.2-alpha.1`**。正式发布前也可能从本源码构建供内部消费的候选制品。自 `0.2.1-alpha.4` 以来的破坏性迁移与新增能力见 [CHANGELOG（英文）](../CHANGELOG.md)（`Unreleased`），正式发布门禁见[发行准备](publication-readiness.zh.md)。
+- **发行身份：**[0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)。发行页提供公开状态、最终源码标签与制品校验和。
+- **源码基线：**[上游锁](../upstream.lock.json)固定 DSH `0.2.2-rc.5`（`9c2670d`）及 Cordis `4.1.0`。从 `0.2.1-alpha.4` 升级请参阅[变更记录](../CHANGELOG.md)；正式验证步骤见[发行流程](publication-readiness.zh.md)。
 
 包与工具应使用同批版本；PR 或本地候选构建通过不等于正式公开发布。
 

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Target next preview release: `0.2.2-alpha.1` (not yet formally published; internal candidate artifacts may be built from this source before formal publication).
+## [0.2.2-alpha.1]
 
 - Promoted the locked upstream behavior baseline in `upstream.lock.json` to DeepSeek Harness `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`) with vendored Cordis `4.1.0`, Loader `1.1.0`, and Cosmokit `1.9.0`.
 - **Breaking (`Cordis.NET.Core`):** Restored upstream `LogLevel` severity ranks (`Error = 0`, `Warn = 1`, `Info = 2`, `Debug = 3`) and threshold precedence (`Levels[name]` → `Levels["default"]` → logger intercept → `Info`). Rebuild consumers that rely on enum numeric values or `DelegateLogExporter` default thresholds, migrate persisted records (old `Info` 1 → 2, old `Warn` 2 → 1), and move custom exporter default thresholds into `Levels["default"]`. Buffer appends now trim to `BufferSize`.
@@ -11,6 +11,8 @@ Target next preview release: `0.2.2-alpha.1` (not yet formally published; intern
 - Added `ClientModuleRegistry` for Loader-driven browser module selection, `CordisManagement.MapClientModuleAssets` for authorized `/plugins/<package>/assets/<path>` serving, `require.asset` in the browser SDK, and `dsh.bundle.platforms` Host platform restrictions (`Profile.SkippedBundles`, `PackageManifest.AssertBundlePlatform()`).
 - Updated `Cordis.NET.Extensions` timer-tick enumeration to enforce serial `MoveNextAsync` consumption and inert post-disposal debounce/throttle behavior.
 - Added `.NET 11` development Host runtime consumption guidance for the `net10.0` library batch (including collectible `TypeDescriptor` release and bounded pending-shadow cleanup).
+- A running Host can adopt a new completed output from the same linked CLR project. Restoring the last successful output after a failed activation now reactivates the required entry.
+- Typert uses a reference assembly with its XML documentation when available. Private method-body edits can skip model extraction while contract or documentation changes invalidate the result.
 - Reorganized repository documentation into consumer guides, maintainer references, and `docs/archive/`, added Chinese architecture documentation (`docs/architecture.zh.md`), and aligned `NOTICE.md` and `scripts/check-docs.py` with the `0.2.2-rc.5` baseline.
 
 ## [0.2.1-alpha.4]

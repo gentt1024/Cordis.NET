@@ -8,17 +8,17 @@ Cordis.NET 用插件组织 C# 应用：插件提供服务、声明依赖，并�
 
 ## 开始使用
 
-在 .NET 10 应用中安装最近发布的预览版 `0.2.1-alpha.4`：
+在 .NET 10 应用中安装预览版 `0.2.2-alpha.1`：
 
 ```console
 dotnet new console -n MyApp -f net10.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.1-alpha.4
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1
 ```
 
 接着阅读[第一个插件](docs/getting-started.zh.md)，完成程序、观察输出并正确退出。无需克隆仓库。
 
-- **最近已发布预览版：**[v0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)（DSH `0.2.1-rc.2` 基线；包含 NuGet 包、浏览器运行时与作者工具归档、校验和及验证证据）。
-- **当前源码：**基于锁定的 DSH `0.2.2-rc.5` / Cordis `4.1.0` 基线，面向下一正式预览目标 `0.2.2-alpha.1`（正式发布前也可能以内部候选制品形式提供）。采用 `0.2.1-alpha.4` 之后的变更前，请核对 [CHANGELOG（英文）](CHANGELOG.md)（`Unreleased`）与[发行与源码状态](docs/development.zh.md#当前支持与发行状态)。
+- **发行制品：**NuGet 包、浏览器归档、校验和及验证记录见 [v0.2.2-alpha.1 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)。
+- **行为基线：**DSH `0.2.2-rc.5` / Cordis `4.1.0`。升级请参阅[变更记录](CHANGELOG.md)与[兼容性说明](docs/compatibility.zh.md)。
 
 请保持所有 Cordis.NET 包与生成工具的版本一致。
 

@@ -20,7 +20,7 @@ Create a console application with the .NET 10 SDK:
 
 ```console
 dotnet new console -n ConfigExample -f net10.0
-dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.1-alpha.4
+dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.2-alpha.1
 ```
 
 Replace ConfigExample/Program.cs with the following complete program. It validates limit/label, keeps limit live and treats label as an ordinary restart field. No Node or network Host is needed.

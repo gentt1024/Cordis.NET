@@ -20,7 +20,7 @@ Plugin<T>.Config 仍是校验权威，同时提供 Config 与 Configuration 时�
 
 ```console
 dotnet new console -n ConfigExample -f net10.0
-dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.1-alpha.4
+dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.2-alpha.1
 ```
 
 将 ConfigExample/Program.cs 替换为下方完整程序。它校验 limit／label，让 limit 实时更新，把 label 作为普通重启字段，不需要 Node 或网络 Host。

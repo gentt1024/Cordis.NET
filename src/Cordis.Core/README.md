@@ -6,13 +6,13 @@ Build an in-process plugin application with services, dependency-driven activati
 
 ## Install
 
-Use the .NET 10 SDK and matching Cordis.NET package versions. Install the latest published preview (`0.2.1-alpha.4`):
+Use the .NET 10 SDK and matching Cordis.NET package versions. Install the preview (`0.2.2-alpha.1`):
 
 ```console
-dotnet add package Cordis.NET.Core --version 0.2.1-alpha.4
+dotnet add package Cordis.NET.Core --version 0.2.2-alpha.1
 ```
 
-This README describes the current source contract (DSH `0.2.2-rc.5` / Cordis `4.1.0`, targeting `0.2.2-alpha.1`). Changes added after `0.2.1-alpha.4`—including the `LogLevel` severity order below—apply to internal candidate builds from this source and the upcoming `0.2.2-alpha.1` release, not the published `0.2.1-alpha.4` package. See [CHANGELOG](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md).
+This version uses DSH `0.2.2-rc.5` / Cordis `4.1.0`. See the [migration notes](../../docs/compatibility.md) when upgrading.
 
 ## Use this package
 
@@ -22,9 +22,9 @@ Use `Context.RunAsync` when entering Cordis from application code. `Plugin<T>` d
 
 ## Log levels and retention
 
-In this source (targeting `0.2.2-alpha.1`), the maximum severity is an inclusive threshold: `Error` is `0`, `Warn` is `1`, `Info` is `2`, and `Debug` is `3`. An exporter checks its named entry in `Levels`, then `Levels["default"]`, then the logger intercept, then `Info`. Use `new DelegateLogExporter(write)` to inherit the threshold, or pass `(int)LogLevel.Warn` as the second argument to receive errors and warnings.
+In Cordis.NET `0.2.2-alpha.1`, the maximum severity is an inclusive threshold: `Error` is `0`, `Warn` is `1`, `Info` is `2`, and `Debug` is `3`. An exporter checks its named entry in `Levels`, then `Levels["default"]`, then the logger intercept, then `Info`. Use `new DelegateLogExporter(write)` to inherit the threshold, or pass `(int)LogLevel.Warn` as the second argument to receive errors and warnings.
 
-When upgrading from published `0.2.1-alpha.4` to an internal candidate or `0.2.2-alpha.1`, rebuild consumers that used enum values or the optional delegate constructor argument. In persisted message records, convert old `Info` (`1`) to `2` and `Warn` (`2`) to `1`. Migrate filter thresholds according to the messages you want to see: old `1` included `Error` and `Info` and has no exact severity cutoff in the new order; old `2` included `Error`, `Info`, and `Warn`, and new `2` includes the same three. A custom exporter that implemented `Level` should put its explicit default in `Levels["default"]`.
+When upgrading from published `0.2.1-alpha.4` to `0.2.2-alpha.1`, rebuild consumers that used enum values or the optional delegate constructor argument. In persisted message records, convert old `Info` (`1`) to `2` and `Warn` (`2`) to `1`. Migrate filter thresholds according to the messages you want to see: old `1` included `Error` and `Info` and has no exact severity cutoff in the new order; old `2` included `Error`, `Info`, and `Warn`, and new `2` includes the same three. A custom exporter that implemented `Level` should put its explicit default in `Levels["default"]`.
 
 The buffer retains structured arguments, including exceptions. A retained object from a collectible plugin can keep its assembly loaded. Lowering `BufferSize` trims the existing buffer on the next eligible message. Exporters that store their own copies control those references independently.
 
