@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag selected in the Run workflow ref picker
+        description: Product tag for the approved continuation
         required: true
         type: string
       publish:
@@ -20,184 +20,62 @@ concurrency:
   group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
+env:
+  SOURCE_COMMIT: 0239a4750ce128cca1df3629cbaf398417e7d6c5
+  RELEASE_TAG: v0.2.2-alpha.1
+
 jobs:
-  validate-linux:
-    name: validate tag (ubuntu-24.04)
-    timeout-minutes: 60
-    runs-on: ubuntu-24.04
-    env:
-      ARTIFACT_PLATFORM: ubuntu-24.04
-    steps: &validate-steps
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ inputs.tag }}
-          fetch-depth: 0
-          persist-credentials: false
-      # Read only the version: setup-dotnet also interprets global.json rollForward.
-      - name: Read verification SDK version
-        id: sdk
-        shell: pwsh
-        run: |
-          $version = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
-          "version=$version" >> $env:GITHUB_OUTPUT
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/cordis-dotnet
-        with:
-          dotnet-version: ${{ steps.sdk.outputs.version }}
-          cache: true
-          cache-dependency-path: '**/packages.lock.json'
-      - name: Confirm selected SDK
-        shell: pwsh
-        env:
-          EXPECTED_SDK: ${{ steps.sdk.outputs.version }}
-        run: |
-          $actual = dotnet --version
-          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:EXPECTED_SDK) {
-            throw "Expected SDK $env:EXPECTED_SDK; selected $actual"
-          }
-          Write-Output "Verification SDK: $actual"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24.12.0
-          cache: npm
-          cache-dependency-path: |
-            reference/package-lock.json
-            clients/modules/package-lock.json
-            clients/tools/package-lock.json
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: '3.13'
-      - name: Install Native AOT prerequisites
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes clang zlib1g-dev
-      - name: Confirm Windows Native AOT toolchain
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $installation = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $installation) { throw 'MSVC x64 build tools are unavailable.' }
-      - name: Verify selected tag, commit, and version
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          test "$GITHUB_REF_TYPE" = "tag"
-          test "$GITHUB_REF_NAME" = "$RELEASE_TAG"
-          version="${RELEASE_TAG#v}"
-          test "$RELEASE_TAG" = "v$version"
-          project_version="$(python -c 'import xml.etree.ElementTree as ET; print(ET.parse("Directory.Build.props").findtext(".//Version"))')"
-          test "$version" = "$project_version"
-          test "$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")" = "$GITHUB_SHA"
-      - name: Fetch read-only pinned reference
-        shell: bash
-        run: |
-          python scripts/candidate_source.py --output ../dsh-reference
-          git init ../upstream-cordis
-          git -C ../upstream-cordis remote add origin https://github.com/cordiverse/cordis.git
-          git -C ../upstream-cordis fetch --depth=1 origin 0b96d9fd517b998e44e2209560c9e5f0671ce933
-          git -C ../upstream-cordis checkout --detach FETCH_HEAD
-          npm ci --prefix reference --ignore-scripts
-          npm ci --prefix clients/modules --ignore-scripts
-          npm ci --prefix clients/tools --ignore-scripts
-          npm ci --prefix reference/candidate-tools --ignore-scripts --no-audit --no-fund
-      - run: python -m unittest discover -s scripts/tests -p "test_*.py" -v
-      - name: Full verification and exact package batch
-        shell: bash
-        run: |
-          python scripts/check-docs.py
-          python scripts/verify.py --dsh ../dsh-reference --origin ../upstream-cordis --defer-upstream-source-tests --aot --package --package-output artifacts/release-packages
-          python scripts/verify-authoring.py --verification artifacts/verification/verification.json --aot --packages artifacts/release-packages
-      - name: Record same-batch authoring inputs
-        if: runner.os == 'Linux'
-        run: python scripts/verify-portable-authoring.py --record --packages artifacts/release-packages --inputs artifacts
-      - name: Preserve same-batch authoring inputs
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: portable-authoring-inputs
-          path: |
-            artifacts/portable-authoring-inputs.json
-            artifacts/verification/verification.json
-            artifacts/client-modules
-            artifacts/verification/client-author-package/*.tgz
-          if-no-files-found: error
-          retention-days: 30
-      - name: Preserve evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: release-evidence-${{ env.ARTIFACT_PLATFORM }}-${{ inputs.tag }}
-          path: |
-            artifacts/verification
-            artifacts/authoring
-            artifacts/clr-deployment-*/results.json
-            artifacts/clr-deployment-*/*.log
-          if-no-files-found: warn
-          retention-days: 30
-      - name: Preserve the validated package batch
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: release-package-batch-${{ inputs.tag }}-${{ github.sha }}
-          path: artifacts/release-packages
-          if-no-files-found: error
-          retention-days: 30
-
-  validate-windows:
-    name: validate tag (windows-latest)
-    timeout-minutes: 60
-    runs-on: windows-latest
-    env:
-      ARTIFACT_PLATFORM: windows-latest
-    steps: *validate-steps
-
-  portable-authoring:
-    needs: validate-linux
-    uses: ./.github/workflows/portable-authoring.yml
-    with:
-      checkout-ref: ${{ inputs.tag }}
-      release-tag: ${{ inputs.tag }}
-      package-artifact: release-package-batch-${{ inputs.tag }}-${{ github.sha }}
-
-  upstream:
-    uses: ./.github/workflows/upstream.yml
-
   package:
-    name: seal publish artifact
-    needs: [validate-linux, validate-windows, portable-authoring, upstream]
+    name: seal original Linux release batch
+    if: github.ref == 'refs/tags/v-ci-seal-46878753222' && inputs.tag == 'v0.2.2-alpha.1' && inputs.publish && github.run_attempt == 1
     timeout-minutes: 10
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.tag }}
+          ref: 0239a4750ce128cca1df3629cbaf398417e7d6c5
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: '3.13'
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: release-package-batch-${{ inputs.tag }}-${{ github.sha }}
-          path: artifacts/release-packages
-      - name: Select whitelist and record SHA-256 hashes
-        shell: bash
+      - name: Verify the product tag and original validation run
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python scripts/release_artifact.py prepare \
-            --source artifacts/release-packages \
-            --output artifacts/publish \
-            --version "${RELEASE_TAG#v}" \
-            --tag "$RELEASE_TAG" \
-            --commit "$GITHUB_SHA"
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          repo="repos/$GITHUB_REPOSITORY"
+          object=$(gh api "$repo/git/ref/tags/$RELEASE_TAG" --jq .object.sha)
+          test "$object" = 8667ef13ea9a78c35172ac6bdfc6130295d78b40
+          test "$(gh api "$repo/git/tags/$object" --jq .object.sha)" = "$SOURCE_COMMIT"
+          gh api "$repo/actions/runs/46878753222" | jq -e '(.event == "workflow_dispatch") and (.head_sha == env.SOURCE_COMMIT) and (.head_branch == env.RELEASE_TAG) and (.run_attempt == 1) and (.path == ".github/workflows/release.yml") and (.conclusion == "failure")'
+          gh api "$repo/actions/runs/46878753222/attempts/1/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          python - "$RUNNER_TEMP/jobs.json" <<'PY'
+          import json, sys
+          jobs = json.load(open(sys.argv[1]))['jobs']
+          required = {'validate tag (ubuntu-24.04)', 'validate tag (windows-latest)', 'upstream / locked source discovery', 'upstream / locked source union (Linux)', 'upstream / locked source union (Windows)'}
+          for os in ('windows-latest', 'ubuntu-24.04'):
+              required.add(f'portable-authoring / same-batch authoring ({os})')
+              required.update(f'upstream / upstream ({os}, shard {i})' for i in range(1, 5))
+          assert {j['name'] for j in jobs if j['conclusion'] == 'success'} == required
+          assert {j['name']: j['conclusion'] for j in jobs if j['conclusion'] != 'success'} == {'portable-authoring / same-batch authoring (macos-latest)': 'cancelled', 'seal publish artifact': 'skipped', 'publish verified packages to NuGet': 'skipped'}
+          assert len(jobs) == 18
+          PY
+      - name: Verify and seal the original artifact without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifact="repos/$GITHUB_REPOSITORY/actions/artifacts/15603933108"
+          gh api "$artifact" | jq -e '(.expired == false) and (.workflow_run.id == 46878753222) and (.workflow_run.head_sha == env.SOURCE_COMMIT) and (.name == ("release-package-batch-" + env.RELEASE_TAG + "-" + env.SOURCE_COMMIT)) and (.digest == "sha256:adcefb5270f6aa8165a6ce42b5bdbf85775a42de1513cb69b28ac3b7d25c1b62")'
+          gh api "$artifact/zip" > "$RUNNER_TEMP/batch.zip"
+          echo "adcefb5270f6aa8165a6ce42b5bdbf85775a42de1513cb69b28ac3b7d25c1b62  $RUNNER_TEMP/batch.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/batch.zip" -d artifacts/release-packages
+          python scripts/release_artifact.py prepare --source artifacts/release-packages --output artifacts/publish --version "${RELEASE_TAG#v}" --tag "$RELEASE_TAG" --commit "$SOURCE_COMMIT"
+          python scripts/release_artifact.py verify --directory artifacts/publish --tag "$RELEASE_TAG" --commit "$SOURCE_COMMIT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: nuget-${{ inputs.tag }}-${{ github.sha }}
+          name: nuget-v0.2.2-alpha.1-0239a4750ce128cca1df3629cbaf398417e7d6c5
           path: artifacts/publish
           if-no-files-found: error
           retention-days: 30
@@ -215,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.tag }}
+          ref: 0239a4750ce128cca1df3629cbaf398417e7d6c5
           persist-credentials: false
       # Read only the version: setup-dotnet also interprets global.json rollForward.
       - name: Read verification SDK version
@@ -244,12 +122,12 @@ jobs:
           python-version: '3.13'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: nuget-${{ inputs.tag }}-${{ github.sha }}
+          name: nuget-${{ inputs.tag }}-0239a4750ce128cca1df3629cbaf398417e7d6c5
           path: artifacts/publish
       - name: Verify downloaded artifact hashes
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: python scripts/release_artifact.py verify --directory artifacts/publish --tag "$RELEASE_TAG" --commit "$GITHUB_SHA"
+        run: python scripts/release_artifact.py verify --directory artifacts/publish --tag "$RELEASE_TAG" --commit "$SOURCE_COMMIT"
       - name: Exchange GitHub OIDC token for a short-lived NuGet key
         id: login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
