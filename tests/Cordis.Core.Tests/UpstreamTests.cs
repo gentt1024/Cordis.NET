@@ -843,7 +843,7 @@ public sealed class UpstreamTests
     }
 
     [Fact]
-    public async Task LocalUpdateHooksPersistAndExplicitDisposalUnregisters()
+    public async Task OnlyTheCurrentActivationReceivesLocalUpdateHooksAndExplicitDisposalUnregisters()
     {
         await using var root = new Context();
         await root.RunAsync(async ctx =>
@@ -872,12 +872,17 @@ public sealed class UpstreamTests
             await fiber.WaitAsync();
             fiber.Update(3);
             await fiber.WaitAsync();
-            Assert.Equal(["apply1", "hook1", "apply2", "hook1", "hook2", "apply3"], sequence);
+            Assert.Equal(["apply1", "hook1", "apply2", "hook2", "apply3"], sequence);
             await handles[0].DisposeAsync();
             sequence.Clear();
             fiber.Update(4);
             await fiber.WaitAsync();
-            Assert.Equal(["hook2", "hook3", "apply4"], sequence);
+            Assert.Equal(["hook3", "apply4"], sequence);
+            await handles[3].DisposeAsync();
+            sequence.Clear();
+            fiber.Update(5);
+            await fiber.WaitAsync();
+            Assert.Equal(["apply5"], sequence);
             Assert.False(ctx.Events.ListenerCounts.ContainsKey("internal/update"));
         });
     }

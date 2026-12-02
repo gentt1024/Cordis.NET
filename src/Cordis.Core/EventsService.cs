@@ -89,7 +89,7 @@ public sealed class EventsService(Context context)
         if (intercepted is EffectHandle replacement)
             return replacement;
         bool localUpdate = name == "internal/update" && !options.Global;
-        var effect = context.Effect(
+        return context.Effect(
             () =>
             {
                 var hook = new EventHook(context, listener, options);
@@ -103,9 +103,6 @@ public sealed class EventsService(Context context)
                 return (Action)(() => hooks.Remove(hook));
             },
             $"ctx.on({Logger.FormatData(name)})");
-        if (localUpdate)
-            context.Fiber.RemoveEffect(effect);
-        return effect;
     }
 
     /// <summary>

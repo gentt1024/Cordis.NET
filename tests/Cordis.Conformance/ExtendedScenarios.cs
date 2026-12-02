@@ -15,7 +15,7 @@ public static class ExtendedScenarios
         ("C22-logger-exporter-removal", LoggerRemoval),
         ("C23-patch-aliases-and-layer-order", Patches),
         ("C24-patch-group-include-boundaries", Boundaries),
-        ("C25-fiber-local-update-hooks-survive-reload", UpdateHooks),
+        ("C25-fiber-local-update-hooks-follow-activation", UpdateHooks),
         ("C28-internal-set-has-no-dispatch-receiver", InternalSet),
         ("C29-yaml-nonfinite-round-trip", YamlNonFinite),
         ("C30-json-nonfinite-matches-stringify", JsonNonFinite),
@@ -265,7 +265,7 @@ public static class ExtendedScenarios
             await fiber.WaitAsync();
             fiber.Update(2);
             await fiber.WaitAsync();
-            Scenarios.Equal("apply:1|hook:1|apply:2|hook:1|hook:2|apply:3", string.Join('|', trace));
+            Scenarios.Equal("apply:1|hook:1|apply:2|hook:2|apply:3", string.Join('|', trace));
         });
 
     private static Task<string[]> InternalSet() =>
