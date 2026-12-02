@@ -77,6 +77,7 @@ public sealed class TypertResourceRegistryTests
         var registry = new TypertRegistry(root);
         EffectHandle original = null!;
         IReadOnlyList<TypertResourceEntry> snapshot = null!;
+        var replacement = TypertResourceDeclaration.FromResolver(_ => "replacement");
         await root.RunAsync(ctx =>
         {
             var declaration = new TypertResourceDeclaration("documentId");
@@ -89,19 +90,21 @@ public sealed class TypertResourceRegistryTests
         await original.DisposeAsync();
         await root.RunAsync(ctx =>
         {
-            registry.RegisterResource(ctx, "document", new("replacementId"));
+            registry.RegisterResource(ctx, "document", replacement);
             Assert.Equal(
                 [new TypertResourceEntry("document", "documentId"), new("agent", "agentId")],
                 snapshot);
-            Assert.Equal(
-                [new TypertResourceEntry("agent", "agentId"), new("document", "replacementId")],
-                registry.ListResources());
+            var current = registry.ListResources();
+            Assert.Equal(["agent", "document"], current.Select(item => item.Kind));
+            Assert.Equal("agentId", current[0].Field);
+            Assert.Null(current[1].Field);
+            Assert.Same(replacement.Resolve, current[1].Resolve);
             return Task.CompletedTask;
         });
         await original.DisposeAsync();
         await root.RunAsync(_ =>
         {
-            Assert.Equal(new TypertResourceDeclaration("replacementId"), registry.GetResource("document"));
+            Assert.Same(replacement.Resolve, registry.GetResource("document")!.Resolve);
             return Task.CompletedTask;
         });
     }
