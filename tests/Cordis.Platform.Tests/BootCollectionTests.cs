@@ -55,6 +55,7 @@ public sealed class BootCollectionTests
         finally
         {
             await state.Root.DisposeAsync();
+            File.Delete(state.ConfigPath);
             if (state.Unload.TryDeleteShadow())
                 Directory.Delete(state.ShadowRoot);
         }
@@ -64,7 +65,8 @@ public sealed class BootCollectionTests
         Context Root,
         EntryDiagnosticSnapshot Snapshot,
         ClrUnloadObservation Unload,
-        string ShadowRoot);
+        string ShadowRoot,
+        string ConfigPath);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static async Task<BootState> BootAndRemoveFailedPlugin()
@@ -104,17 +106,14 @@ public sealed class BootCollectionTests
             await loader.RemoveAsync("root:optional");
             await loader.WaitAsync();
             await resolver.DisposeAsync();
-            return new(root, snapshot, Assert.Single(resolver.Unloads), shadow);
+            return new(root, snapshot, Assert.Single(resolver.Unloads), shadow, path);
         }
         catch
         {
             if (root is not null)
                 await root.DisposeAsync();
-            throw;
-        }
-        finally
-        {
             File.Delete(path);
+            throw;
         }
     }
 }
