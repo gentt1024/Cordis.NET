@@ -11,8 +11,10 @@ if (JsonSerializer.IsReflectionEnabledByDefault)
 await using var root = new Context();
 var service = new OptionalService();
 var registry = new TypertRegistry(root);
+TypertPeer peer = null!;
 await root.RunAsync(owner =>
 {
+    peer = new(owner, new(TypertPrincipal.Owner));
     owner.Provide("optional", service);
     registry.Register(owner, OptionalServiceTypert.Contribution("optional-fixture"));
     owner.Provide("nonfinite", new NonfiniteService());
@@ -20,7 +22,7 @@ await root.RunAsync(owner =>
     return Task.CompletedTask;
 });
 var gateway = new TypertGateway(root, registry);
-using var transport = new GatewayTransport(gateway);
+using var transport = new GatewayTransport(gateway, peer);
 using var http = new HttpClient(transport);
 await using var connection = new TypertConnection(http, new Uri("https://test.invalid/remote"));
 await using var client = new OptionalClient(connection);
@@ -42,12 +44,12 @@ if (transport.LastArguments.EnumerateObject().Count() != 5 ||
     transport.LastArguments.GetProperty("ratio").GetSingle() != 1.25f ||
     transport.LastArguments.GetProperty("amount").GetDecimal() != 0.1m)
     throw new Exception("The carrier omitted required explicit null/default argument values.");
-if ((await gateway.InvokeAsync("optional/defaults", Json("{}"))).Value!.Value.GetString() != "7:null:False:1.25:0.1")
+if ((await gateway.InvokeAsync("optional/defaults", Json("{}"), peer)).Value!.Value.GetString() != "7:null:False:1.25:0.1")
     throw new Exception("An omitted optional constant did not reach the authored default.");
-if ((await gateway.InvokeAsync("optional/defaults", Json("{\"limit\":3,\"text\":null,\"enabled\":true}")))
+if ((await gateway.InvokeAsync("optional/defaults", Json("{\"limit\":3,\"text\":null,\"enabled\":true}"), peer))
     .Value!.Value.GetString() != "3:null:True:1.25:0.1")
     throw new Exception("Explicit nullable/default values changed in the binding.");
-var nonfinite = await gateway.InvokeAsync("nonfinite/isNaN", Json("{}"));
+var nonfinite = await gateway.InvokeAsync("nonfinite/isNaN", Json("{}"), peer);
 if (!nonfinite.Ok || !nonfinite.Value!.Value.GetBoolean())
     throw new Exception("The Host binding lost its authored nonfinite default when the argument was omitted.");
 
@@ -67,7 +69,7 @@ foreach (var (arguments, code) in new[]
              ("{\"expectedRevision\":2.5}", "gateway/arguments-invalid")
          })
 {
-    var rejected = await gateway.InvokeAsync("optional/edit", Json(arguments));
+    var rejected = await gateway.InvokeAsync("optional/edit", Json(arguments), peer);
     if (rejected.Ok || rejected.Error?.Code != code)
         throw new Exception("Invalid optional/required wire input changed its refusal: " + arguments);
 }
@@ -79,7 +81,7 @@ foreach (var (arguments, code) in new[]
              ("{\"revision\":\"2\"}", "gateway/input-invalid")
          })
 {
-    var rejected = await gateway.InvokeAsync("optional/required", Json(arguments));
+    var rejected = await gateway.InvokeAsync("optional/required", Json(arguments), peer);
     if (rejected.Ok || rejected.Error?.Code != code)
         throw new Exception("Required numeric input was weakened by optional support.");
 }
@@ -98,7 +100,7 @@ static JsonElement Json(string text)
     return document.RootElement.Clone();
 }
 
-sealed class GatewayTransport(TypertGateway gateway) : HttpMessageHandler
+sealed class GatewayTransport(TypertGateway gateway, TypertPeer peer) : HttpMessageHandler
 {
     public JsonElement LastArguments
     {
@@ -111,7 +113,7 @@ sealed class GatewayTransport(TypertGateway gateway) : HttpMessageHandler
         using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
         LastArguments = body.RootElement.GetProperty("payload").GetProperty("args").Clone();
         var endpoint = string.Join('/', request.RequestUri!.Segments.TakeLast(2).Select(value => value.Trim('/')));
-        var result = await gateway.InvokeAsync(endpoint, LastArguments);
+        var result = await gateway.InvokeAsync(endpoint, LastArguments, peer);
         var json = result.Ok
             ? "{\"ok\":true,\"value\":" + result.Value!.Value.GetRawText() + "}"
             : "{\"ok\":false,\"error\":{\"code\":\"" + result.Error!.Code +

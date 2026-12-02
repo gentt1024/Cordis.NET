@@ -17,6 +17,18 @@ public static class CordisRemoteEndpoints
         Func<HttpContext, string, Task<bool>> authorize)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        return endpoints.MapCordisRemote(prefix, _ => ValueTask.FromResult<TypertHostConnection?>(connection), authorize);
+    }
+
+    /// <summary>Borrow the Host-admitted connection for each HTTP request or physical socket.
+    /// Return null to refuse admission. The socket keeps its admitted identity across logical streams.</summary>
+    public static IEndpointConventionBuilder MapCordisRemote(
+        this IEndpointRouteBuilder endpoints,
+        string prefix,
+        Func<HttpContext, ValueTask<TypertHostConnection?>> admit,
+        Func<HttpContext, string, Task<bool>> authorize)
+    {
+        ArgumentNullException.ThrowIfNull(admit);
         ArgumentNullException.ThrowIfNull(authorize);
         var group = endpoints.MapGroup(prefix);
         group.MapPost("/{remoteNamespace}/{method}", (RequestDelegate)(http => HandleUnary(http, Endpoint(http))));
@@ -36,6 +48,13 @@ public static class CordisRemoteEndpoints
                     return;
                 }
 
+                var connection = await admit(http);
+                if (connection is null)
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
+
                 await using var mux = new CordisRemoteMux(http, connection, authorize);
                 await mux.RunAsync();
             }));
@@ -47,6 +66,13 @@ public static class CordisRemoteEndpoints
         async Task HandleUnary(HttpContext http, string endpoint)
         {
             if (!await authorize(http, endpoint))
+            {
+                http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+
+            var connection = await admit(http);
+            if (connection is null)
             {
                 http.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;

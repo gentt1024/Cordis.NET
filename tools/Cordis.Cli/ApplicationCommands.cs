@@ -157,7 +157,7 @@ internal static class ApplicationCommands
                     TypertHostConnection remoteConnection = null!;
                     await session.Context.RunAsync(owner =>
                     {
-                        remoteConnection = new(owner, gateway);
+                        remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
                         return Task.CompletedTask;
                     });
                     ((WebApplication)host).UseWebSockets();

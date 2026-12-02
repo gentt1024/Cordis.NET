@@ -88,7 +88,7 @@ namespace Cordis.Platform.Tests
             await host.RunAsync(ctx =>
             {
                 gateway.RegisterRemoteEvents(ctx, TypertRemoteEvents.FromCordis(ctx, [definition]), new("test-home"));
-                hostConnection = new(ctx, gateway);
+                hostConnection = new(ctx, gateway, new(TypertPrincipal.Owner));
                 return Task.CompletedTask;
             });
             await using var ownedConnection = hostConnection;

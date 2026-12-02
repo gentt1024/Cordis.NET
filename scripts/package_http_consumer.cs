@@ -107,7 +107,7 @@ try
             _ => new SettingsPolicy(["left", "right", "password"]));
         new SettingsController(context);
         registry.Register(context, SettingsControllerTypert.Contribution("Cordis.PackageConsumer.Settings"));
-        remoteConnection = new(context, new TypertGateway(context, registry));
+        remoteConnection = new(context, new TypertGateway(context, registry), new(TypertPrincipal.Owner));
         return Task.CompletedTask;
     });
     server.UseWebSockets();

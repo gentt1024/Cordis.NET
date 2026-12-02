@@ -16,7 +16,7 @@ await root.RunAsync(owner =>
         owner,
         TypertRemoteEvents.FromCordis(owner, [ClientModulesChangedEventTypert.Definition]),
         new TypertRemoteEventHost(""));
-    connection = new(owner, gateway);
+    connection = new(owner, gateway, new(TypertPrincipal.Owner));
     owner.Provide("connection", connection);
     return Task.CompletedTask;
 });

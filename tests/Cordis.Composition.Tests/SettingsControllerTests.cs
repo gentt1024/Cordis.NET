@@ -88,6 +88,7 @@ public sealed class SettingsControllerTests
         bool provide)
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         var provider = new CountingProvider();
         await root.RunAsync(ctx =>
@@ -99,7 +100,7 @@ public sealed class SettingsControllerTests
             return Task.CompletedTask;
         });
         using var request = JsonDocument.Parse("{\"ns\":\"\",\"" + field + "\":" + input + "}");
-        var result = await new TypertGateway(root, registry).InvokeAsync("settings/" + method, request.RootElement);
+        var result = await new TypertGateway(root, registry).InvokeAsync("settings/" + method, request.RootElement, peer);
         Assert.False(result.Ok);
         Assert.Equal("gateway/bad-request", result.Error?.Code);
         Assert.Equal(0, provider.Calls);

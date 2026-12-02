@@ -86,7 +86,7 @@ internal static class ApplicationHost
             TypertHostConnection connection = null!;
             await session.Context.RunAsync(owner =>
             {
-                connection = new(owner, gateway);
+                connection = new(owner, gateway, new(TypertPrincipal.Owner));
                 owner.Provide("connection", connection);
                 return Task.CompletedTask;
             });

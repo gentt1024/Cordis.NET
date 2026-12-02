@@ -141,7 +141,7 @@ server.MapGet("/client-runtime/events.d.ts", () => Results.Text(eventArtifact.De
 TypertHostConnection remoteConnection = null!;
 await session.Context.RunAsync(owner =>
 {
-    remoteConnection = new(owner, gateway);
+    remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
     owner.Provide("connection", remoteConnection);
     return Task.CompletedTask;
 });

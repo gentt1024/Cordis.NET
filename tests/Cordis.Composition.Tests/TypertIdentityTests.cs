@@ -159,7 +159,7 @@ public sealed class TypertIdentityTests
             {
                 await using var reader = (explicitPeer == 1
                     ? gateway.StreamAsync(endpoint, Json("{}"), connection.Peer)
-                    : gateway.StreamAsync(endpoint, Json("{}"))).GetAsyncEnumerator();
+                    : connection.StreamAsync(endpoint, Json("{}"))).GetAsyncEnumerator();
                 Assert.True(await reader.MoveNextAsync());
                 result = reader.Current;
                 Assert.False(await reader.MoveNextAsync());
@@ -167,7 +167,7 @@ public sealed class TypertIdentityTests
             else
                 result = explicitPeer == 1
                     ? await gateway.InvokeAsync(endpoint, Json("{}"), connection.Peer)
-                    : await gateway.InvokeAsync(endpoint, Json("{}"));
+                    : await connection.InvokeAsync(endpoint, Json("{}"));
 
             Assert.Equal("remote-access/denied", result.Error?.Code);
             Assert.Equal(
@@ -229,7 +229,7 @@ public sealed class TypertIdentityTests
         await root.RunAsync(ctx =>
         {
             gateway.RegisterRemoteEvents(ctx, EmptyEvents, new("home"));
-            sibling = new(ctx, gateway);
+            sibling = new(ctx, gateway, new(TypertPrincipal.Owner));
             return Task.CompletedTask;
         });
         await using var siblingLifetime = sibling;
@@ -288,7 +288,7 @@ public sealed class TypertIdentityTests
     }
 
     [Fact]
-    public async Task Disposed_mounted_connection_does_not_fall_back_until_withdrawn()
+    public async Task Disposed_peer_stays_refused_after_connection_withdrawal()
     {
         await using var root = new Context();
         var (gateway, connection, service) = await Setup(root);
@@ -299,11 +299,11 @@ public sealed class TypertIdentityTests
             return Task.CompletedTask;
         });
         await connection.DisposeAsync();
-        Assert.Equal("gateway/peer-disposed", (await gateway.InvokeAsync("identity/read", Json("{}"))).Error?.Code);
+        Assert.Equal("gateway/peer-disposed", (await gateway.InvokeAsync("identity/read", Json("{}"), connection.Peer)).Error?.Code);
         Assert.Equal(0, service.Calls);
         await root.RunAsync(async _ => await mount.DisposeAsync());
-        Assert.True((await gateway.InvokeAsync("identity/read", Json("{}"))).Ok);
-        Assert.NotSame(connection.Peer, service.Last);
+        Assert.Equal("gateway/peer-disposed", (await gateway.InvokeAsync("identity/read", Json("{}"), connection.Peer)).Error?.Code);
+        Assert.Equal(0, service.Calls);
     }
 
     [Theory]
@@ -346,17 +346,17 @@ public sealed class TypertIdentityTests
                         return new(resolved.Task);
                     }));
             ctx.Provide("identity", service);
-            first = new(ctx, gateway);
-            second = new(ctx, gateway);
+            first = new(ctx, gateway, new(TypertPrincipal.Owner));
+            second = new(ctx, gateway, new(TypertPrincipal.Owner));
             mount = ctx.Provide("connection", first);
             return Task.CompletedTask;
         });
         await using var firstLifetime = first;
         await using var secondLifetime = second;
         var endpoint = stream ? "identity/watch" : "identity/read";
-        await using var reader = stream ? gateway.StreamAsync(endpoint, Json("{\"id\":1}")).GetAsyncEnumerator() : null;
+        await using var reader = stream ? gateway.StreamAsync(endpoint, Json("{\"id\":1}"), first.Peer).GetAsyncEnumerator() : null;
         var moving = reader?.MoveNextAsync().AsTask();
-        var unary = stream ? null : gateway.InvokeAsync(endpoint, Json("{\"id\":1}"));
+        var unary = stream ? null : gateway.InvokeAsync(endpoint, Json("{\"id\":1}"), first.Peer);
         await started.Task.WaitAsync(Limit);
         await root.RunAsync(async ctx =>
         {

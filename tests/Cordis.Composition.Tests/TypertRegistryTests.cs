@@ -235,6 +235,7 @@ public sealed class TypertRegistryTests
     public async Task Loader_shares_a_contribution_until_the_last_entry_unmounts()
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         object value = 4;
         var packagePlugin = new Plugin<object?>
@@ -331,7 +332,7 @@ public sealed class TypertRegistryTests
             Assert.Equal(1, factoryCalls);
         });
         var gateway = new TypertGateway(root, registry);
-        Assert.Equal(4, (await gateway.InvokeAsync("counter/add", Json("{}"))).Value!.Value.GetInt32());
+        Assert.Equal(4, (await gateway.InvokeAsync("counter/add", Json("{}"), peer)).Value!.Value.GetInt32());
         await typert.SuspendAsync(["package"]);
         await root.RunAsync(_ =>
         {
@@ -359,8 +360,8 @@ public sealed class TypertRegistryTests
                 Apply = (owner, _) => owner.Provide("user:counter", new ConstantRemote("counter", value))
             });
         await typert.ResumeAsync(["package"]);
-        Assert.Equal("generation two", (await gateway.InvokeAsync("counter/add", Json("{}"))).Value!.Value.GetString());
-        Assert.Equal(17, (await gateway.InvokeAsync("independent/add", Json("{}"))).Value!.Value.GetInt32());
+        Assert.Equal("generation two", (await gateway.InvokeAsync("counter/add", Json("{}"), peer)).Value!.Value.GetString());
+        Assert.Equal(17, (await gateway.InvokeAsync("independent/add", Json("{}"), peer)).Value!.Value.GetInt32());
         await root.RunAsync(_ =>
         {
             Assert.Same(independentFiber, loader.Resolve("independent").Fiber);

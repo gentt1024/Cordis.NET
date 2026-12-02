@@ -73,7 +73,7 @@ await root.RunAsync(owner =>
     }
 
     registry.Register(owner, contribution);
-    connection = new(owner, new TypertGateway(owner, registry));
+    connection = new(owner, new TypertGateway(owner, registry), new(TypertPrincipal.Owner));
     owner.Provide("connection", connection);
     return Task.CompletedTask;
 });

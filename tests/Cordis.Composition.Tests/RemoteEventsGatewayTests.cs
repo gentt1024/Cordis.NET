@@ -114,7 +114,7 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var opened = 0;
-        var (gateway, owner) = await StartAsync(
+        var (gateway, peer, owner) = await StartAsync(
             root,
             host =>
             {
@@ -134,8 +134,8 @@ public sealed class RemoteEventsGatewayTests
                     return source(token);
                 };
             });
-        await using var first = Open(gateway);
-        await using var second = Open(gateway);
+        await using var first = Open(gateway, peer);
+        await using var second = Open(gateway, peer);
         await ReadyAsync(first);
         await ReadyAsync(second);
         Assert.Equal(1, opened);
@@ -171,10 +171,10 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
         using var cancellation = new CancellationTokenSource();
-        await using var first = Open(gateway, cancellation.Token);
-        await using var second = Open(gateway);
+        await using var first = Open(gateway, peer, cancellation.Token);
+        await using var second = Open(gateway, peer);
         await ReadyAsync(first);
         await ReadyAsync(second);
         var disconnectedRead = first.MoveNextAsync().AsTask();
@@ -188,7 +188,7 @@ public sealed class RemoteEventsGatewayTests
         Assert.Equal(1, second.Current.Value!.Value.GetProperty("args")[0].GetInt32());
         await second.DisposeAsync();
         Assert.False(source.Ended.Task.IsCompleted);
-        await using var reconnected = Open(gateway);
+        await using var reconnected = Open(gateway, peer);
         await ReadyAsync(reconnected);
         source.Publish(new("selected", [Json("2")]));
         Assert.Equal(2, (await EventAsync(reconnected)).GetProperty("args")[0].GetInt32());
@@ -203,9 +203,9 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource(pauseCleanup: true);
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
-        await using var first = Open(gateway);
-        await using var second = Open(gateway);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
+        await using var first = Open(gateway, peer);
+        await using var second = Open(gateway, peer);
         await ReadyAsync(first);
         await ReadyAsync(second);
         var firstRead = first.MoveNextAsync().AsTask();
@@ -218,14 +218,14 @@ public sealed class RemoteEventsGatewayTests
                 Assert.False(await pending.WaitAsync(Limit));
             Assert.False(retirement.IsCompleted);
             Assert.False(source.Ended.Task.IsCompleted);
-            await using var unavailable = Open(gateway);
+            await using var unavailable = Open(gateway, peer);
             var unavailableError =
                 await Assert.ThrowsAnyAsync<RemoteError>(() => unavailable.MoveNextAsync().AsTask().WaitAsync(Limit));
             Assert.Equal("gateway/service-unavailable", unavailableError.Code);
 
             var replacement = new ControlledSource();
             var replacementOwner = await RegisterSourceAsync(root, gateway, _ => replacement.Open);
-            await using var later = Open(gateway);
+            await using var later = Open(gateway, peer);
             await ReadyAsync(later);
             source.AllowCleanup();
             await retirement.WaitAsync(Limit);
@@ -254,6 +254,7 @@ public sealed class RemoteEventsGatewayTests
         await using var root = new Context(reported.Add);
         var registry = new TypertRegistry(root);
         var gateway = new TypertGateway(root, registry);
+        var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var cleanupFailure = new IOException("The event source could not release its listener.");
         var source = new FailingCleanupSource(cleanupFailure, cleanupMode);
         var previous = new Plugin<object?>
@@ -282,7 +283,7 @@ public sealed class RemoteEventsGatewayTests
         await loader.WaitAsync();
         var owner = loader.Resolve("events").Fiber!;
         await source.ReadStarted.Task.WaitAsync(Limit);
-        await using var client = Open(gateway);
+        await using var client = Open(gateway, peer);
         await ReadyAsync(client);
         var pending = client.MoveNextAsync().AsTask();
         if (cleanupMode == "natural-finally")
@@ -319,9 +320,9 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
-        await using var first = Open(gateway);
-        await using var second = Open(gateway);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
+        await using var first = Open(gateway, peer);
+        await using var second = Open(gateway, peer);
         await ReadyAsync(first);
         await ReadyAsync(second);
         var readFailure = fail ? new RemoteError("source/rejected", "source failure") : null;
@@ -346,14 +347,14 @@ public sealed class RemoteEventsGatewayTests
     public async Task Typed_event_encoding_failure_ends_delivery_without_failing_the_triggering_emit()
     {
         await using var root = new Context();
-        var (gateway, owner) = await StartAsync(
+        var (gateway, peer, owner) = await StartAsync(
             root,
             host => TypertRemoteEvents.FromCordis(
                 host,
                 [
                     new("selected", [TypertCodec.Create(NotificationTestsJson.Default.Int32)])
                 ]));
-        await using var client = Open(gateway);
+        await using var client = Open(gateway, peer);
         await ReadyAsync(client);
         var completed = false;
         await root.RunAsync(ctx =>
@@ -378,9 +379,9 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
-        await using var first = Open(gateway);
-        await using var second = Open(gateway);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
+        await using var first = Open(gateway, peer);
+        await using var second = Open(gateway, peer);
         await ReadyAsync(first);
         await ReadyAsync(second);
         using var document = JsonDocument.Parse("{\"value\":7}");
@@ -400,8 +401,8 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
-        await using var client = Open(gateway);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
+        await using var client = Open(gateway, peer);
         await ReadyAsync(client);
         source.Publish(new("invalid", [default]));
         Assert.False(await client.MoveNextAsync().AsTask().WaitAsync(Limit));
@@ -428,8 +429,8 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
-        await using var first = Open(gateway);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
+        await using var first = Open(gateway, peer);
         await ReadyAsync(first);
         var firstId = first.Current.Value!.Value.GetProperty("clientId").GetString()!;
         var outcome =
@@ -459,7 +460,7 @@ public sealed class RemoteEventsGatewayTests
         await first.DisposeAsync();
         Assert.False(outcome.Task.IsCompleted);
 
-        await using var current = Open(gateway);
+        await using var current = Open(gateway, peer);
         await ReadyAsync(current);
         var currentId = current.Current.Value!.Value.GetProperty("clientId").GetString()!;
         Assert.NotEqual(firstId, currentId);
@@ -491,7 +492,7 @@ public sealed class RemoteEventsGatewayTests
 
         Task<TypertRemoteResult> Reply(string clientId) => gateway.InvokeAsync(
             "$events/result",
-            Json("{\"clientId\":\"" + clientId + "\",\"eventId\":\"" + eventId + "\",\"outcome\":" + reply + "}"));
+            Json("{\"clientId\":\"" + clientId + "\",\"eventId\":\"" + eventId + "\",\"outcome\":" + reply + "}"), peer);
     }
 
     [Theory]
@@ -501,9 +502,9 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
-        await using var observer = Open(gateway);
-        await using var barrier = Open(gateway);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
+        await using var observer = Open(gateway, peer);
+        await using var barrier = Open(gateway, peer);
         await ReadyAsync(observer);
         await ReadyAsync(barrier);
         source.Publish(new("selected", [Json("1")]));
@@ -528,8 +529,8 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, owner) = await StartAsync(root, _ => source.Open);
-        await using var observer = Open(gateway);
+        var (gateway, peer, owner) = await StartAsync(root, _ => source.Open);
+        await using var observer = Open(gateway, peer);
         await ReadyAsync(observer);
         var reads = 0;
         source.Publish(
@@ -560,7 +561,7 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, sourceOwner) = await StartAsync(root, _ => source.Open);
+        var (gateway, peer, sourceOwner) = await StartAsync(root, _ => source.Open);
         TypertPeer firstPeer = null!, secondPeer = null!;
         var reads = 0;
         var decisions = 0;
@@ -586,7 +587,7 @@ public sealed class RemoteEventsGatewayTests
         });
         await using var firstLifetime = firstPeer;
         await using var secondLifetime = secondPeer;
-        await using var owner = Open(gateway);
+        await using var owner = Open(gateway, peer);
         await using var first = gateway.StreamAsync("$events", Json("{}"), firstPeer).GetAsyncEnumerator();
         await using var second = gateway.StreamAsync("$events", Json("{}"), secondPeer).GetAsyncEnumerator();
         await ReadyAsync(owner);
@@ -634,7 +635,7 @@ public sealed class RemoteEventsGatewayTests
     {
         await using var root = new Context();
         var source = new ControlledSource();
-        var (gateway, sourceOwner) = await StartAsync(root, _ => source.Open);
+        var (gateway, peer, sourceOwner) = await StartAsync(root, _ => source.Open);
         TypertPeer owner = null!, other = null!, guest = null!;
         await root.RunAsync(ctx =>
         {
@@ -711,14 +712,15 @@ public sealed class RemoteEventsGatewayTests
             (await gateway.InvokeAsync("$events/result", Json("null"), peer)).Error?.Code);
     }
 
-    private static async Task<(TypertGateway Gateway, Fiber Owner)> StartAsync(
+    private static async Task<(TypertGateway Gateway, TypertPeer Peer, Fiber Owner)> StartAsync(
         Context root,
         Func<Context, TypertRemoteEventSource> select)
     {
         var registry = new TypertRegistry(root);
         var gateway = new TypertGateway(root, registry);
+        var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var owner = await RegisterSourceAsync(root, gateway, select);
-        return (gateway, owner);
+        return (gateway, peer, owner);
     }
 
     private static async Task<Fiber> RegisterSourceAsync(
@@ -743,9 +745,10 @@ public sealed class RemoteEventsGatewayTests
 
     private static IAsyncEnumerator<TypertRemoteResult> Open(
         TypertGateway gateway,
+        TypertPeer peer,
         CancellationToken cancellationToken = default) =>
         gateway
-            .StreamAsync("$events", Json("{}"), cancellationToken)
+            .StreamAsync("$events", Json("{}"), peer, cancellationToken)
             .GetAsyncEnumerator(cancellationToken);
 
     private static async Task ReadyAsync(IAsyncEnumerator<TypertRemoteResult> client)

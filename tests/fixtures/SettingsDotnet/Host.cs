@@ -96,7 +96,7 @@ app.Urls.Add("http://127.0.0.1:0");
 TypertHostConnection remoteConnection = null!;
 await session.Context.RunAsync(owner =>
 {
-    remoteConnection = new(owner, gateway);
+    remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
     owner.Provide("connection", remoteConnection);
     return Task.CompletedTask;
 });

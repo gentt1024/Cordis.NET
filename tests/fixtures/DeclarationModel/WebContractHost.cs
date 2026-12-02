@@ -113,7 +113,7 @@ await root.RunAsync(owner =>
     owner.Provide("webNumeric", new WebNumericRemote());
     registry.Register(owner, contribution);
     registry.Register(owner, numbers);
-    connection = new(owner, new TypertGateway(owner, registry));
+    connection = new(owner, new TypertGateway(owner, registry), new(TypertPrincipal.Owner));
     owner.Provide("connection", connection);
     return Task.CompletedTask;
 });

@@ -71,7 +71,7 @@ await session.Context.RunAsync(owner =>
         owner,
         TypertRemoteEvents.FromCordis(owner, StandardRemoteEvents.Definitions),
         new TypertRemoteEventHost(""));
-    connection = new(owner, gateway);
+    connection = new(owner, gateway, new(TypertPrincipal.Owner));
     owner.Provide("connection", connection);
     return Task.CompletedTask;
 });
