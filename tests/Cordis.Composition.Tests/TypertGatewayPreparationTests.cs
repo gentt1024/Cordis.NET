@@ -244,6 +244,98 @@ public sealed class TypertGatewayPreparationTests
             (await gateway.InvokeAsync("pair/add", Json("{\"left\":4,\"right\":0}"), second)).Error?.Code);
     }
 
+    [Fact]
+    public async Task Admitted_iterator_keeps_its_invocation_for_current_read_and_cleanup_after_withdrawal()
+    {
+        await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
+        var registry = new TypertRegistry(root);
+        EffectHandle definition = null!;
+        var iterator = new InvocationStream(peer);
+        await root.RunAsync(ctx =>
+        {
+            var descriptor = new TypertInvocationDescriptor("pair#watch", "test:pair", "pair", "watch", [], Integer())
+            {
+                IsStream = true
+            };
+            definition = registry.Register(ctx, new TypertContribution("pair", [descriptor]));
+            ctx.Provide("test:pair", iterator);
+            return Task.CompletedTask;
+        });
+        var gateway = new TypertGateway(root, registry);
+        await using var reader = gateway.StreamAsync("pair/watch", Json("{}"), peer).GetAsyncEnumerator();
+        var reading = reader.MoveNextAsync().AsTask();
+        try
+        {
+            await iterator.Started.Task.WaitAsync(Limit);
+            await root.RunAsync(async _ => await definition.DisposeAsync());
+        }
+        finally
+        {
+            iterator.Release.TrySetResult();
+        }
+
+        Assert.True(await reading.WaitAsync(Limit));
+        Assert.True(reader.Current.Ok);
+        Assert.Equal(17, reader.Current.Value!.Value.GetInt32());
+        Assert.False(await reader.MoveNextAsync());
+        Assert.Equal(1, iterator.Disposals);
+        Assert.Null(TypertInvocation.Current);
+    }
+
+    private sealed class InvocationStream(TypertPeer expected) : ITypertRemoteService,
+        IAsyncEnumerable<object?>, IAsyncEnumerator<object?>
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Disposals
+        {
+            get; private set;
+        }
+
+        private void CheckInvocation()
+        {
+            Assert.Same(expected, TypertInvocation.Current?.Peer);
+            Assert.Equal("pair/watch", TypertInvocation.Current?.Endpoint);
+        }
+
+        public TypertRemoteBinding TypertRemote => new("test:pair", "pair",
+            new Dictionary<string, TypertUnaryInvoker>(),
+            new Dictionary<string, TypertStreamInvoker> { ["watch"] = (_, _, _) => this });
+
+        public object Current
+        {
+            get
+            {
+                CheckInvocation();
+                return 17;
+            }
+        }
+
+        public IAsyncEnumerator<object?> GetAsyncEnumerator(CancellationToken cancellationToken = default)
+        {
+            CheckInvocation();
+            return this;
+        }
+
+        public async ValueTask<bool> MoveNextAsync()
+        {
+            CheckInvocation();
+            if (!Started.TrySetResult())
+                return false;
+            await Release.Task;
+            CheckInvocation();
+            return true;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            CheckInvocation();
+            Disposals++;
+            return ValueTask.CompletedTask;
+        }
+    }
+
     private static async Task<Dictionary<string, EffectHandle>> RegisterAsync(
         Context root,
         TypertRegistry registry,

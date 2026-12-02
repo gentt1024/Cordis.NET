@@ -13,6 +13,53 @@ public sealed class TypertGatewayAccessTests
     private static TypertAccessResource Document(string id) => TypertAccessResource.Create("document", id);
 
     [Fact]
+    public async Task Registered_resolver_reads_validated_named_values_unless_the_method_overrides_its_kind()
+    {
+        await using var root = new Context();
+        var f = await Setup(root, [new("document", "wireDoc", Text)]);
+        var calls = 0;
+        var declaration = TypertResourceDeclaration.FromResolver(input =>
+        {
+            calls++;
+            var parameter = Assert.Single(input.Parameters);
+            Assert.Equal("document", parameter.Name);
+            return (string)input.Arguments[parameter.Wire]! switch
+            {
+                "missing" => null,
+                "invalid" => "",
+                "broken" => throw new ArgumentException(),
+                var id => id
+            };
+        });
+        EffectHandle owner = null!;
+        await root.RunAsync(ctx =>
+        {
+            owner = f.Registry.RegisterResource(ctx, "document", declaration);
+            Assert.Same(declaration.Resolve, f.Registry.GetResource("document")!.Resolve);
+            Assert.Same(declaration.Resolve, Assert.Single(f.Registry.ListResources()).Resolve);
+            return Task.CompletedTask;
+        });
+        await Grant(root, f, [Document("d1"), TypertAccessResource.Global]);
+
+        Task<TypertRemoteResult> Read(string id) =>
+            f.Gateway.InvokeAsync("access/read", Json("{\"wireDoc\":\"" + id + "\"}"), f.Guest);
+
+        Assert.True((await Read("d1")).Ok);
+        Assert.True((await Read("missing")).Ok);
+        Denied(await Read("invalid"), "resource-invalid");
+        Denied(await Read("broken"), "resource-invalid");
+        f.Service.Readers["document"] = (_, _) => ["d1"];
+        Assert.True((await Read("broken")).Ok);
+        Assert.Equal(4, calls);
+        await owner.DisposeAsync();
+        await root.RunAsync(_ =>
+        {
+            Assert.Empty(f.Registry.ListResources());
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task Polymorphic_default_field_requires_a_reader_for_the_selected_derived_contract()
     {
         await using var root = new Context();
@@ -88,6 +135,7 @@ public sealed class TypertGatewayAccessTests
     public async Task Invalid_ordinary_JSON_precedes_missing_or_invalid_service(bool invalidBinding)
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         await root.RunAsync(ctx =>
         {
@@ -103,10 +151,10 @@ public sealed class TypertGatewayAccessTests
         var gateway = new TypertGateway(root, registry);
         Assert.Equal(
             "gateway/input-invalid",
-            (await gateway.InvokeAsync("access/read", Json("{\"value\":1}"))).Error?.Code);
+            (await gateway.InvokeAsync("access/read", Json("{\"value\":1}"), peer)).Error?.Code);
         Assert.Equal(
             invalidBinding ? "gateway/binding-invalid" : "gateway/service-unavailable",
-            (await gateway.InvokeAsync("access/read", Json("{\"value\":\"valid\"}"))).Error?.Code);
+            (await gateway.InvokeAsync("access/read", Json("{\"value\":\"valid\"}"), peer)).Error?.Code);
     }
 
     [Fact]

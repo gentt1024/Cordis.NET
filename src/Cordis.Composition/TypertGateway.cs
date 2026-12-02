@@ -293,6 +293,7 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
                     await caller.RunAsync(async _ =>
                     {
                         lifetime.Token.ThrowIfCancellationRequested();
+                        object? value = null;
                         using (TypertInvocation.Enter(
                                    new(prepared!.Receiver, endpoint, lifetime.Token)
                                    {
@@ -306,10 +307,12 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
                             if (inputFailure is { } rejected)
                                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(rejected);
                             lifetime.Token.ThrowIfCancellationRequested();
+                            if (moved)
+                                value = iterator!.Current;
                         }
 
                         if (moved)
-                            item = Encode(prepared.Descriptor, iterator!.Current);
+                            item = Encode(prepared.Descriptor, value);
                     });
                 }
                 catch (Exception error)
