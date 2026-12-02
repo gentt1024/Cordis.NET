@@ -308,7 +308,7 @@
     "tests/Cordis.Platform.Tests/ClrPackageReinstallTests.cs": "d69fe40f2fb454c7acc56bda96b07176c851b96b6785f04622adc4ee88e539af",
     "tests/Cordis.Platform.Tests/ManagementTransportTests.cs": "794d62060ab69b52ba364b56f67398cabaee3ef5466002822713b6dc85001a8e",
     "tests/Cordis.Platform.Tests/PackageHotReinstallTests.cs": "076e827c2e2398bf274dbc85693a780eefb0e1e95418af64bf7bd70130685b92",
-    "tests/Cordis.Platform.Tests/PackageManagementTests.cs": "cb08bd7be376dedb168f6bf1c41ee2cd1efcf2863fcfa14c90bf9e77642ac871",
+    "tests/Cordis.Platform.Tests/PackageManagementTests.cs": "0b3b6c0fa1841324f556831ab79c69270f725df94306941e32e77a49e948ec45",
     "tests/Cordis.Platform.Tests/PackageUpdateTests.cs": "38475af481b5d3a618477609405b317177ebe36eb35db62cc5a06964fa29783a",
     "tests/Cordis.Platform.Tests/RemoteCarrierTests.cs": "584bb01d9431b0a04a5e98f2035d9c7c929f8ce90a121f3b644a14390e2bad4d",
     "tests/Cordis.Platform.Tests/TypertGeneratedInfoTests.cs": "13772b688d093ccb3674c9f3557e05909bd683a61392caa815a567735858cded",
