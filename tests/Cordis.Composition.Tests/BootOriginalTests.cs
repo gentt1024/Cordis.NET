@@ -200,7 +200,8 @@ public sealed class BootOriginalTests
                 new StaticModuleResolver(),
                 prepare: ctx =>
                 {
-                    ctx.Logger.Exporter(new DelegateLogExporter(log => messages.Add(Logger.Format(log)), 2));
+                    ctx.Logger.Exporter(
+                        new DelegateLogExporter(log => messages.Add(Logger.Format(log)), (int)LogLevel.Info));
                     ctx.Logger.Info("startup information");
                     ctx.Logger.Warn("startup warning");
                     return Task.CompletedTask;

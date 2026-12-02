@@ -18,6 +18,14 @@ Start with [your first plugin](https://github.com/gentt1024/Cordis.NET/blob/main
 
 Use `Context.RunAsync` when entering Cordis from application code. `Plugin<T>` defines a plugin; the returned `Fiber` represents its registered instance. [Core concepts](https://github.com/gentt1024/Cordis.NET/blob/main/docs/core-concepts.md) explains service views, dependencies and effects. Add Composition when configuration should select modules and instances.
 
+## Log levels and retention
+
+The maximum severity is an inclusive threshold. Error is 0, Warn is 1, Info is 2 and Debug is 3. An exporter checks its named entry in `Levels`, then `Levels["default"]`, then the logger intercept, then Info. Use `new DelegateLogExporter(write)` to inherit the threshold, or pass `(int)LogLevel.Warn` as the second argument to receive errors and warnings.
+
+When upgrading from 0.2.1-alpha.4, rebuild consumers that used enum values or the optional delegate constructor argument. In persisted message records, convert old Info (1) to 2 and Warn (2) to 1. Migrate filter thresholds according to the messages you want to see: old 1 included Error and Info and has no exact severity cutoff in this order. Old 2 included Error, Info and Warn; new 2 includes the same three. A custom exporter that implemented `Level` should put its explicit default in `Levels["default"]`.
+
+The buffer retains structured arguments, including exceptions. A retained object from a collectible plugin can keep its assembly loaded. Lowering `BufferSize` trims the existing buffer on the next eligible message. Exporters that store their own copies control those references independently.
+
 ## Lifetime and support
 
 A Fiber owns its registrations and registered cleanup. Withdrawing a service does not dispose the supplied object. `WaitAsync` waits for current lifecycle work; a missing dependency can leave the Fiber pending. Static applications support Native AOT. Runtime DLL loading belongs to Clr and requires an ordinary runtime.

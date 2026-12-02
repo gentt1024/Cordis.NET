@@ -15,6 +15,21 @@ public sealed class BootCollectionTests
         try
         {
             Assert.True(state.Unload.UnloadRequested);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            Assert.False(state.Unload.IsCollected);
+            await state.Root.RunAsync(ctx =>
+            {
+                Assert.Contains(
+                    ctx.Logger.Buffer,
+                    log => log.Arguments.Any(argument =>
+                        argument?.GetType().FullName == "Cordis.ProbeFixture.ProbeActivationException"));
+                ctx.Logger.BufferSize = 0;
+                ctx.Logger.Info("evict the retained plugin exception");
+                Assert.Empty(ctx.Logger.Buffer);
+                return Task.CompletedTask;
+            });
             for (var attempt = 0;attempt < 12 && !state.Unload.IsCollected;attempt++)
             {
                 GC.Collect();
@@ -88,14 +103,6 @@ public sealed class BootCollectionTests
             var snapshot = diagnostic.ToSnapshot();
             await loader.RemoveAsync("root:optional");
             await loader.WaitAsync();
-            await root.RunAsync(ctx =>
-            {
-                // The bounded raw log buffer intentionally owns exception arguments. Clear it
-                // explicitly in this regression to isolate boot's separate startup collectors.
-                Assert.Contains(ctx.Logger.Buffer, log => log.Arguments.Any(argument => argument is Exception));
-                Assert.IsAssignableFrom<IList<LogMessage>>(ctx.Logger.Buffer).Clear();
-                return Task.CompletedTask;
-            });
             await resolver.DisposeAsync();
             return new(root, snapshot, Assert.Single(resolver.Unloads), shadow);
         }

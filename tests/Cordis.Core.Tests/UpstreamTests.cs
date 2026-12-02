@@ -15,7 +15,7 @@ public sealed class UpstreamTests
 
     private sealed class OriginService : Service
     {
-        public OriginService(Context ctx) : base(ctx, "foo")
+        public OriginService(Context ctx, string name = "foo") : base(ctx, name)
         {
         }
 
@@ -25,6 +25,13 @@ public sealed class UpstreamTests
 
         protected override Service CreateView(Context caller) => new OriginService(this, caller);
         public void Log() => Context.Logger.Debug("service");
+
+        public void LogThrough(string dependency)
+        {
+            Context.Reflect.Read<OriginService>(dependency)!.Log();
+            Log();
+        }
+
         public EffectHandle Own(Action cleanup) => Context.Effect(() => cleanup);
         public object? ReadCounter() => Context.Reflect.Read("counter");
         public object? Associated(string member) => Associate(member);
@@ -104,6 +111,12 @@ public sealed class UpstreamTests
                     _ => "foo:driver"
                 },
                 Assert.Single(captured).Name);
+            Assert.True(captured[0].Fiber.TryGetTarget(out var site));
+            Assert.Equal(
+                scenario.StartsWith("service", StringComparison.Ordinal) || scenario == "init"
+                    ? "foo:driver"
+                    : ctx.Fiber.Name,
+                site!.Name);
         });
     }
 
@@ -657,6 +670,126 @@ public sealed class UpstreamTests
         });
     }
 
+    private sealed class NamedExporter(List<string> received) : ILogExporter
+    {
+        public IReadOnlyDictionary<string, int> Levels
+        {
+            get;
+        } = new Dictionary<string, int>
+        {
+            ["default"] = (int)LogLevel.Warn,
+            ["verbose"] = (int)LogLevel.Debug
+        };
+
+        public void Export(LogMessage message) => received.Add(message.Name);
+    }
+
+    [Fact]
+    public async Task NestedServiceLogsIdentifyEachDefinitionFiber()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            List<LogMessage> records = [];
+            ctx.Logger.Exporter(new DelegateLogExporter(records.Add, (int)LogLevel.Debug));
+            var bar = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Name = "bar:driver",
+                    Apply = (c, _) => new OriginService(c, "bar")
+                });
+            await bar.WaitAsync();
+            var foo = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Name = "foo:driver",
+                    Inject = ["bar"],
+                    Apply = (c, _) => new OriginService(c)
+                });
+            await foo.WaitAsync();
+            ctx.Get<OriginService>("foo")!.LogThrough("bar");
+            Assert.Equal(["bar:driver", "foo:driver"], records.Select(m => m.Name));
+            Assert.True(records[0].Fiber.TryGetTarget(out var first));
+            Assert.Same(bar, first);
+            Assert.True(records[1].Fiber.TryGetTarget(out var second));
+            Assert.Same(foo, second);
+        });
+    }
+
+    [Fact]
+    public async Task NamedAndDefaultExporterThresholdsOverrideTheLoggerThreshold()
+    {
+        await using var root = new Context();
+        await root.RunAsync(ctx =>
+        {
+            List<string> named = [];
+            List<LogLevel> explicitDefault = [], inherited = [];
+            ctx.Logger.Exporter(new NamedExporter(named));
+            ctx.Logger.Exporter(new DelegateLogExporter(m => explicitDefault.Add(m.Level), (int)LogLevel.Warn));
+            ctx.Logger.Exporter(new DelegateLogExporter(m => inherited.Add(m.Level)));
+            var verbose = ctx.Intercept(
+                "logger",
+                new Dictionary<string, object?>
+                {
+                    ["level"] = (int)LogLevel.Debug
+                });
+            verbose.Logger.Error("failed");
+            verbose.Logger.Warn("warning");
+            verbose.Logger.Info("progress");
+            ctx.Logger.Create("verbose").Debug("detail");
+            verbose.Logger.Debug("trace");
+            Assert.Equal(["root", "root", "verbose"], named);
+            Assert.Equal([LogLevel.Error, LogLevel.Warn], explicitDefault);
+            Assert.Equal([LogLevel.Error, LogLevel.Warn, LogLevel.Info, LogLevel.Debug], inherited);
+            Assert.Equal(new[] { 0, 1, 2, 3 }, inherited.Select(level => (int)level));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task BufferKeepsItsIdentityAndEvictsTheFullOverflow()
+    {
+        await using var root = new Context();
+        await root.RunAsync(ctx =>
+        {
+            var buffer = ctx.Logger.Buffer;
+            foreach (var item in new[] { "one", "two", "three" })
+                ctx.Logger.Info(item);
+            ctx.Logger.BufferSize = 1;
+            ctx.Logger.Info("four");
+            Assert.Same(buffer, ctx.Logger.Buffer);
+            Assert.Equal("four", Assert.Single(buffer).Arguments[0]);
+            ctx.Logger.BufferSize = 0;
+            ctx.Logger.Warn("five");
+            Assert.Empty(buffer);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task ExportersChangedDuringDeliveryFollowRegistrationOrder()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            List<string> calls = [];
+            LogSubscription? first = null, second = null, added = null;
+            first = ctx.Logger.Subscribe(
+                new DelegateLogExporter(_ =>
+                {
+                    calls.Add("first");
+                    first!.Dispose();
+                    second!.Dispose();
+                    added = ctx.Logger.Subscribe(new DelegateLogExporter(_ => calls.Add("new")));
+                }));
+            second = ctx.Logger.Subscribe(new DelegateLogExporter(_ => calls.Add("withdrawn")));
+            ctx.Logger.Exporter(new DelegateLogExporter(_ => calls.Add("third")));
+            ctx.Logger.Info("first delivery");
+            Assert.Equal(["first", "third", "new"], calls);
+            await added!.DisposeAsync();
+        });
+    }
+
     [Fact]
     public async Task LoggerFormattingPortableDataAndSeverity()
     {
@@ -703,7 +836,7 @@ public sealed class UpstreamTests
             ctx.Logger.Exporter(new DelegateLogExporter(_ => info++));
             ctx.Logger.Warn("warn");
             ctx.Logger.Info("info");
-            Assert.Equal(1, info);
+            Assert.Equal(2, info);
             var cycle = new List<object?>();
             cycle.Add(cycle);
             Assert.Throws<InvalidOperationException>(() => Logger.FormatData(cycle));

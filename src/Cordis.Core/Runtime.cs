@@ -8,12 +8,27 @@ internal sealed class Runtime
     internal readonly HashSet<string> ServiceNames = new(StringComparer.Ordinal);
     internal readonly Dictionary<string, List<EventHook>> Hooks = new(StringComparer.Ordinal);
     internal readonly Dictionary<object, PluginRuntime> Plugins = new(ReferenceEqualityComparer.Instance);
-    internal readonly Dictionary<long, ILogExporter> Exporters = [];
+    internal readonly SortedList<long, ILogExporter> Exporters = [];
     internal readonly List<LogMessage> LogBuffer = [];
     internal long ExporterCounter, MessageCounter;
     internal int BufferSize = 1000;
     internal Context Root = null!;
     private long _counter;
+
+    internal IEnumerable<ILogExporter> RegisteredExporters()
+    {
+        int index = 0;
+        while (index < Exporters.Count)
+        {
+            long id = Exporters.GetKeyAtIndex(index);
+            yield return Exporters.GetValueAtIndex(index);
+            // Callbacks may remove themselves or earlier exporters. New IDs always append.
+            index = Math.Min(index + 1, Exporters.Count);
+            while (index > 0 && Exporters.GetKeyAtIndex(index - 1) > id)
+                index--;
+        }
+    }
+
     internal long NextServiceId() => ++_serviceId;
     private long _serviceId;
     private readonly Action<Exception>? _report;
