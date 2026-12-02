@@ -28,17 +28,22 @@ var catalogs = new Dictionary<string, ClientModuleCatalog>(StringComparer.Ordina
 foreach (var stage in new[] { "a", "b", "a2" })
 {
     var directory = Directory.CreateDirectory(Path.Combine(workspace, stage, "release-panel")).FullName;
+    var images = Directory.CreateDirectory(Path.Combine(directory, "lib", "assets")).FullName;
+    await File.WriteAllTextAsync(Path.Combine(images, "icon-1c3ba3b813e1.svg"), "<svg/>");
+    Directory.CreateDirectory(Path.Combine(images, "hidden"));
+    await File.WriteAllTextAsync(Path.Combine(images, "hidden", "private.svg"), "<svg/>");
     await File.WriteAllTextAsync(
         Path.Combine(directory, "package.json"),
-        "{\"name\":\"release-panel\",\"dsh\":{\"client\":{\"platform\":\"web\",\"external\":[]}},\"exports\":{\"./client\":\"./client.js\"}}");
+        "{\"name\":\"release-panel\",\"dsh\":{\"client\":{\"platform\":\"web\",\"external\":[]}},\"exports\":{\"./assets/*\":\"./lib/assets/*\",\"./assets/hidden/*\":null,\"./client\":\"./client.js\"}}");
     await File.WriteAllTextAsync(
         Path.Combine(directory, "client.js"),
         $$$"""
-           __ModuleLoader__.load({id:'release-panel',factory() {
+           __ModuleLoader__.load({id:'release-panel',factory(require) {
+             const icon=require.asset('plugins/release-panel/assets/icon-1c3ba3b813e1.svg');
              const style=document.createElement('style');style.id='release-style';
              style.textContent='body { --release: {{{stage}}}; }';document.head.append(style);
              return {apply(ctx) {
-               const value={stage:'{{{stage}}}',draft:''};ctx.provide('release-panel',value);
+               const value={stage:'{{{stage}}}',icon,draft:''};ctx.provide('release-panel',value);
                ctx.effect(() => {
                  globalThis.releaseStarts.push('{{{stage}}}');
                  const panel=document.createElement('div');panel.id='release-panel';panel.textContent='{{{stage}}}';
@@ -108,6 +113,7 @@ server.Use(async (http, next) =>
     }
 });
 management.Map(server);
+management.MapClientModuleAssets(server);
 server.MapCordisRemote(
     "/remote",
     connection,

@@ -70,8 +70,13 @@ public sealed class ClientModuleCatalog
 
     private readonly IReadOnlyDictionary<string, ClientArtifact> artifacts;
 
-    private ClientModuleCatalog(ClientModuleGraph graph, IReadOnlyDictionary<string, ClientArtifact> artifacts) =>
-        (Graph, this.artifacts) = (graph, artifacts);
+    private readonly IReadOnlyDictionary<string, DeploymentPackage> packages;
+
+    private ClientModuleCatalog(
+        ClientModuleGraph graph,
+        IReadOnlyDictionary<string, ClientArtifact> artifacts,
+        IReadOnlyDictionary<string, DeploymentPackage> packages) =>
+        (Graph, this.artifacts, this.packages) = (graph, artifacts, packages);
 
     /// <summary>The captured full graph. Serialize this object directly; wire names are explicit.</summary>
     public ClientModuleGraph Graph
@@ -135,18 +140,8 @@ public sealed class ClientModuleCatalog
         ArgumentNullException.ThrowIfNull(packageNames);
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(platformModules);
-        var suppliedModules = new HashSet<string>(DefaultPlatformModules, StringComparer.Ordinal);
-        foreach (var request in platformModules)
-        {
-            if (string.IsNullOrEmpty(request))
-                throw new ArgumentException("A platform module request must not be empty.", nameof(platformModules));
-            suppliedModules.Add(request);
-        }
-
-        if (!artifactBasePath.StartsWith('/') || artifactBasePath.StartsWith("//", StringComparison.Ordinal) ||
-            artifactBasePath.Contains('?') || artifactBasePath.Contains('#') || artifactBasePath.Contains('\\'))
-            throw new ArgumentException("An absolute same-origin artifact path is required.", nameof(artifactBasePath));
-        artifactBasePath = artifactBasePath.TrimEnd('/');
+        artifactBasePath = ArtifactBasePath(artifactBasePath);
+        var locations = new Dictionary<string, DeploymentPackage>(StringComparer.Ordinal);
         var captured = new Dictionary<string, ClientArtifact>(StringComparer.Ordinal);
         var rows = new Dictionary<string, ClientModuleEntry>(StringComparer.Ordinal);
         foreach (var name in packageNames)
@@ -156,28 +151,128 @@ public sealed class ClientModuleCatalog
                 throw new ArgumentException("A client row must name a non-platform package.", nameof(packageNames));
             if (rows.ContainsKey(name))
                 throw new FormatException("Duplicate client package: " + name);
-            var package = packages.PackageOf(name, parent) ??
+            var package = ReadPackage(packages.PackageDirectory(name, parent), name) ??
                 throw new FileNotFoundException("No deployed client package: " + name);
-            var manifest = package.Manifest;
-            if (!manifest.TryGetProperty("dsh", out var dsh) || dsh.ValueKind != JsonValueKind.Object ||
-                !dsh.TryGetProperty("client", out var declaration) || declaration.ValueKind != JsonValueKind.Object)
-                throw new FormatException("The package must declare dsh.client: " + name);
-            var inject = Strings(declaration, "inject", name);
-            var external = Strings(declaration, "external", name);
-            var immediately = false;
-            if (declaration.TryGetProperty("immediately", out var immediate))
-            {
-                if (immediate.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-                    throw new FormatException("dsh.client.immediately must be a boolean: " + name);
-                immediately = immediate.GetBoolean();
-            }
-
-            var artifact = await ClientArtifact.CaptureAsync(packages, name, parent, cancellationToken);
+            var artifact = await ClientArtifact.CaptureAsync(package, cancellationToken);
             if (artifact.PackageName != name)
                 throw new FormatException("Client package identity differs from its selected name: " + name);
-            var url = artifactBasePath + "/" + Uri.EscapeDataString(name) + "?rev=" + artifact.Revision;
             captured.Add(name, artifact);
-            rows.Add(name, new(name, url, artifact.Revision, inject, external, immediately));
+            rows.Add(name, Row(package, artifact, artifactBasePath));
+            locations.Add(name, package);
+        }
+
+        return Compose(rows, captured, locations, platformModules, withdrawUnavailableDependencies, release);
+    }
+
+    internal ClientModuleCatalog WithAssetSources(IReadOnlyDictionary<string, DeploymentPackage> active) =>
+        new(Graph, artifacts, active);
+
+    /// <summary>Resolve an image exported by a package in this catalog. The returned path is for the authorized transport.</summary>
+    public (string File, string MediaType)? FindPackageAsset(string name, string relativePath)
+    {
+        if (!packages.TryGetValue(name, out var package) ||
+            !package.Manifest.TryGetProperty("exports", out var exports) ||
+            exports.ValueKind != JsonValueKind.Object || !exports.TryGetProperty("./assets/*", out var target) ||
+            target.ValueKind != JsonValueKind.String || target.GetString() != "./lib/assets/*")
+            return null;
+        if (relativePath
+            .Split('/')
+            .Any(part => part is "" or "." or ".." || part.Equals("node_modules", StringComparison.OrdinalIgnoreCase) ||
+                part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || part.Contains('\\') || part.Contains(':')))
+            return null;
+        if (relativePath.IndexOfAny(['%', '#', '?']) >= 0)
+            return null;
+        // A more specific export may exclude or redirect this request. Only the standard asset mapping is served.
+        var request = "./assets/" + relativePath;
+        foreach (var field in exports.EnumerateObject())
+        {
+            if (field.Name == "./assets/*" || !field.Name.StartsWith("./assets/", StringComparison.Ordinal))
+                continue;
+            var star = field.Name.IndexOf('*');
+            if (field.Name == request || star >= 0 &&
+                request.StartsWith(field.Name[..star], StringComparison.Ordinal) &&
+                request.EndsWith(field.Name[(star + 1)..], StringComparison.Ordinal))
+                return null;
+        }
+
+        var root = Path.Combine(DeploymentPackageResolver.Canonical(package.Directory), "lib", "assets");
+        var file = DeploymentPackageResolver.Canonical(Path.Combine(root, relativePath));
+        var mediaType = Path.GetExtension(file).ToLowerInvariant() switch
+        {
+            ".svg" => "image/svg+xml",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => null
+        };
+        if (mediaType is null)
+            return null;
+        return file.StartsWith(
+            root + Path.DirectorySeparatorChar,
+            OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal) && File.Exists(file)
+            ? (file, mediaType)
+            : null;
+    }
+
+    internal static string ArtifactBasePath(string artifactBasePath)
+    {
+        if (!artifactBasePath.StartsWith('/') || artifactBasePath.StartsWith("//", StringComparison.Ordinal) ||
+            artifactBasePath.Contains('?') || artifactBasePath.Contains('#') || artifactBasePath.Contains('\\'))
+            throw new ArgumentException("An absolute same-origin artifact path is required.", nameof(artifactBasePath));
+        return artifactBasePath.TrimEnd('/');
+    }
+
+    internal static DeploymentPackage? ReadPackage(string? directory, string? fallbackName)
+    {
+        if (directory is null)
+            return null;
+        var path = Path.Combine(directory, "package.json");
+        if (!File.Exists(path))
+            return null;
+        var manifest = DeploymentGeneration.ReadManifest(path);
+        var name = DeploymentGeneration.Text(manifest, "name") ?? fallbackName;
+        return name is null
+            ? null
+            : new(name, DeploymentGeneration.Text(manifest, "version"), directory, path, manifest);
+    }
+
+    internal static ClientModuleEntry Row(DeploymentPackage package, ClientArtifact artifact, string artifactBasePath)
+    {
+        var name = package.Name;
+        var manifest = package.Manifest;
+        if (!manifest.TryGetProperty("dsh", out var dsh) || dsh.ValueKind != JsonValueKind.Object ||
+            !dsh.TryGetProperty("client", out var declaration) || declaration.ValueKind != JsonValueKind.Object)
+            throw new FormatException("The package must declare dsh.client: " + name);
+        var inject = Strings(declaration, "inject", name);
+        var external = Strings(declaration, "external", name);
+        var immediately = false;
+        if (declaration.TryGetProperty("immediately", out var immediate))
+        {
+            if (immediate.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new FormatException("dsh.client.immediately must be a boolean: " + name);
+            immediately = immediate.GetBoolean();
+        }
+
+        var url = artifactBasePath.TrimEnd('/') + "/" + Uri.EscapeDataString(name) + "?rev=" + artifact.Revision;
+        return new(name, url, artifact.Revision, inject, external, immediately);
+    }
+
+    internal static ClientModuleCatalog Compose(
+        Dictionary<string, ClientModuleEntry> rows,
+        Dictionary<string, ClientArtifact> captured,
+        Dictionary<string, DeploymentPackage> locations,
+        IEnumerable<string> platformModules,
+        bool withdrawUnavailableDependencies,
+        ClientModuleRelease? release)
+    {
+        var suppliedModules = new HashSet<string>(DefaultPlatformModules, StringComparer.Ordinal);
+        foreach (var request in platformModules)
+        {
+            if (string.IsNullOrEmpty(request))
+                throw new ArgumentException("A platform module request must not be empty.", nameof(platformModules));
+            suppliedModules.Add(request);
         }
 
         // A host may project selected packages to their closed client roster. Selection still belongs
@@ -195,6 +290,7 @@ public sealed class ClientModuleCatalog
                     {
                         rows.Remove(row.Id);
                         captured.Remove(row.Id);
+                        locations.Remove(row.Id);
                         removed = true;
                     }
             }
@@ -276,7 +372,8 @@ public sealed class ClientModuleCatalog
             {
                 Release = release
             },
-            captured);
+            captured,
+            locations);
     }
 
     private static IReadOnlyList<string> Strings(JsonElement declaration, string field, string name)
@@ -297,7 +394,7 @@ public sealed class ClientModuleCatalog
     private static string StripClient(string request) =>
         request.EndsWith("/client", StringComparison.Ordinal) ? request[..^7] : request;
 
-    private static bool IsPackageName(string value)
+    internal static bool IsPackageName(string value)
     {
         if (string.IsNullOrEmpty(value))
             return false;

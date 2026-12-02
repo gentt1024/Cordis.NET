@@ -63,6 +63,20 @@ try {
   await until(() => notifications.includes('client-modules/changed'), 'native event sent during opening handshake')
   check(notifications.includes('client-modules/changed'), 'incremental listener receives the Host event sent before snapshot readiness')
   notifications.length = 0
+  const imageUrl = modules.context.get('release-panel').icon
+  check(imageUrl === 'plugins/release-panel/assets/icon-1c3ba3b813e1.svg', 'installed factory resolves the compiled package asset reference')
+  const image = await fetch(imageUrl)
+  check(image.status === 200 && await image.text() === '<svg/>' && image.headers.get('Content-Security-Policy') === "script-src 'none'",
+    'selected package serves its exported SVG with script disabled')
+  const head = await fetch(imageUrl, {method:'HEAD'})
+  check(head.status === 200 && head.headers.get('ETag') === image.headers.get('ETag') && await head.text() === '',
+    'package asset HEAD retains the validator and has no body')
+  const cached = await fetch(imageUrl, {headers:{'If-None-Match':image.headers.get('ETag')}, cache:'no-store'})
+  check(cached.status === 304, 'package asset accepts its conditional validator')
+  check((await fetch('/plugins/absent/assets/icon.svg')).status === 404 &&
+    (await fetch('/plugins/release-panel/assets/hidden/private.svg')).status === 404 &&
+    (await fetch('/plugins/release-panel/assets/client.js')).status === 404,
+    'inactive packages, excluded exports and script paths are unavailable as images')
   const initial = await observations()
   check(modules.context.get('connection') === shellConnection, 'native management leaves the shell Connection service installed')
   check(initial.socketOpens >= 1 && initial.graphReads >= 2, 'generated client uses native WebSocket and native management HTTP')

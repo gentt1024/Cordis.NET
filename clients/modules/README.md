@@ -16,6 +16,12 @@ For direct browser loading, serve the complete built runtime directory at a same
 
 The SDK build resolves public Core, Cosmokit, Loader, Slots and Connection packages from its npm lock. Serve the entire runtime directory, including the shared `shared-*.mjs` chunks. The shell module table gives plugins the same Context, Service and Slots objects as the host page. The retained modules sources record the Git baseline and file hashes for two fixes, explicit recovery after failed activation and stable release admission during reentrant notification.
 
+## Select modules and serve package images
+
+A Host can construct `ClientModuleRegistry` in its owning Cordis Context with its existing Loader and deployment resolver. Read `Current` for an HTTP request, subscribe to `Changed` for Loader entry changes and call `RebuiltAsync(packageName)` after that package finishes a browser build. Entries in included trees retain their own source base. Several entries selecting the same source contribute one row. A healthy sibling can update if another source fails. An ordering failure preserves the last complete graph and its captured scripts. Withdrawing a source revokes its live image route even if graph ordering fails. Hosts with an explicit browser roster can continue to use `ClientModuleCatalog.CaptureAsync`.
+
+`CordisManagement.MapClientModuleAssets(endpoints)` opts a Host into authorized GET and HEAD requests at `/plugins/<package>/assets/<path>`. A package must export `"./assets/*": "./lib/assets/*"` and ship its referenced files with content revisions in their names. PNG, JPEG, WebP and SVG are supported. The SDK preserves declared initial batches and exposes the upstream factory's `require.asset(reference)`. Its default returns the document-relative reference. A carrier under a different base path can supply `resolveAsset` to `bootClientModules` or `inspectClientModule`. The bundled author tool continues to inline its SVG, PNG and WebP imports.
+
 ## Build a plugin for the Loader
 
 Follow the [author-tool tutorial](https://github.com/gentt1024/Cordis.NET/blob/main/clients/tools/README.md) to create a plugin and produce `client.js` with its manifest. The classic registration script receives the registry's `require`, and its exported `apply` runs through the Loader. Register DOM, listeners and other cleanup with `ctx.effect`. Package-local dynamic chunks are unsupported by this build entry; independent `ClientArtifact` consumers retain their separate format.

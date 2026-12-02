@@ -48,6 +48,19 @@ public sealed class ClientArtifact
         ArgumentNullException.ThrowIfNull(packages);
         var package = packages.PackageOf(packageName, parent) ??
             throw new FileNotFoundException("No deployed client package: " + packageName);
+        return await CaptureAsync(package, cancellationToken);
+    }
+
+    internal static async Task<ClientArtifact> CaptureAsync(
+        DeploymentPackage package,
+        CancellationToken cancellationToken) =>
+        new(package.Name, await File.ReadAllBytesAsync(ClientPath(package), cancellationToken));
+
+    internal static ClientArtifact Capture(DeploymentPackage package) =>
+        new(package.Name, File.ReadAllBytes(ClientPath(package)));
+
+    internal static string ClientPath(DeploymentPackage package)
+    {
         var manifest = package.Manifest;
         if (!manifest.TryGetProperty("dsh", out var dsh) || !dsh.TryGetProperty("client", out var client) ||
             !client.TryGetProperty("platform", out var platform) || platform.GetString() != "web" ||
@@ -66,7 +79,7 @@ public sealed class ClientArtifact
             throw new UnauthorizedAccessException("Client artifacts cannot escape their selected package.");
         if (Path.GetExtension(canonical) is not (".js" or ".mjs"))
             throw new FormatException("The client entry must be precompiled JavaScript.");
-        return new(package.Name, await File.ReadAllBytesAsync(canonical, cancellationToken));
+        return canonical;
     }
 
     private static bool Within(string path, string root) =>

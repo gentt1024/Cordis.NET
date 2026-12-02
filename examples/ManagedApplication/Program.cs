@@ -85,7 +85,7 @@ DeploymentPackageResolver ClientResolver()
 
 ClientModuleCatalog? catalog = null;
 
-async Task CaptureAsync()
+async Task<bool> CaptureAsync()
 {
     var selected = session.LoadedBundles.Where(clientPackages.ContainsKey);
     var next = await ClientModuleCatalog.CaptureAsync(
@@ -94,7 +94,9 @@ async Task CaptureAsync()
         new Uri(configuration),
         "/cordis/client/artifacts",
         withdrawUnavailableDependencies: true);
+    var changed = catalog?.Graph.Revision != next.Graph.Revision || catalog.Graph.Release != next.Graph.Release;
     catalog = next;
+    return changed;
 }
 
 await CaptureAsync();
@@ -110,6 +112,7 @@ var management = new CordisManagement(
     packages,
     _ => Task.FromResult(catalog!));
 management.Map(app);
+management.MapClientModuleAssets(app);
 var settingsContracts = SettingsControllerTypert.Contribution("Cordis.ManagedApplication.Settings");
 var managerContracts = PluginManagerTypert.Contribution("Cordis.ManagedApplication.Management");
 var registry = new TypertRegistry(session.Context);
@@ -136,7 +139,7 @@ await management.MountPluginManagerAsync(
 TypertHostConnection remoteConnection = null!;
 await session.Context.RunAsync(owner =>
 {
-    remoteConnection = new(owner, gateway);
+    remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
     owner.Provide("connection", remoteConnection);
     return Task.CompletedTask;
 });
@@ -211,18 +214,20 @@ void QueueCapture()
     {
         try
         {
-            await CaptureAsync();
-            await management.NotifyClientModulesChangedAsync();
+            if (await CaptureAsync())
+                await management.NotifyClientModulesChangedAsync();
         }
         catch (Exception error)
         {
-            // Selection failure cannot retain contributions from a package the profile withdrew.
+            // A malformed selection must not expose a package that the profile has withdrawn.
+            var prior = catalog;
             catalog = await ClientModuleCatalog.CaptureAsync(
                 ClientResolver(),
                 [],
                 new Uri(configuration),
                 "/cordis/client/artifacts");
-            await management.NotifyClientModulesChangedAsync();
+            if (catalog.Graph.Revision != prior?.Graph.Revision)
+                await management.NotifyClientModulesChangedAsync();
             Console.Error.WriteLine("Client catalog withdrawn: " + error.Message);
         }
     }));
@@ -308,6 +313,7 @@ async Task StartCompilerAsync(string author)
                             cancellation.ThrowIfCancellationRequested();
                             var prior = clientArtifacts[name];
                             clientArtifacts[name] = directory;
+                            bool changed;
                             try
                             {
                                 var artifact = await ClientArtifact.CaptureAsync(
@@ -318,7 +324,7 @@ async Task StartCompilerAsync(string author)
                                 if (artifact.Revision != revision)
                                     throw new FormatException(
                                         "Development frame differs from captured artifact bytes.");
-                                await CaptureAsync();
+                                changed = await CaptureAsync();
                             }
                             catch
                             {
@@ -327,7 +333,8 @@ async Task StartCompilerAsync(string author)
                             }
 
                             builds[name] = new(name, "running", revision, null);
-                            await management.NotifyClientModulesChangedAsync();
+                            if (changed)
+                                await management.NotifyClientModulesChangedAsync();
                         });
                         // Stop escapes a queued publication while root disposal owns that queue.
                         // Its tracked settlement rejects publication when cancellation reaches the queue.
