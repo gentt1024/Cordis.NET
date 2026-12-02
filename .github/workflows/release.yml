@@ -27,7 +27,7 @@ env:
 jobs:
   package:
     name: seal original Linux release batch
-    if: github.ref == 'refs/tags/v-ci-seal-46878753222' && inputs.tag == 'v0.2.2-alpha.1' && inputs.publish && github.run_attempt == 1
+    if: github.ref == 'refs/tags/v-ci-seal-46878753222-2' && inputs.tag == 'v0.2.2-alpha.1' && inputs.publish && github.run_attempt == 1
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     permissions:
@@ -70,6 +70,7 @@ jobs:
           gh api "$artifact" | jq -e '(.expired == false) and (.workflow_run.id == 46878753222) and (.workflow_run.head_sha == env.SOURCE_COMMIT) and (.name == ("release-package-batch-" + env.RELEASE_TAG + "-" + env.SOURCE_COMMIT)) and (.digest == "sha256:adcefb5270f6aa8165a6ce42b5bdbf85775a42de1513cb69b28ac3b7d25c1b62")'
           gh api "$artifact/zip" > "$RUNNER_TEMP/batch.zip"
           echo "adcefb5270f6aa8165a6ce42b5bdbf85775a42de1513cb69b28ac3b7d25c1b62  $RUNNER_TEMP/batch.zip" | sha256sum --check
+          mkdir -p artifacts/release-packages
           unzip -q "$RUNNER_TEMP/batch.zip" -d artifacts/release-packages
           python scripts/release_artifact.py prepare --source artifacts/release-packages --output artifacts/publish --version "${RELEASE_TAG#v}" --tag "$RELEASE_TAG" --commit "$SOURCE_COMMIT"
           python scripts/release_artifact.py verify --directory artifacts/publish --tag "$RELEASE_TAG" --commit "$SOURCE_COMMIT"
