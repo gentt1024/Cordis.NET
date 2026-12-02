@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Cordis.Composition;
 
@@ -70,8 +72,19 @@ public sealed record TypertInvocation(Context Context, string Endpoint, Cancella
     }
 }
 
-/// <summary>Remote error details use JSON data, without serializing arbitrary CLR exception objects.</summary>
-public sealed record TypertRemoteFailure(string Code, string Message, JsonElement? Details);
+/// <summary>Remote error code, message and JSON details available to carriers.</summary>
+public sealed record TypertRemoteFailure(string Code, string Message, JsonElement? Details)
+{
+    /// <summary>
+    /// The exception caught by the local Gateway. Direct CLR calls return it in the failure envelope
+    /// where the upstream JavaScript Gateway would throw. Wire responses contain only the Remote fields.
+    /// </summary>
+    [JsonIgnore]
+    public Exception? Cause
+    {
+        get; internal init;
+    }
+}
 
 /// <summary>The native carrier's success or error envelope.</summary>
 public sealed record TypertRemoteResult(bool Ok, JsonElement? Value, TypertRemoteFailure? Error)
@@ -90,11 +103,14 @@ public sealed record TypertRemoteResult(bool Ok, JsonElement? Value, TypertRemot
         null);
 
     /// <summary>Create an encoded failure preserving a Remote owner's code and JSON details.</summary>
-    public static TypertRemoteResult Failure(Exception error) => error switch
+    public static TypertRemoteResult Failure(Exception error)
     {
-        RemoteError remote => new(false, null, new(remote.Code, remote.Message, remote.Details)),
-        _ => new(false, null, new("gateway/internal", error.Message, null)),
-    };
+        var remote = error as RemoteError;
+        return new(false, null, new(remote?.Code ?? "gateway/internal", error.Message, remote?.Details)
+        {
+            Cause = error
+        });
+    }
 }
 
 /// <summary>Carrier-independent Remote dispatch over live Cordis services and generated Typert contracts.</summary>
@@ -126,7 +142,7 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
         TypertRemoteResult? result = null;
         try
         {
-            await caller.RunAsync(async _ =>
+            await RunCallAsync(async _ =>
             {
                 AdmitPeer(peer, endpoint);
                 if (endpoint == TypertEventProtocol.Result)
@@ -158,14 +174,6 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
                     catch (Exception error) when (cancellationToken.IsCancellationRequested)
                     {
                         throw Fault("gateway/cancelled", endpoint, "The Remote invocation was cancelled.", error);
-                    }
-                    catch (OperationCanceledException error)
-                    {
-                        throw Fault(
-                            "gateway/internal",
-                            endpoint,
-                            "The Remote invocation failed without cancellation.",
-                            error);
                     }
                 }
 
@@ -239,7 +247,7 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
         Exception? failure = null;
         try
         {
-            await caller.RunAsync(async _ =>
+            await RunCallAsync(async _ =>
             {
                 AdmitPeer(peer, endpoint);
                 prepared = await PrepareAsync(endpoint, arguments, peer, cancellationToken);
@@ -263,8 +271,19 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
                                Peer = peer,
                                Input = input
                            }))
-                    iterator = invoke(prepared.Service, prepared.Arguments, lifetime.Token)
-                        .GetAsyncEnumerator(lifetime.Token);
+                {
+                    IAsyncEnumerable<object?> source;
+                    try
+                    {
+                        source = invoke(prepared.Service, prepared.Arguments, lifetime.Token);
+                    }
+                    catch (Exception error) when (lifetime.IsCancellationRequested)
+                    {
+                        throw Fault("gateway/cancelled", endpoint, "The Remote stream was cancelled.", error);
+                    }
+
+                    iterator = source.GetAsyncEnumerator(lifetime.Token);
+                }
             });
         }
         catch (Exception error)
@@ -290,7 +309,7 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
                 TypertRemoteResult? item = null;
                 try
                 {
-                    await caller.RunAsync(async _ =>
+                    await RunCallAsync(async _ =>
                     {
                         lifetime.Token.ThrowIfCancellationRequested();
                         object? value = null;
@@ -305,7 +324,7 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
                             moved = await pendingMove.WaitAsync(lifetime.Token);
                             pendingMove = null;
                             if (inputFailure is { } rejected)
-                                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(rejected);
+                                ExceptionDispatchInfo.Throw(rejected);
                             lifetime.Token.ThrowIfCancellationRequested();
                             if (moved)
                                 value = iterator!.Current;
@@ -351,7 +370,7 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
             finally
             {
                 if (iterator is not null)
-                    await caller.RunAsync(async _ =>
+                    await RunCallAsync(async _ =>
                     {
                         using (TypertInvocation.Enter(
                                    new(prepared!.Receiver, endpoint, lifetime.Token)
@@ -393,6 +412,25 @@ public sealed partial class TypertGateway(Context caller, TypertRegistry registr
                 "Forwarded Remote events require interactions=answer.");
         if (endpoint == TypertEventProtocol.Result && peer.Principal.Kind != "owner")
             throw Fault("gateway/invocation-unavailable", endpoint, "Only owners can answer Remote events.");
+    }
+
+    private async Task RunCallAsync(Func<Context, Task> operation)
+    {
+        // A host entry normally completes a cancelled Task with its token. Remote calls also own the original error.
+        OperationCanceledException? cancelled = null;
+        await caller.RunAsync(async context =>
+        {
+            try
+            {
+                await operation(context);
+            }
+            catch (OperationCanceledException error)
+            {
+                cancelled = error;
+            }
+        });
+        if (cancelled is not null)
+            ExceptionDispatchInfo.Throw(cancelled);
     }
 
     private static async Task ReleaseUnusedUplinkAsync(IAsyncEnumerable<JsonElement> source)

@@ -112,7 +112,7 @@ public sealed class RemoteCarrierTests
             var result = unary.RootElement.GetProperty("result");
             Assert.Equal(valid, result.GetProperty("ok").GetBoolean());
             if (!valid)
-                Assert.Equal("gateway/internal", result.GetProperty("error").GetProperty("code").GetString());
+                AssertWireError(result.GetProperty("error"));
             await socket.SendAsync(
                 Encoding.UTF8.GetBytes(
                     "{\"type\":\"open\",\"streamId\":\"probe\",\"endpoint\":\"carrier/watch\",\"payload\":" + payload +
@@ -130,15 +130,19 @@ public sealed class RemoteCarrierTests
             }
             else
             {
-                Assert.Equal(
-                    "gateway/internal",
-                    frame.RootElement.GetProperty("error").GetProperty("code").GetString());
+                AssertWireError(frame.RootElement.GetProperty("error"));
                 Assert.Equal(before, (service.Lookups, service.Calls));
             }
         }
 
         await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
         await connection.DisposeAsync();
+
+        static void AssertWireError(JsonElement error)
+        {
+            Assert.Equal("gateway/internal", error.GetProperty("code").GetString());
+            Assert.Equal(["code", "details", "message"], error.EnumerateObject().Select(field => field.Name).Order());
+        }
     }
 
     [Fact]
@@ -328,25 +332,39 @@ public sealed class RemoteCarrierTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
         app.UseWebSockets();
-        app.MapCordisRemote("/remote", _ =>
-        {
-            Interlocked.Increment(ref admissions);
-            return ValueTask.FromResult(Volatile.Read(ref admitted));
-        }, (_, _) => Task.FromResult(true));
+        app.MapCordisRemote(
+            "/remote",
+            _ =>
+            {
+                Interlocked.Increment(ref admissions);
+                return ValueTask.FromResult(Volatile.Read(ref admitted));
+            },
+            (_, _) => Task.FromResult(true));
         await app.StartAsync();
-        using var http = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        using var http = new HttpClient
+        {
+            BaseAddress = new Uri(app.Urls.Single())
+        };
         using var denied = await http.PostAsync("/remote/carrier/read", null);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, denied.StatusCode);
         Volatile.Write(ref admitted, owner);
         using var socket = new ClientWebSocket();
         await socket.ConnectAsync(
-            new UriBuilder(http.BaseAddress) { Scheme = "ws", Path = "/remote/remote.mux" }.Uri,
+            new UriBuilder(http.BaseAddress)
+            {
+                Scheme = "ws",
+                Path = "/remote/remote.mux"
+            }.Uri,
             CancellationToken.None);
         Volatile.Write(ref admitted, null);
         for (var index = 0;index < 2;index++)
         {
             var frame = """{"type":"open","streamId":"s","endpoint":"carrier/watch","payload":{"args":{"id":1}}}""";
-            await socket.SendAsync(Encoding.UTF8.GetBytes(frame), WebSocketMessageType.Text, true, CancellationToken.None);
+            await socket.SendAsync(
+                Encoding.UTF8.GetBytes(frame),
+                WebSocketMessageType.Text,
+                true,
+                CancellationToken.None);
             using var item = await Read(socket).WaitAsync(Limit);
             Assert.Equal("item", item.RootElement.GetProperty("type").GetString());
             using var end = await Read(socket).WaitAsync(Limit);
