@@ -76,11 +76,14 @@ async def interrupt_cli(args, started, first, expected):
             async for raw in proc.stdout:
                 line = raw.decode(errors="replace").strip()
                 lines.append(line)
-                if line == started:
+                if started == "APP_STARTUP_PENDING" and line in (started, "APP_OBSERVER_ACTIVE"):
+                    if started in lines and "APP_OBSERVER_ACTIVE" in lines:
+                        proc.send_signal(first)
+                elif line == "APP_OBSERVER_DISPOSED":
+                    proc.stdin.write(b"complete activation\n")
+                    await proc.stdin.drain()
+                elif line == started:
                     proc.send_signal(first)
-                    if line == "APP_STARTUP_PENDING":
-                        proc.stdin.write(b"complete activation\n")
-                        await proc.stdin.drain()
                 elif line == "APP_CLEANUP_PENDING" and "--hang-cleanup" in args:
                     proc.send_signal(signal.SIGINT)
             code = await proc.wait()
@@ -91,7 +94,7 @@ async def interrupt_cli(args, started, first, expected):
     assert not any("ObjectDisposedException" in line for line in lines), lines
     assert code == expected and started in lines, (code, lines)
     if started == "APP_STARTUP_PENDING":
-        assert "APP_READY" not in lines, lines
+        assert "APP_READY" not in lines and "APP_OBSERVER_DISPOSED" in lines, lines
     if "--hang-cleanup" in args:
         assert "APP_CLEANUP_PENDING" in lines and "APP_DISPOSED" not in lines, lines
         assert not any("five-second grace" in line for line in lines), lines
@@ -102,5 +105,8 @@ async def interrupt_cli(args, started, first, expected):
 if os.name == "posix":
     asyncio.run(interrupt_cli(["--wait-for-signal"], "APP_READY", signal.SIGINT, 130))
     asyncio.run(interrupt_cli(["--wait-for-signal", "--hang-cleanup"], "APP_READY", signal.SIGTERM, 130))
+    (profile / "cordis.yml").write_text(
+        "- id: observer\n  name: nuget:invocation\n  config: signal observer\n"
+        "- id: app\n  name: nuget:invocation\n")
     asyncio.run(interrupt_cli(["--signal-during-startup"], "APP_STARTUP_PENDING", signal.SIGTERM, 0))
-    print("PASS CLI process signals: SIGINT drains once; a second interrupt exits during blocked SIGTERM cleanup")
+    print("PASS CLI signals: SIGINT drains once, SIGTERM drains an active sibling during startup, second interrupt exits during cleanup")

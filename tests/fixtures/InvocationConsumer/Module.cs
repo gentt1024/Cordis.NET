@@ -9,8 +9,15 @@ public sealed class Module : IClrPluginModule
         new Plugin<object?>
         {
             Inject = ["cmdlineArgs", "appReady", "appExit"],
-            ApplyAsync = async (context, _) =>
+            ApplyAsync = async (context, config) =>
             {
+                if (config is "signal observer")
+                {
+                    context.Effect(() => (Action)(() => Console.WriteLine("APP_OBSERVER_DISPOSED")));
+                    Console.WriteLine("APP_OBSERVER_ACTIVE");
+                    return;
+                }
+
                 var args = context.Get<CommandLineArguments>("cmdlineArgs")!.Get();
                 var ready = context.Get<IApplicationReady>("appReady")!;
                 var exit = context.Get<ApplicationExit>("appExit")!;
@@ -29,7 +36,7 @@ public sealed class Module : IClrPluginModule
                 {
                     context.Effect(() => ready.OnReady(() => Console.WriteLine("APP_READY")));
                     Console.WriteLine("APP_STARTUP_PENDING");
-                    if (await Console.In.ReadLineAsync() != "complete activation")
+                    if (await Task.Run(Console.ReadLine) != "complete activation")
                         throw new InvalidOperationException("Missing startup release");
                     return;
                 }
