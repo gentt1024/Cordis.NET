@@ -241,6 +241,14 @@ public sealed class PackageManifest
     /// <summary>Whether this package declares bundle metadata, independently of its patch count.</summary>
     public bool HasBundleDeclaration => Dsh?.GetValueOrDefault("bundle") is IDictionary<string, object?>;
 
+    /// <summary>Reject malformed or incompatible dsh.bundle.platforms before admitting a layer on this Host.</summary>
+    public void AssertBundlePlatform()
+    {
+        if (Dsh?.GetValueOrDefault("bundle") is IDictionary<string, object?> bundle &&
+            bundle.TryGetValue("platforms", out var declaration))
+            BundlePlatform.Assert(declaration);
+    }
+
     /// <summary>Ordered package-relative files. Invalid declarations fail rather than silently becoming plain packages.</summary>
     public IReadOnlyList<string> BundlePatchFiles
     {
@@ -414,8 +422,7 @@ public static class Profiles
                         true)!);
                 if (!bundleManifest.HasBundleDeclaration)
                     throw new FormatException($"Profile bundle '{name}' declares no dsh.bundle in its package.json.");
-                admitBundle?.Invoke(bundleManifest);
-                bundles.Add(await ReadBundleAsync(name, packageDirectory!, bundleManifest, read));
+                bundles.Add(await ReadBundleAsync(name, packageDirectory!, bundleManifest, read, admitBundle));
             }
             catch (Exception error)
             {
@@ -439,8 +446,11 @@ public static class Profiles
         string name,
         string directory,
         PackageManifest manifest,
-        Func<string, Task<string>>? read = null)
+        Func<string, Task<string>>? read = null,
+        Action<PackageManifest>? admitBundle = null)
     {
+        manifest.AssertBundlePlatform();
+        admitBundle?.Invoke(manifest);
         var paths = manifest.BundlePatchFiles.Select(path => Path.GetFullPath(Path.Combine(directory, path))).ToArray();
         var layers = new List<ConfigurationLayer>();
         foreach (var path in paths)

@@ -368,7 +368,11 @@ public sealed partial class DotnetPluginToolchain
                 edit with
                 {
                     Name = name,
-                    Bundle = EffectiveBundle(name, edit.Bundle, installationBundles)
+                    Bundle = EffectiveBundle(
+                        name,
+                        edit.Bundle,
+                        installationBundles,
+                        newDependency: !Dependencies(manifest).ContainsKey(name) && !manifest.Bundles.Contains(name))
                 });
         }
 
@@ -499,10 +503,19 @@ public sealed partial class DotnetPluginToolchain
     private static string SavedName(PackageManifest manifest, string name) =>
         Dependencies(manifest).Keys.SingleOrDefault(id => id.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
 
-    private static bool EffectiveBundle(string id, bool declared, IReadOnlyDictionary<string, string>? installation) =>
-        installation?.TryGetValue(id, out var directory) == true
-            ? PackageManifest.Read(Path.Combine(directory, "package.json")).HasBundleDeclaration
-            : declared;
+    private static bool EffectiveBundle(
+        string id,
+        bool declared,
+        IReadOnlyDictionary<string, string>? installation,
+        bool newDependency = false)
+    {
+        if (installation is null || !installation.TryGetValue(id, out var directory))
+            return declared;
+        var manifest = PackageManifest.Read(Path.Combine(directory, "package.json"));
+        if (newDependency)
+            manifest.AssertBundlePlatform();
+        return manifest.HasBundleDeclaration;
+    }
 
     private static (string Source, string? Version, bool Local) ParseSpecification(string spec)
     {

@@ -292,6 +292,7 @@ public sealed partial class PluginConfigurationOperations(
         return error switch
         {
             Refusal refusal => refusal.Code,
+            UnsupportedBundlePlatformException => "unsupported-platform",
             OperationCanceledException => "cancelled",
             UnauthorizedAccessException => "source-access-denied",
             FileNotFoundException or DirectoryNotFoundException => "source-not-found",
@@ -325,9 +326,10 @@ public sealed partial class PluginConfigurationOperations(
             var enabled = manifest.Bundles.Contains(name);
             var installed = dependencies.ContainsKey(name);
             var removable = (installed || enabled) && !launch.InstallationBundles.ContainsKey(name);
+            PackageManifest? metadata = null;
             try
             {
-                var info = await ReadBundleAsync(name, inputs);
+                var info = await ReadBundleManifestAsync(name, inputs);
                 if (info is null)
                 {
                     if (enabled)
@@ -347,7 +349,8 @@ public sealed partial class PluginConfigurationOperations(
                     continue;
                 }
 
-                var (metadata, bundle) = info.Value;
+                metadata = info.Value.Manifest;
+                var bundle = await Profiles.ReadBundleAsync(name, info.Value.Directory, metadata, inputs.ReadAsync);
                 var patches = bundle.Patches;
                 var declared = InsertedRows(patches)
                     .Where(p => p.Id.Length > 0 && p.Name.Length > 0)
@@ -383,17 +386,18 @@ public sealed partial class PluginConfigurationOperations(
             }
             catch (Exception error)
             {
-                if (enabled || installed)
+                if (enabled || installed || error is UnsupportedBundlePlatformException)
                     result.Add(
                         new(
                             name,
-                            null,
-                            null,
+                            metadata?.Raw.GetValueOrDefault("version") as string,
+                            metadata?.Raw.GetValueOrDefault("description") as string,
                             enabled,
                             installed,
                             OptionalBundles.Contains(name),
                             removable && !managementBundles.ContainsKey(name),
                             managementBundles.ContainsKey(name) ? "management-required" : null,
+                            error is UnsupportedBundlePlatformException ? "unsupported-platform" :
                             managed.ContainsKey(name) ? SourceDiagnostic(error) : error.Message,
                             [],
                             []));
@@ -510,12 +514,29 @@ public sealed partial class PluginConfigurationOperations(
                     throw new Refusal("source-authorization-required");
                 if (!enabled && managementBundles.ContainsKey(name))
                     throw new Refusal("management-required");
-                var info = await ReadBundleAsync(name, inputs);
+                var info = await ReadBundleManifestAsync(name, inputs);
                 if ((enabled || !previous.Contains(name)) && info is null)
                     throw new Refusal("not-bundle");
-                if (!enabled && previous.Contains(name) && info is not null &&
+                Bundle? bundle = null;
+                if (info is { } resolved)
+                {
+                    try
+                    {
+                        bundle = await Profiles.ReadBundleAsync(
+                            name,
+                            resolved.Directory,
+                            resolved.Manifest,
+                            inputs.ReadAsync);
+                    }
+                    catch (UnsupportedBundlePlatformException) when (!enabled)
+                    {
+                        // An existing selection can be removed even when its layer cannot run on this Host.
+                    }
+                }
+
+                if (!enabled && previous.Contains(name) && bundle is not null &&
                     ProtectsManager(
-                        ComposedBundleRows(await CreateCandidateAsync(inputs, manifest), info.Value.Bundle.PatchPaths)))
+                        ComposedBundleRows(await CreateCandidateAsync(inputs, manifest), bundle.PatchPaths)))
                     throw new Refusal("management-required");
                 var next = enabled
                     ? previous.Concat(previous.Contains(name) ? [] : new[] { name }).ToArray()
@@ -528,8 +549,8 @@ public sealed partial class PluginConfigurationOperations(
                     await inputs.VerifyAsync(savedManifest: candidate.ManifestJson);
                 }
 
-                var required = enabled && info is not null
-                    ? ComposedBundleRows(candidate, info.Value.Bundle.PatchPaths)
+                var required = enabled && bundle is not null
+                    ? ComposedBundleRows(candidate, bundle.PatchPaths)
                         .Select(row => row.Id)
                         .ToHashSet(StringComparer.Ordinal)
                     : null;
@@ -599,7 +620,8 @@ public sealed partial class PluginConfigurationOperations(
             {
                 application = error is DeploymentRestartRequiredException ? "restart-required" : "failed";
                 restartReason = (error as DeploymentRestartRequiredException)?.Reason;
-                code = error is Refusal refusal ? refusal.Code : "operation-error";
+                code = error is Refusal refusal ? refusal.Code :
+                    error is UnsupportedBundlePlatformException ? "unsupported-platform" : "operation-error";
                 diagnostic = error is Refusal ? null : error.Message;
             }
 
@@ -693,15 +715,15 @@ public sealed partial class PluginConfigurationOperations(
         return new(raw);
     }
 
-    private async Task<(PackageManifest Manifest, Bundle Bundle)?> ReadBundleAsync(string name, ProfileInputs inputs)
+    private async Task<(PackageManifest Manifest, string Directory)?> ReadBundleManifestAsync(
+        string name,
+        ProfileInputs inputs)
     {
         if (!launch.InstallationBundles.TryGetValue(name, out var directory) &&
             !(launch.LocalBundles?.TryGetValue(name, out directory) ?? false))
             throw new FileNotFoundException($"Cannot resolve bundle '{name}'.");
         var manifest = ParseManifest(await inputs.ReadAsync(Path.Combine(directory!, "package.json")));
-        return manifest.HasBundleDeclaration
-            ? (manifest, await Profiles.ReadBundleAsync(name, directory!, manifest, inputs.ReadAsync))
-            : null;
+        return manifest.HasBundleDeclaration ? (manifest, directory!) : null;
     }
 
     private bool ProtectsManager(IEnumerable<EntryOptions> rows) =>

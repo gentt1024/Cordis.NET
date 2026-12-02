@@ -41,21 +41,6 @@ public static partial class ProfileMaintenance
     {
         var manifest = PackageManifest.Read(Path.Combine(directory, "package.json"));
 
-        PackageManifest? Optional(string name, IReadOnlyDictionary<string, string> map)
-        {
-            try
-            {
-                return map.TryGetValue(name, out var path)
-                    ? PackageManifest.Read(Path.Combine(path, "package.json"))
-                    : null;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException
-                                              or System.Text.Json.JsonException)
-            {
-                return null;
-            }
-        }
-
         var dependencies =
             (manifest.Raw.GetValueOrDefault("dependencies") as IDictionary<string, object?> ?? new EntryOptions())
             .Select(pair =>
@@ -70,6 +55,21 @@ public static partial class ProfileMaintenance
             })
             .ToArray();
         return new(manifest, dependencies);
+    }
+
+    private static PackageManifest? Optional(string name, IReadOnlyDictionary<string, string> map)
+    {
+        try
+        {
+            return map.TryGetValue(name, out var path)
+                ? PackageManifest.Read(Path.Combine(path, "package.json"))
+                : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException
+                                          or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -115,7 +115,13 @@ public static partial class ProfileMaintenance
             .ToList();
         foreach (var dependency in after.Dependencies)
             if (dependency.Bundle && !disabled.Contains(dependency.Name) && !bundles.Contains(dependency.Name))
+            {
+                var bundle = Optional(dependency.Name, installationBundles) ??
+                    Optional(dependency.Name, installedPackages);
+                bundle?.AssertBundlePlatform();
                 bundles.Add(dependency.Name);
+            }
+
         var manifest = bundles.SequenceEqual(after.Manifest.Bundles)
             ? after.Manifest
             : WriteBundles(directory, after.Manifest, bundles);

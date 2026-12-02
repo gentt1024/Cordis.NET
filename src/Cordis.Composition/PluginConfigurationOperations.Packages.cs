@@ -250,15 +250,18 @@ public sealed partial class PluginConfigurationOperations
                 throw new Refusal("inspection-changed");
             // Known metadata is admitted before any SDK execution, even for disabled installs.
             // Build approval and exact-version compatibility grants remain separate decisions.
-            if (launch.RuntimeIdentity is { } inspectedRuntime && inspection.ManifestJson is { } manifestJson)
+            if (inspection.ManifestJson is { } manifestJson)
             {
                 var inspectedManifest = ConfigurationFile.Parse(manifestJson, true) as EntryOptions ??
                     throw new FormatException("Inspected package metadata must be an object.");
-                DshProfilePolicy.CreateAdmission(
-                    launch.Profile.Directory,
-                    inspectedRuntime,
-                    launch.CompatibilityWarning,
-                    launch.CompatibilityPackageName)(new(inspectedManifest));
+                var metadataToAdmit = new PackageManifest(inspectedManifest);
+                metadataToAdmit.AssertBundlePlatform();
+                if (launch.RuntimeIdentity is { } inspectedRuntime)
+                    DshProfilePolicy.CreateAdmission(
+                        launch.Profile.Directory,
+                        inspectedRuntime,
+                        launch.CompatibilityWarning,
+                        launch.CompatibilityPackageName)(metadataToAdmit);
             }
 
             token.ThrowIfCancellationRequested();
@@ -389,6 +392,7 @@ public sealed partial class PluginConfigurationOperations
                 cancelled ? "cancelled" : error is DeploymentRestartRequiredException ? "restart-required" : "failed",
                 error is Refusal refusal ? refusal.Code :
                 cancelled ? "cancelled" :
+                error is UnsupportedBundlePlatformException ? "unsupported-platform" :
                 error is PackageToolException { TimedOut: true } ? "tool-timeout" : "operation-error",
                 error.Message + retentionDiagnostic,
                 residuals.AsReadOnly())

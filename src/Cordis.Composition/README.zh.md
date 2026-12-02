@@ -21,6 +21,8 @@ dotnet add package Cordis.NET.Composition --version 0.2.1-alpha.4
 
 C# 生成使用选定的 .NET SDK 与显式 STJ metadata，不需要 Node；浏览器作者编译使用单独的 Node 工具。
 
+Profile bundle 可以在 `package.json` 中通过可选的 `dsh.bundle.platforms` 数组限定 Host 平台。平台名使用 `win32`、`darwin`、`linux` 等 Node 标记，`wsl` 表示运行在 WSL 中的 Linux Host。已保存但与当前 Host 不兼容的选择可从 `Profile.SkippedBundles` 查看，也可取消。自定义包安装器可在保存新选择前调用 `PackageManifest.AssertBundlePlatform()`。
+
 ## 生命周期与支持范围
 
 普通插件调用留在进程内。Remote 客户端、Registry、Gateway 和 Connection 复用应用 Context，Host 管理授权与连接生命周期。静态组合可用于 Native AOT，但所选 serializer 与后端形状须受支持，见[后端限制](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#生成后端支持范围)。

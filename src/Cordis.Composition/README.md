@@ -21,6 +21,8 @@ dotnet add package Cordis.NET.Composition --version 0.2.1-alpha.4
 
 C# generation uses the selected .NET SDK and explicit STJ metadata; it does not require Node. Browser author compilation uses separate Node tools.
 
+A profile bundle can restrict its Host through the optional `dsh.bundle.platforms` array in its `package.json`. Use Node platform names such as `win32`, `darwin` and `linux`, or `wsl` for a Linux Host running under WSL. An unsupported saved selection appears in `Profile.SkippedBundles` and can be deselected. A custom package installer can call `PackageManifest.AssertBundlePlatform()` before saving a new selection.
+
 ## Lifetime and support
 
 Ordinary plugin calls stay in process. Remote clients, Registry, Gateway and Connection reuse the application's Context; the Host owns authorization and connection lifetime. Static composition supports Native AOT when its serializers and selected backend shapes support it. See [backend limits](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.md#generation-backend-support).

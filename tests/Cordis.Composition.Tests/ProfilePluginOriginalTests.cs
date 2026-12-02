@@ -121,6 +121,72 @@ public sealed class ProfilePluginOriginalTests
         Assert.Equal(bytes, File.ReadAllText(System.IO.Path.Combine(f.Path, "package.json")));
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[\"darwin\",false]")]
+    [InlineData("[\"macos\"]")]
+    [InlineData("\"linux\"")]
+    public void MalformedPlatformsFailBeforeSavingNewSelections(string platforms)
+    {
+        using var f = new Fixture();
+        var before = f.Inventory();
+        f.Manifest(
+            new()
+            {
+                ["dependencies"] = new EntryOptions
+                {
+                    ["accepted"] = "^1",
+                    ["restricted"] = "^1"
+                }
+            });
+        f.Install("accepted");
+        f.Install("restricted");
+        var metadata = """{"dsh":{"bundle":{"platforms":""" + platforms + "}}}";
+        File.WriteAllText(Path.Combine(f.Packages["restricted"], "package.json"), metadata);
+        var path = Path.Combine(f.Path, "package.json");
+        var saved = File.ReadAllText(path);
+        var failure = Assert.Throws<FormatException>(() =>
+            ProfileMaintenance.Reconcile(f.Path, before, false, f.Packages, f.Installation));
+        Assert.Contains("nonempty list of Node platform names or wsl", failure.Message);
+        Assert.Equal(saved, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task PlatformExclusionWinsBeforeVersionAdmissionOrPatchRead()
+    {
+        using var f = new Fixture();
+        var before = f.Inventory();
+        f.Manifest(
+            new()
+            {
+                ["dependencies"] = new EntryOptions
+                {
+                    ["restricted"] = "^1"
+                },
+                ["dsh"] = Profile("restricted")
+            });
+        f.Install("restricted");
+        f.Install("restricted", installation: true);
+        var path = Path.Combine(f.Installation["restricted"], "package.json");
+        File.WriteAllText(path, """{"dsh":{"bundle":{"patch":"does-not-exist.yml","platforms":["haiku"]}}}""");
+        var profile = await Profiles.LoadAsync(
+            f.Path,
+            f.Installation,
+            f.Packages,
+            false,
+            _ => throw new InvalidOperationException("reached version admission"));
+        Assert.Empty(profile.Bundles);
+        var skipped = Assert.Single(profile.SkippedBundles);
+        Assert.Equal("restricted", skipped.Name);
+        Assert.Contains("Bundle supports Host platforms haiku", skipped.Reason);
+        ProfileMaintenance.WriteBundles(f.Path, f.Inventory().Manifest, []);
+        var failure = Assert.ThrowsAny<PlatformNotSupportedException>(() =>
+            ProfileMaintenance.Reconcile(f.Path, before, false, f.Packages, f.Installation));
+        Assert.Contains("Host is running", failure.Message);
+        Assert.Empty(f.Inventory().Manifest.Bundles);
+    }
+
     [Fact]
     public void ReconcileCreatesAbsentProfileMetadata()
     {

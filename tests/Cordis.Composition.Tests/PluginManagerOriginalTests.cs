@@ -160,6 +160,56 @@ public sealed partial class PluginManagerOriginalTests
     }
 
     [Fact]
+    public async Task InspectedPlatformIsAdmittedBeforeBuildApprovalWithoutARuntimeVersionPolicy()
+    {
+        await using var f = new Fixture();
+        await f.Start();
+        var saved = File.ReadAllText(f.ManifestPath);
+        var tools = new RetainingToolchain
+        {
+            ManifestJson = """{"dsh":{"bundle":{"platforms":["haiku"]}}}"""
+        };
+        var approvals = 0;
+        var result = await f.Manager.InstallPackageAsync(
+            tools,
+            new("restricted", "1.0.0", "feed"),
+            "platform",
+            (_, _) => Task.FromResult(++approvals > 0));
+        Assert.Equal("unsupported-platform", result.Error);
+        Assert.Equal(0, approvals);
+        Assert.Equal(saved, File.ReadAllText(f.ManifestPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UnsupportedBundleCanBeDeselectedButCannotBeReenabled(bool live)
+    {
+        await using var f = new Fixture();
+        await f.Start(live: live);
+        var path = Path.Combine(f.Packages["extra"], "package.json");
+        var manifest = PackageManifest.Read(path);
+        var dsh = Assert.IsType<EntryOptions>(manifest.Raw["dsh"]);
+        Assert.IsType<EntryOptions>(dsh["bundle"])["platforms"] = new[] { "haiku" };
+        manifest.Raw["description"] = "Host-limited bundle";
+        manifest.Write(path);
+        var disabled = await f.Manager.SetBundleEnabledAsync("extra", false);
+        AssertChange(disabled, true, live ? "applied" : "restart-required");
+        var saved = File.ReadAllText(f.ManifestPath);
+        var patch = File.ReadAllText(f.Patch);
+        var row = (await f.Manager.ListBundlesAsync()).Single(bundle => bundle.Name == "extra");
+        Assert.False(row.Enabled);
+        Assert.True(row.Installed);
+        Assert.Equal("Host-limited bundle", row.Description);
+        Assert.Equal("unsupported-platform", row.Error);
+        var enabled = await f.Manager.SetBundleEnabledAsync("extra", true);
+        AssertChange(enabled, false, "failed");
+        Assert.Equal("unsupported-platform", enabled.Error);
+        Assert.Equal(saved, File.ReadAllText(f.ManifestPath));
+        Assert.Equal(patch, File.ReadAllText(f.Patch));
+    }
+
+    [Fact]
     public async Task ProtectsOwnerUnknownEntriesAndManagementBundles()
     {
         await using var f = new Fixture();
@@ -986,6 +1036,12 @@ public sealed partial class PluginManagerOriginalTests
 
     private sealed class RetainingToolchain : IProfilePackageToolchain
     {
+        public string? ManifestJson
+        {
+            get;
+            init;
+        }
+
         public int RemoveCalls
         {
             get;
@@ -1002,7 +1058,11 @@ public sealed partial class PluginManagerOriginalTests
         public Task<PackageInspection> InspectAsync(
             PackageRequest request,
             CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            Task.FromResult(
+                new PackageInspection(request, "hash", "", true)
+                {
+                    ManifestJson = ManifestJson
+                });
 
         public Task<PreparedPackage> PrepareAsync(
             PackageInspection inspection,
