@@ -1224,7 +1224,12 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
             RefreshPackageRoutesAsync = reconcileLocalLinks ? null : toolchain.RefreshProfileRoutesAsync,
             PreparePackageRoutesAsync = reconcileLocalLinks ? toolchain.PrepareProfileRoutesAsync : null,
         };
-        var session = await ProfileSession.StartAsync(config, launch, resolver, required: required, enableHmr: enableHmr);
+        var session = await ProfileSession.StartAsync(
+            config,
+            launch,
+            resolver,
+            required: required,
+            enableHmr: enableHmr);
         return new(profile, resolver, toolchain, session);
     }
 

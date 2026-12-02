@@ -75,7 +75,10 @@ public sealed partial class PackageManagementTests
             profileDirectory: profile,
             localSourcePolicy: policy,
             reconcileLocalLinks: true,
-            required: new HashSet<string> { "independentplugin" });
+            required: new HashSet<string>
+            {
+                "independentplugin"
+            });
         var manager = await MountLocalManagerAsync(host, _ => "developer");
         var request = new LocalSourceRequest(author, "Debug");
         var inspected = await manager.InspectLocalSourceAsync(request);
