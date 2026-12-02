@@ -312,6 +312,7 @@ public sealed class ProfileSession : IAsyncDisposable
     /// <summary>Serialize an explicit refresh with automatic configuration and code reloads.</summary>
     public async Task<ProfileReloadResult> RefreshAsync()
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         var result = new ProfileReloadResult([], []);
         await queue.RunExclusiveAsync(async () => result = await RefreshCoreAsync());
         return result;
@@ -322,7 +323,6 @@ public sealed class ProfileSession : IAsyncDisposable
         ProfileCandidate? candidate = null,
         string? watchPath = null)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
         try
         {
             if (transitionFailure is not null)

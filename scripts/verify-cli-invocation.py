@@ -49,6 +49,7 @@ for arguments, forwarded, code, marker in (
     result = subprocess.run([dotnet, str(cli), "run", str(profile), *arguments], cwd=directory, capture_output=True, text=True, timeout=30)
     print(result.stdout, end="")
     print(result.stderr, end="")
+    assert "ObjectDisposedException" not in result.stderr, result.stderr
     assert result.returncode == code, (arguments, code, result.returncode)
     lines = result.stdout.splitlines()
     actual = json.loads(next(line.removeprefix("APP_ARGS:") for line in lines if line.startswith("APP_ARGS:")))
@@ -87,6 +88,7 @@ async def interrupt_cli(args, started, first, expected):
         if proc.returncode is None:
             proc.kill()
             await proc.wait()
+    assert not any("ObjectDisposedException" in line for line in lines), lines
     assert code == expected and started in lines, (code, lines)
     if started == "APP_STARTUP_PENDING":
         assert "APP_READY" not in lines, lines
