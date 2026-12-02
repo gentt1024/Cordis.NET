@@ -2,7 +2,7 @@
 
 [English](getting-started.md) | 中文
 
-本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。使用本源码选定的 `0.2.1-alpha.4` 包。你需要 .NET 10 SDK 和 nuget.org 访问能力，无需克隆仓库或安装 Node。
+本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。示例使用最近发布的预览版 `0.2.1-alpha.4`。你需要 .NET 10 SDK 和 nuget.org 访问能力，无需克隆仓库或安装 Node。
 
 ## 创建应用
 
@@ -64,10 +64,11 @@ dotnet run --project MyApp
 | 下一项任务 | 指南 |
 |---|---|
 | 理解依赖、服务可见性和插件清理 | [核心概念](core-concepts.zh.md)。 |
+| 编写进程内服务、强类型事件与应用启动 | [编写进程内插件与应用](plugin-authoring.zh.md)。 |
 | 按配置加载静态模块并更新它们 | 添加相同版本的 `Cordis.NET.Composition`，参考 [Composition 示例](../examples/Composition/Program.cs)。 |
-| 向 .NET 或 Web 客户端提供选定服务 | 先[声明与生成 Remote 合同](authoring.zh.md#声明与生成原生-remote-合同)，再[登记、调用与撤销](authoring.zh.md#登记调用与撤销合同)。 |
-| 生成不依赖提供者程序集的 .NET 客户端 | [模型与客户端项目配置](authoring.zh.md#生成独立-net-客户端)，以及[后端支持范围](development.zh.md#生成后端支持范围)。 |
-| 安装独立部署的 CLR 插件 | [托管插件](../examples/ManagedPlugin/README.md)、[托管应用](../examples/ManagedApplication/README.md)和 [CLR 制品流程](clr-artifacts.zh.md)。 |
-| 从命令行校验或预览配置 | 安装匹配版本的 `Cordis.NET.Tool`，见 [CLI 指南（英文）](../tools/Cordis.Cli/README.md)。 |
+| 向 .NET 或 Web 客户端提供选定服务 | [编写与暴露 Remote 服务](remote-authoring.zh.md)。 |
+| 生成不依赖提供者程序集的 .NET 或 Web 客户端 | [Typert 声明模型与独立客户端](typert-models.zh.md)，以及[后端支持范围](development.zh.md#生成后端支持范围)。 |
+| 安装独立部署的 CLR 插件 | [托管插件](../examples/ManagedPlugin/README.zh.md)、[托管应用](../examples/ManagedApplication/README.zh.md)和 [CLR 制品流程](clr-artifacts.zh.md)。 |
+| 从命令行校验或预览配置 | 安装匹配版本的 `Cordis.NET.Tool`，见 [CLI 指南](../tools/Cordis.Cli/README.zh.md)。 |
 
-Cordis.NET 包与工具应使用匹配版本；切换版本时，重新构建生成式提供者和客户端。浏览器归档位于[对应发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。使用 main 文档中的后续能力前，先核对[当前源码状态](development.zh.md#当前支持与发行状态)。
+Cordis.NET 包与工具应使用匹配版本；切换版本时，重新构建生成式提供者和客户端。已发布预览版的浏览器归档位于 [0.2.1-alpha.4 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。`main` 上在 `0.2.1-alpha.4` 之后新增的能力面向下一目标版本 `0.2.2-alpha.1`（或源码构建的内部候选制品），使用前请核对[发行与源码状态](development.zh.md#当前支持与发行状态)与 [CHANGELOG](../CHANGELOG.md)。

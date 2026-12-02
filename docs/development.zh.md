@@ -4,9 +4,10 @@
 
 ## 当前支持与发行状态
 
-本源码面向 [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。对应发行页列出公开状态、最终源码及制品证据。固定 DSH 0.2.1-rc.2 基线与已记录的 Windows 适配均不变。
+- **最近已发布预览版：**[0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)（DSH `0.2.1-rc.2` 基线）。对应发行页列出公开状态、最终源码标签及制品校验和。
+- **当前源码（`main`）：**已在 [upstream.lock.json](../upstream.lock.json) 中锁定至 DSH `0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）与 vendored Cordis `4.1.0`，面向下一正式预览目标 **`0.2.2-alpha.1`**。正式发布前也可能从本源码构建供内部消费的候选制品。自 `0.2.1-alpha.4` 以来的破坏性迁移与新增能力见 [CHANGELOG（英文）](../CHANGELOG.md)（`Unreleased`），正式发布门禁见[发行准备](publication-readiness.zh.md)。
 
-Alpha.3 通过已有共同参数绑定修正保存模型 Web 合同中的闭合泛型 DTO。正常 PackageReference/MSBuild 生成保留显式引用模型及嵌套实参空性，见 [Remote 作者指南](authoring.zh.md)。本次没有加入 Web 字符串枚举转换。Alpha.2 已包含[PR #28](https://github.com/gentt1024/Cordis.NET/pull/28)和[PR #29](https://github.com/gentt1024/Cordis.NET/pull/29)的增量生成与跨程序集 Host 默认值修正。包与工具应使用同批版本；PR 或本地候选通过不等于正式公开。[发行准备](publication-readiness.zh.md)说明必需门禁。
+包与工具应使用同批版本；PR 或本地候选构建通过不等于正式公开发布。
 
 | 范围 | 当前用法与边界 |
 |---|---|
@@ -23,7 +24,7 @@ Alpha.3 通过已有共同参数绑定修正保存模型 Web 合同中的闭合�
 
 | 职责 | 固定上游／.NET 适配 | 源码所有者 | 主要检查与独立消费 |
 |---|---|---|---|
-| 执行与服务视图 | [vendor/cordis/src](https://github.com/deepseek-ai/deepseek-harness/tree/687f282e8625c6b8d11ff58211a90524be2e4317/vendor/cordis/src)；类型化视图替代上下文 JS 重绑定 | [Core](../src/Cordis.Core)：Context、Fiber、ReflectService | [CoreTests](../tests/Cordis.Core.Tests/CoreTests.cs)；隔离包消费 |
+| 执行与服务视图 | [vendor/cordis/src](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src)；类型化视图替代上下文 JS 重绑定 | [Core](../src/Cordis.Core)：Context、Fiber、ReflectService | [CoreTests](../tests/Cordis.Core.Tests/CoreTests.cs)；隔离包消费 |
 | 配置／Settings | packages/boot、packages/api；typed 字段和 STJ 复用现有写入者 | [Composition](../src/Cordis.Composition)：配置操作、SettingsForms | [ConfigurationEditTests](../tests/Cordis.Composition.Tests/ConfigurationEditTests.cs)；[Settings 调用方](../scripts/verify-typert-dotnet.py) |
 | 安装 | packages/boot；NuGet／SDK 准备保留操作／任务所有权 | [Extensions](../src/Cordis.Extensions)、[Clr](../src/Cordis.Clr) 工具链 | [ConfigurationSessionTests](../tests/Cordis.Extensions.Tests/ConfigurationSessionTests.cs)；[部署](../scripts/verify-clr-deployment.py) |
 | 模型／后端 | packages/typert/generator；Roslyn 和 STJ 替代 TS 分析／codec | [Model](../tools/Cordis.Typert.Generator/Model)、[Generation](../src/Cordis.Composition/Generation)、MSBuild targets | [独立调用方](../scripts/verify-typert-dotnet.py)，含构建／打包／design-time 接线 |
@@ -66,7 +67,7 @@ MSBuild 按解析得到的完整程序集身份，将引用的 XML 文档作为�
 | 公开 DTO、数组、支持的集合与字符串键字典 | 使用选定 codec 与实际作者 metadata。 | 在声明投影范围内支持。 | 公开顶层非泛型 class，公开可读且有公开 set/init 的属性，无继承／接口或参数化构造器。 | 支持的公开 DTO 形状，保留输入／输出方向。 |
 | 显式引用源码模型 | Host 组合保留 Service 漂移检查，引用初始化事实需要所属源码模型。 | 精确程序集限定身份，缺失／冲突源码事实拒绝生成。 | 相同身份与源码要求，引用不增加根。 | 相同身份与源码要求，不加载提供者 DLL。 |
 | 值类型 struct 与 readonly record struct | 取决于注册 metadata／codec。 | 支持数据载体，包括经构造器接收 wire 值的只读成员。 | 拒绝。 | 当前 DTO 投影拒绝。 |
-| 闭合作者泛型，如 Response<Row> | 在 codec 范围内绑定已注册的闭合类型。 | 支持无约束数据定义及实际闭合参数，不执行任意开放泛型 endpoint 或约束行为。 | 拒绝作者泛型 DTO。 | 拒绝作者泛型 DTO。 |
+| 闭合作者泛型，如 Response<Row> | 在 codec 范围内绑定已注册的闭合类型。 | 支持无约束数据定义及实际闭合参数，不执行任意开放泛型 endpoint 或约束行为。 | 拒绝作者泛型 DTO。 | 支持无约束数据定义及闭合实参替换（保留嵌套实参可空性、条件输出省略及按构造闭包区分的独立 Schema 定义）；拒绝开放泛型端点与带约束泛型。 |
 | getter-only／readonly 成员 | 输出服从实际 metadata 与方向。 | 生成 JSON 构造参数可接收只读 wire 数据，不复制 accessor 体。 | 要求公开 set/init 属性，拒绝字段／getter-only 载体。 | 仅支持的方向性成员事实，不执行 accessor。 |
 | System.Guid | 默认 STJ UUID 字符串合同。 | 原生 Guid，包括支持的 nullable／容器组合。 | 支持数据子集中的原生 Guid。 | string 与 UUID Schema，不包含任意 ID 包装或 Guid 字典键。 |
 | 公开源码 enum | 使用实际注册 serializer。 | 数值 enum 与识别的默认泛型 JsonStringEnumConverter<TEnum> 政策。 | 数值 enum 与相同的已识别泛型 converter。 | 数值 enum，拒绝字符串转换 enum；核对已说明的数值精度边界。 |
@@ -80,9 +81,9 @@ C# Remote 投影还保留已识别的 ImmutableArray<T> 与 DateTimeOffset 映�
 
 空性／默认值查询图复用普通递归使用点，其 256 预算只统计同一路径上同一泛型声明的活动使用点，不累计所有兄弟节点，有限路径也可能被拒绝。这与后端限制不同：普通数据投影仍将可达定义限制为 256，并有自身遍历／类型限制；任何后端都不承诺任意 C# 图。
 
-静态生成不能复现合同时，运行时 `TypertArtifacts.GenerateClient(contribution)` 可在支持范围内通过共享 emitter 导出实际 Host 描述。这是显式运行时路线，不是自动反射回退或第二种模型格式。保留一个主模型、显式引用和普通 build／pack 输入，事实变化时使用匹配包／工具重新生成。[作者指南](authoring.zh.md#生成模型与独立客户端)说明输入，[兼容记录](compatibility.zh.md)说明平台适配。
+静态生成不能复现合同时，运行时 `TypertArtifacts.GenerateClient(contribution)` 可在支持范围内通过共享 emitter 导出实际 Host 描述。这是显式运行时路线，不是自动反射回退或第二种模型格式。保留一个主模型、显式引用和普通 build／pack 输入，事实变化时使用匹配包／工具重新生成。[Typert 声明模型](typert-models.zh.md)说明输入，[兼容说明](compatibility.zh.md)说明平台适配。
 
-上述 C# struct／泛型／默认值投影支持已在 alpha.1 发布；alpha.2 加入增量生成与跨程序集 Host 默认值修正，见[发行与源码状态](#当前支持与发行状态)。支持声明不替代[实际验证证据](validation.zh.md)，也不证明完整 DSH 产品／SDK 互通。
+本表是四个 Typert 生成后端的权威能力矩阵。支持声明不替代[实际验证证据](validation.zh.md)，也不证明完整 DSH 产品／SDK 互通。
 
 ## 快速循环
 
@@ -92,7 +93,7 @@ C# Remote 投影还保留已识别的 ImmutableArray<T> 与 DateTimeOffset 映�
 dotnet msbuild src/Cordis.Core/Cordis.Core.csproj -getProperty:Version
 ```
 
-普通提交不需要提升包版本。源码版本号不代表 NuGet 上已存在对应实现；已发布包请按[安装指南](getting-started.zh.md)使用，作者 API 的版本要求与源码示例见[作者指南](authoring.zh.md)。
+普通提交不需要提升包版本。源码版本号不代表 NuGet 上已存在对应实现；已发布包请按[快速开始](getting-started.zh.md)使用，当前源码契约见[插件编写](plugin-authoring.zh.md)与 [Remote 编写](remote-authoring.zh.md)。
 
 第三方依赖版本统一声明在 [Directory.Packages.props](../Directory.Packages.props)，各项目保留自己的 `PackageReference` 及其元数据。每个项目的 `packages.lock.json` 记录解析后的依赖图，验证继续使用 `--locked-mode`。未开启 transitive pinning，SDK 提供的隐式包仍由所选 SDK 控制。
 
@@ -116,7 +117,7 @@ python scripts/verify-authoring.py --aot --packages artifacts/upgrade-packages
 
 ## 外壳持有的客户端模块
 
-可选[浏览器模块包](../clients/modules/README.md)通过公开 bootstrap 提供固定 DSH 的静态模块表与可选 transport 接入。外壳持有共享模块对象，插件副作用仍由 Cordis 持有。
+可选[浏览器模块包](../clients/modules/README.zh.md)通过公开 bootstrap 提供固定 DSH 的静态模块表与可选 transport 接入。外壳持有共享模块对象，插件副作用仍由 Cordis 持有。
 
 ```js
 import { bootClientModules } from '/client-runtime/client.mjs'

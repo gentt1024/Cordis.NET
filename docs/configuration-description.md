@@ -6,7 +6,7 @@ Define one validator, describe the fields it accepts, and explicitly select valu
 
 ## Choose the declaration API
 
-Use Core for Plugin<T>, ConfigSchema<T> and configuration references. Add Composition for ConfigObject<T>, Loader, Settings and export/discovery helpers. The configuration declaration APIs ship in `0.2.1-alpha.1`. The profile document export described below requires a newer build containing `DiscoverDocumentAsync`. Use matching packages and tools. This is ordinary plugin configuration, distinct from [Remote input defaults](authoring.md#static-data-defaults-on-remote-input).
+Use Core for `Plugin<T>`, `ConfigSchema<T>`, and configuration references. Add Composition for `ConfigObject<T>`, Loader, Settings, and export/discovery helpers (including `DiscoverDocumentAsync`). Use matching packages and tools. This is ordinary plugin configuration, distinct from [Remote input defaults](typert-models.md#static-data-defaults-on-remote-input).
 
 Use ConfigObject<T> for complete data objects with a field list. Each Field ties one raw key, descriptor and pure value projection together; the helper supplies live bindings, ordinary comparisons and complete simplification including defaults. Declare every field. Use ConfigSchema<T> directly for nested live paths, opaque values or custom equality/conversion. A scalar can use Plugin<T>.Config directly.
 
@@ -20,7 +20,7 @@ Create a console application with the .NET 10 SDK:
 
 ```console
 dotnet new console -n ConfigExample -f net10.0
-dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.1-alpha.1
+dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.1-alpha.4
 ```
 
 Replace ConfigExample/Program.cs with the following complete program. It validates limit/label, keeps limit live and treats label as an ordinary restart field. No Node or network Host is needed.

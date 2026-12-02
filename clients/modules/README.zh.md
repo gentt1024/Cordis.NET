@@ -12,9 +12,9 @@
 npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alpha.4/cordis-net-client-modules-0.2.1-alpha.4.tgz
 ```
 
-直接在浏览器加载时，将完整构建运行时目录放在 `/client-runtime` 等页面同源路径下，保留模块、声明与 `LICENSES.txt`。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md)展示原生 Host 制品映射。运行时与作者工具归档职责不同，均位于[对应发行](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。
+直接在浏览器加载时，将完整构建运行时目录放在 `/client-runtime` 等页面同源路径下，保留模块、声明与 `LICENSES.txt`。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md) 展示原生 Host 制品映射。最近发布预览版（`0.2.1-alpha.4`）的运行时与作者工具归档位于[对应发行](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。
 
-SDK 使用 DSH 0.2.2-rc.5 的客户端包、Cordis 4.1.0、Loader 1.1.0 与 Cosmokit 1.9.0。部署时复制整个运行时目录，包括共享的 `shared-*.mjs` 文件。插件得到与宿主页相同的 Context、Service 和 Slots 对象。浏览器启动时先装配模块解析器，再导入条目。Node 文件系统解析只适用于 Node 宿主。
+在 `main`（面向下一目标版本 `0.2.2-alpha.1` 及源码构建的内部候选制品）中，SDK 使用 DSH `0.2.2-rc.5` 的客户端包、Cordis `4.1.0`、Loader `1.1.0` 与 Cosmokit `1.9.0`（包含下文的 `ClientModuleRegistry`、`MapClientModuleAssets` 与 `require.asset`）。部署时复制整个运行时目录，包括共享的 `shared-*.mjs` 文件。插件得到与宿主页相同的 Context、Service 和 Slots 对象。浏览器启动时先装配模块解析器，再导入条目。Node 文件系统解析只适用于 Node 宿主。
 
 npm 锁标识公开包，源码记录另列保留文件的 Git 修订与逐文件摘要。其中五份与上游源码逐字节一致；另外两份保留激活失败后的恢复行为，以及订阅者在通知中重入时本次发布的准入结果。[源码记录](vendor/provenance.json)
 
@@ -53,7 +53,7 @@ management.subscribe(event => renderProgress(event))
 
 插件／包操作使用生成式 `/management` 模块。安装发送检查所得 `contentHash` 作为 `inspectedHash`，并带调用方自有 `requestId`。响应丢失后查询同 generation 的活动 `waitForInstall`，null 表示未知。fetch carrier 提供认证与 `If-Cordis-Generation`。原始配置修改要求已连接 generation，不会重放。`ManagementHttpError` 表示已知 HTTP 拒绝，`ManagementOutcomeUnknown` 表示修改结果未知。
 
-实时表单使用生成式 Settings 模块，采用数值 revision、可省略 expected revision 和秘密存在 sidecar。完整配置保留独立哈希约束。见 [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.zh.md)和[管理合同](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management-remote-migration.zh.md)。
+实时表单使用生成式 Settings 模块，采用数值 revision、可省略 expected revision 和秘密存在 sidecar。完整配置保留独立哈希约束。见 [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.zh.md)和[管理合同](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management.zh.md)。
 
 ## 提供模块与 UI 贡献
 

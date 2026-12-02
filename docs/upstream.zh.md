@@ -2,7 +2,7 @@
 
 [English](upstream.md) | 中文
 
-锁定的上游提交与本地装配的验证提交是不同身份。`harness.sourceAdaptation` 选择[已审补丁记录](../reference/candidate-adaptation.json)，绑定上游树、唯一改动的实现文件、补丁摘要及可重建的派生提交。上游原始测试未改。文件名沿用 S10 发现阶段的名称，正式锁现选择该记录。native 适配见[兼容性](compatibility.zh.md)，限定范围见[能力覆盖](candidate-coverage.zh.md)。
+锁定的上游提交与本地装配的验证提交是不同身份。`harness.sourceAdaptation` 选择[已审补丁记录](../reference/candidate-adaptation.json)，绑定上游树、唯一改动的实现文件、补丁摘要及可重建的派生提交。上游原始测试未改。文件名沿用历史发现阶段的名称，正式锁现选择该记录。native 适配见[兼容性说明](compatibility.zh.md)，当前限定验证范围见[验证说明](validation.zh.md#当前-u1-验证范围)。
 
 ## 锁定基线
 
@@ -19,7 +19,7 @@
 
 DSH vendor 的 V27 接受含冒号的显式条目 ID，嵌套查找仍按冒号拆分。DSH 原测试 `scripts/cordis-entry-commit.spec.ts` 验证该行为。Cordis rc.11 的原用例 `on an id containing the separator` 要求拒绝，此用例加载 rc.11 的 Loader；其余来源仓库用例继续使用 DSH vendor。两侧原始测试文件均原样执行。[Native 提交测试](../tests/Cordis.Composition.Tests/EntryCommitTests.cs) 同时核对挂载为 Active 与嵌套查找拒绝。
 
-`upstream.lock.json` 是权威记录。DSH vendored 源码与来源仓库不同时，实现以 vendored 源码为准。代码行为、源码测试与上游文档属于不同证据类别。vendor README 作为[历史快照](reference/dsh-vendor-readme.snapshot.md)保留，其中也保留了原始本地链接。
+`upstream.lock.json` 是权威记录。DSH vendored 源码与来源仓库不同时，实现以 vendored 源码为准。代码行为、源码测试与上游文档属于不同证据类别。早期 vendor README 保存在[历史归档（英文）](archive/dsh-vendor-readme.snapshot.md)中。
 
 ## 更新基线
 

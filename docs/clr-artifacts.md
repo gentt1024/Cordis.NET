@@ -132,3 +132,37 @@ await artifacts.ResumeAsync(affectedRequests);
 CheckApplicationContract is application policy. Read an invocation's result codec ResultSchema for output, with its normal lazy projection/diagnostic behavior. Copy JSON Schema and strings for long-term retention instead of keeping plugins, codecs, delegates or Types.
 
 Admission failure or pre-switch cancellation retires the candidate and keeps old mappings. A switching failure requires checking the existing recovery result: resume affected contracts only after confirmed commit or successful recovery, and retain the original failure. The snippet does not implement that application failure branch. The view closes when admission ends; already captured CLR objects remain valid objects. Factories and schema preparation execute trusted author code and their side effects are outside rollback. Installed-package upgrades still use restart, not this development replacement path.
+
+## Run the CLR replacement example
+
+The [CLR console host](../examples/Probes.Clr/Program.cs) references only the shared contracts and `Cordis.Clr` (with Composition transitively available). It loads the same provider source from two prepared fixture bundles with no static reference to `Probes.Plugin`:
+
+```console
+dotnet build tests/fixtures/ProbeV1/ProbeV1.csproj -c Release
+dotnet build tests/fixtures/ProbeV2/ProbeV2.csproj -c Release
+dotnet run --project examples/Probes.Clr/Probes.Clr.csproj -c Release -- tests/fixtures/ProbeV1/bin/Release/net10.0 tests/fixtures/ProbeV2/bin/Release/net10.0
+```
+
+The host passes its exact contract assembly to `ClrModuleResolver`, loads V1, activates two consumers, replaces V1 with V2, and verifies both consumers reacquire caller-bound views. Exit code zero confirms contribution checks, lifecycle cleanup, and unload requests; collection may remain pending.
+
+## Multiple CLR entries in one author package
+
+Keep the single-entry `assembly` and `entryType` fields in `cordis.plugin.json`. An optional `exports` object declares additional explicit subpaths in that assembly, as in the [independent multi-entry fixture](../tests/fixtures/ClrMultiEntry/Plugin.cs):
+
+```json
+{
+  "assembly": "IndependentMultiEntry.dll",
+  "entryType": "IndependentMultiEntry.First",
+  "exports": {
+    "./second": "IndependentMultiEntry.Second"
+  }
+}
+```
+
+`DotnetPluginToolchain` registers the package root as `nuget:independentmultientry` and the additional entry as `nuget:independentmultientry/second`. Single-entry authors need no empty export table. Module selection and Cordis service `Provide` remain separate operations.
+
+`ClrModuleResolver` loads exports with the same normalized bundle directory in one collectible `AssemblyLoadContext`. `StableDirectory` loads retained files in place; explicit `ShadowCopy` shares one development copy. All entries of a loaded bundle must use the same mode. Aliases of the same assembly/entry type reuse the plugin instance; different entry types retain separate plugins. Removing one resolver lease preserves other exports; the final lease requests bundle unload. Stop the relevant Fibers before removing their resolver mappings.
+
+The resolver shares Core, Clr, and Composition contract assemblies with the host by default. Pass other exact host contract assemblies through `sharedContracts`; private plugin dependencies stay in the bundle. Explicit resolver registrations can also select different main assemblies under one bundle directory: each contributes its dependency resolver, byte-identical copies reuse one dependency, and conflicting binaries for the same dependency name are refused before factory execution (see the [multi-assembly fixture](../tests/fixtures/ClrMultiAssembly/Consumer.cs)).
+
+Replace a bundle containing distinct exports with the dictionary overload of `ClrModuleResolver.ReplaceAsync`, supplying every registered request (including unloaded exports and aliases). Callbacks receive `IReadOnlyList<ModuleReplacement>` (`Previous` and `Replacement`), allowing different imports that shared an old plugin to split into distinct successors. `Entry.Module` tracks the import backing each entry; changing a name mapping does not rewrite it until replacement or re-enablement. Holding a `ResolvedModule` retains its exported plugin, so release caller-owned references before expecting collectible unload.

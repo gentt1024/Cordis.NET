@@ -42,7 +42,7 @@ cordis run dev --configuration Debug
 
 ## 运行 CLR Profile
 
-先按[托管应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md)构建本地源。下方命令使用其中的 `artifacts/managed-feed` 和包身份。创建单独的 CLI Profile，CLI 不提供该示例的浏览器映射。在两个终端中设置相同授权值：
+先按[托管应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md)构建本地源。下方命令使用其中的 `artifacts/managed-feed` 和包身份。创建单独的 CLI Profile，CLI 不提供该示例的浏览器映射。在两个终端中设置相同授权值：
 
 ```powershell
 $env:CORDIS_MANAGEMENT = 'Bearer local-development-token'

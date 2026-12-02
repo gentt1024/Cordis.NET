@@ -6,7 +6,7 @@
 
 ## 选择声明 API
 
-Plugin<T>、ConfigSchema<T> 与配置引用使用 Core，ConfigObject<T>、Loader、Settings 和导出／发现辅助接口使用 Composition。配置声明 API 已包含在 `0.2.1-alpha.1` 中。下文的 profile 文档导出需要含有 `DiscoverDocumentAsync` 的较新构建。请使用配套的包与工具。这是普通插件配置，与 [Remote 输入默认值](authoring.zh.md#remote-输入的静态数据默认值)不同。
+`Plugin<T>`、`ConfigSchema<T>` 与配置引用使用 Core，`ConfigObject<T>`、Loader、Settings 及导出／发现辅助接口（含 `DiscoverDocumentAsync`）使用 Composition。请使用配套的包与工具。这是普通插件配置，与 [Remote 输入默认值](typert-models.zh.md#remote-输入上的静态数据默认值)不同。
 
 完整数据对象使用 ConfigObject<T> 与完整字段列表，每个 Field 关联原始键、descriptor 和纯值投影；辅助接口提供实时绑定、普通比较及包含默认值的完整简化。每个字段都须声明。嵌套实时路径、不透明值或自定义相等／转换使用 ConfigSchema<T>，标量可直接使用 Plugin<T>.Config。
 
@@ -20,7 +20,7 @@ Plugin<T>.Config 仍是校验权威，同时提供 Config 与 Configuration 时�
 
 ```console
 dotnet new console -n ConfigExample -f net10.0
-dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.1-alpha.1
+dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.1-alpha.4
 ```
 
 将 ConfigExample/Program.cs 替换为下方完整程序。它校验 limit／label，让 limit 实时更新，把 label 作为普通重启字段，不需要 Node 或网络 Host。

@@ -1,5 +1,7 @@
 # Runtime ownership and platform adaptations
 
+English | [中文](architecture.zh.md)
+
 ## ADR 001: one explicit execution domain
 
 Cordis's first activation is scheduled after the current synchronous registration segment.
@@ -72,7 +74,7 @@ Context uses explicit providers and an asynchronous ambient call instead of Java
 `this.ctx`. Collectible typed metadata belongs to its bundle generation. Bundle replacement keeps
 the TypertLoader owner and suspends only the affected exact Loader requests before switching
 provider Fibers. Resume those requests after commit, or after confirmed successful recovery;
-unrelated contributions retain their identity. The [authoring workflow](authoring.md#register-call-and-withdraw-contracts)
+unrelated contributions retain their identity. The [Remote authoring workflow](remote-authoring.md#register-call-and-withdraw-contracts)
 defines the ordering and failure boundary. This supplies no product admission, draining or
 business recovery policy.
 
@@ -114,10 +116,11 @@ and references do not enlarge the primary model's roots. Missing, conflicting or
 definitions are refused. External signatures retain their metadata provenance; opaque references
 cannot supply missing source facts, and no provider DLL is loaded to fill them. The same explicit
 reference composition now feeds supported Remote, Schema and Web projections. It does not
-establish correspondence to an arbitrary implementation DLL or enable generic DTO emission
-and other refused shapes.
+establish correspondence to an arbitrary implementation DLL or enable generic DTO emission in the
+narrower ordinary-data (`emit-dotnet-data`) backend or other refused shapes (closed unconstrained
+generic DTOs are supported by `emit-dotnet` and `emit-web`; see [generation backend support](development.md#generation-backend-support)).
 
-The [pipeline contract](development.md#model-pipeline-contract) defines stage ownership and backend refusal boundaries. Roslyn, STJ, MSBuild/NuGet and the shared Connection implement these responsibilities. See [authoring](authoring.md) for public use and [compatibility](compatibility.md) for adaptation rationale.
+The [pipeline contract](development.md#model-pipeline-contract) defines stage ownership and backend refusal boundaries. Roslyn, STJ, MSBuild/NuGet and the shared Connection implement these responsibilities. See [plugin authoring](plugin-authoring.md), [Remote authoring](remote-authoring.md), and [Typert models](typert-models.md) for public use, and [compatibility](compatibility.md) for adaptation rationale.
 
 ## Application infrastructure ownership
 

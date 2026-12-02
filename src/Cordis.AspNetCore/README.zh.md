@@ -2,28 +2,30 @@
 
 [English](https://github.com/gentt1024/Cordis.NET/blob/main/src/Cordis.AspNetCore/README.md) | 中文
 
-通过有授权的 HTTP unary 与 WebSocket mux 路由提供选定 Cordis 服务，并在运行中的 ProfileSession 上挂载管理能力，复用其配置与生命周期所有者。
+通过有授权的 HTTP unary 与 WebSocket mux 路由提供选定 Cordis 服务，并在运行中的 `ProfileSession` 上挂载管理能力，复用其配置与生命周期所有者。
 
 ## 安装
 
-使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。
+使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装最近发布的预览版（`0.2.1-alpha.4`）：
 
 ```console
 dotnet add package Cordis.NET.AspNetCore --version 0.2.1-alpha.4
 ```
 
+本文档描述 `main` 当前源码契约（DSH `0.2.2-rc.5` / Cordis `4.1.0`，面向下一目标版本 `0.2.2-alpha.1`）。在 `0.2.1-alpha.4` 之后引入的变更（包括 `TypertHostConnection` 显式 `TypertPeerOptions`、`MapCordisRemote` 逐请求准入回调及 `MapClientModuleAssets`）适用于本源码的内部候选制品及即将发布的 `0.2.2-alpha.1`。详见 [CHANGELOG（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md)。
+
 ## 按任务使用
 
-使用 .NET 10 ASP.NET Core Host。
+使用 .NET 10 ASP.NET Core Host：
 
 1. 声明 Service，在现有 Cordis Context 中提供实际实例。
-2. 将贡献注册到 TypertRegistry，在其执行域内创建 TypertHostConnection，明确指定 principal 与事件交互能力。
-3. 在 MapCordisRemote 前注册 UseWebSockets()。传入固定连接或按已认证 HttpContext 选择连接的准入回调，并提供 endpoint 授权回调。
+2. 将贡献注册到 `TypertRegistry`，在其执行域内创建 `TypertHostConnection`，明确指定 principal 与事件交互能力。
+3. 在 `MapCordisRemote` 前注册 `UseWebSockets()`。传入固定连接或按已认证 `HttpContext` 选择连接的准入回调，并提供 endpoint 授权回调。
 4. 生成客户端连接到实际映射的 Remote 地址。
 
-集成代码见[Host 与客户端接线](https://github.com/gentt1024/Cordis.NET/blob/main/docs/authoring.zh.md#登记调用与撤销合同)。Profile 管理由 `CordisManagement.Map` 提供 Host 状态、原始配置和客户端制品，`MountPluginManagerAsync` 在同一操作所有者上挂载生成式管理。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) 提供完整应用。
+集成代码见[Host 与客户端接线](https://github.com/gentt1024/Cordis.NET/blob/main/docs/remote-authoring.zh.md#登记调用与撤销合同)。Profile 管理由 `CordisManagement.Map` 提供 Host 状态、原始配置和客户端制品，`MountPluginManagerAsync` 在同一操作所有者上挂载生成式管理。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md) 提供完整应用。
 
-脱敏实时表单见[Settings 指南](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.zh.md)。通过显式 `JsonTypeInfo` 合同暴露选定进程内服务时，使用 `MapCordisService`。
+脱敏实时表单见 [Settings 指南](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.zh.md)。通过显式 `JsonTypeInfo` 合同暴露选定进程内服务时，使用 `MapCordisService`。
 
 ## 生命周期与支持范围
 

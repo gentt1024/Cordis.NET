@@ -25,7 +25,8 @@ await session.Context.RunAsync(ctx =>
     new SettingsForms(ctx, session.ConfigurationOperations);
     new SettingsController(ctx);
     registry.Register(ctx, contribution);
-    connection = new(ctx, new TypertGateway(ctx, registry));
+    connection = new(ctx, new TypertGateway(ctx, registry),
+        new TypertPeerOptions(TypertPrincipal.Owner, TypertPeerInteractions.None));
     ctx.Provide("connection", connection);
     return Task.CompletedTask;
 });
@@ -40,7 +41,7 @@ Deliver `clientArtifact.Module` and its declaration together, using the same mod
 
 ## Read and write from C#
 
-Generate an independent client with service `settingsController`, client name `SettingsClient` and namespace `Example.Settings`, using Composition's saved model and the [client project settings](authoring.md#generate-an-independent-net-client). This example uses a Host at `http://localhost:5000`; replace that address with your mapped endpoint and supply its authorization through HttpClient as required:
+Generate an independent client with service `settingsController`, client name `SettingsClient` and namespace `Example.Settings`, using Composition's saved model and the [client project settings](typert-models.md#generate-an-independent-net-remote-client-emit-dotnet). This example uses a Host at `http://localhost:5000`; replace that address with your mapped endpoint and supply its authorization through HttpClient as required:
 
 ```csharp
 using Cordis.Composition;
@@ -107,4 +108,4 @@ The .NET numeric carrier is double, matching JavaScript number. Revisions start 
 
 A stale expected revision refuses before persistence with `settings/conflict` and numeric `{ns, expected, actual}` details. Omission skips only the prior-form comparison; authorization, offered paths, full candidate validation, profile queue and captured-source consistency still apply. Omit the optional argument to omit it on the wire. Explicit JSON null is different and refused; never stringify a revision.
 
-Full configuration APIs retain their own file/source hash contract and share the same profile writer. A full-configuration hash is not a Settings form revision. Use [document opening](authoring.md#open-the-settings-document) only as a separately authorized Host action; it opens the Host's document, not a browser download.
+Full configuration APIs retain their own file/source hash contract and share the same profile writer. A full-configuration hash is not a Settings form revision. Use [document opening](plugin-authoring.md#application-configuration-and-settings-document-handoff) only as a separately authorized Host action; it opens the Host's document, not a browser download.

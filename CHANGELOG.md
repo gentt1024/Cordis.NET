@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+Target next preview release: `0.2.2-alpha.1` (not yet formally published; internal candidate artifacts may be built from this source before formal publication).
+
+- Promoted the locked upstream behavior baseline in `upstream.lock.json` to DeepSeek Harness `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`) with vendored Cordis `4.1.0`, Loader `1.1.0`, and Cosmokit `1.9.0`.
+- **Breaking (`Cordis.NET.Core`):** Restored upstream `LogLevel` severity ranks (`Error = 0`, `Warn = 1`, `Info = 2`, `Debug = 3`) and threshold precedence (`Levels[name]` → `Levels["default"]` → logger intercept → `Info`). Rebuild consumers that rely on enum numeric values or `DelegateLogExporter` default thresholds, migrate persisted records (old `Info` 1 → 2, old `Warn` 2 → 1), and move custom exporter default thresholds into `Levels["default"]`. Buffer appends now trim to `BufferSize`.
+- **Breaking (`Cordis.NET.Composition` / `Cordis.NET.AspNetCore`):** Restored explicit `TypertPeer` on direct `TypertGateway.InvokeAsync` / `StreamAsync` calls and required explicit `TypertPeerOptions` on `TypertHostConnection`. Added per-request HTTP/WebSocket admission callbacks to `MapCordisRemote`.
+- Restored Core service-binding lifetime, name-scoped refresh predicates, Active publication boundaries, Registry removal identity ordering, Loader sibling activation and partial-dispose timing, Fiber direct/pending update & activation-owned hook lifetimes, Include Journal per-field merge/retry, and shared `Scope` plugin identity.
+- Added `ClientModuleRegistry` for Loader-driven browser module selection, `CordisManagement.MapClientModuleAssets` for authorized `/plugins/<package>/assets/<path>` serving, `require.asset` in the browser SDK, and `dsh.bundle.platforms` Host platform restrictions (`Profile.SkippedBundles`, `PackageManifest.AssertBundlePlatform()`).
+- Updated `Cordis.NET.Extensions` timer-tick enumeration to enforce serial `MoveNextAsync` consumption and inert post-disposal debounce/throttle behavior.
+- Added `.NET 11` development Host runtime consumption guidance for the `net10.0` library batch (including collectible `TypeDescriptor` release and bounded pending-shadow cleanup).
+- Reorganized repository documentation into consumer guides, maintainer references, and `docs/archive/`, added Chinese architecture documentation (`docs/architecture.zh.md`), and aligned `NOTICE.md` and `scripts/check-docs.py` with the `0.2.2-rc.5` baseline.
+
 ## [0.2.1-alpha.4]
 
 - Use ordinary Debug and Release builds for local CLR plugins. Profiles retain the selected project across processes and distinguish a completed build from a failed or missing output. Hosts can opt in to online source inspection and registration with separate read, evaluation, save and activation decisions. Source checkouts remain after removal.

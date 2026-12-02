@@ -2,21 +2,23 @@
 
 [English](https://github.com/gentt1024/Cordis.NET/blob/main/src/Cordis.Extensions/README.md) | 中文
 
-通过 ProfileSession 运行应用的配置 Profile，协调刷新与 HMR，并提供定时器和控制台服务。本包基于 Core 与 Composition。
+通过 `ProfileSession` 运行应用的配置 Profile，协调刷新与 HMR，并提供定时器和控制台服务。本包基于 Core 与 Composition。
 
 ## 安装
 
-使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。
+使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装最近发布的预览版（`0.2.1-alpha.4`）：
 
 ```console
 dotnet add package Cordis.NET.Extensions --version 0.2.1-alpha.4
 ```
 
+本文档描述 `main` 当前源码契约（DSH `0.2.2-rc.5` / Cordis `4.1.0`，面向下一目标版本 `0.2.2-alpha.1`）。`0.2.1-alpha.4` 之后引入的变更（包括下方更新后的串行定时器节拍行为）适用于本源码的内部候选制品及即将发布的 `0.2.2-alpha.1`。详见 [CHANGELOG（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/CHANGELOG.md)。
+
 ## 按任务使用
 
-使用 `ProfileSession.StartAsync` 管理 Context、Loader、配置 include 和可选监听器。编辑及包操作使用 `session.ConfigurationOperations`，让它们共用会话队列。参考[组合与部署（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/docs/usage.md)或完整的[托管应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md)。
+使用 `Profiles.LoadAsync(profileDirectory, installationBundles, localBundles)` 加载 Profile，并构造 `ProfileLaunch(profile, home, overlays, installationBundles, localBundles)`。`ProfileSession.StartAsync(configurationPath, launch, modules, enableHmr: true)` 拥有 Context、Loader、配置 include 与可选监听器。编辑及包操作使用 `session.ConfigurationOperations`，让它们共用会话队列。参考[编写进程内插件与应用](https://github.com/gentt1024/Cordis.NET/blob/main/docs/plugin-authoring.zh.md#启动与配置应用)或完整的[托管应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md)。
 
-关闭监听后仍可调用 `RefreshAsync` 手动刷新，检查返回的 `ProfileReloadResult`，包括 `RequiresRestart` 与警告。[应用作者指南](https://github.com/gentt1024/Cordis.NET/blob/main/docs/authoring.zh.md#启动与配置应用)说明启动策略、诊断和配置准入。
+关闭监听后仍可调用 `RefreshAsync` 手动刷新，检查返回的 `ProfileReloadResult`，包括 `RequiresRestart` 与警告。
 
 ## 读取定时器节拍
 

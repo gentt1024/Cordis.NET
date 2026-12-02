@@ -1,8 +1,10 @@
 # Contributor agent guidance
 
-- Treat `upstream.lock.json` as the behavior-baseline authority; do not use floating revisions.
-- For behavior changes, follow [the porting guide](docs/porting.md) and read [current compatibility](docs/compatibility.md). Record material adaptations under the existing difference ID when one applies.
-- Keep English and Chinese paired documents synchronized.
-- Run focused tests; run `python scripts/verify.py` for runtime, package, compatibility, or release changes.
-- Do not commit credentials, personal paths, machine-specific raw logs, build caches, or private handoff material.
-- Preserve third-party notices and licenses. Discuss public API or intentional semantic changes first.
+- Cordis.NET is a faithful, idiomatic .NET port of the pinned Cordis runtime and agreed application infrastructure. Treat `upstream.lock.json` as the behavior-baseline authority; do not float revisions.
+- For behavior changes, follow [the porting guide](docs/porting.md), check [compatibility](docs/compatibility.md), and record material adaptations or open items under their stable ID in [porting differences](docs/porting-differences.md).
+- Keep active documentation focused on current behavior: consumer guides (`docs/getting-started.md`, `docs/core-concepts.md`, `docs/plugin-authoring.md`, `docs/remote-authoring.md`, `docs/typert-models.md`, `docs/clr-artifacts.md`, `docs/settings.md`, `docs/management.md`, `docs/remote-events.md`, `docs/configuration-description.md`) and maintainer references (`docs/architecture.md`, `docs/compatibility.md`, `docs/porting-differences.md`, `docs/development.md`, `docs/validation.md`). Do not append dated slice diaries to active guides.
+- Place historical decisions, audits, and dated acceptance logs under `docs/archive/`. Archived files are exempt from ongoing bilingual synchronization.
+- Maintain each capability contract in one authoritative place (for example, Typert backend support lives in `docs/development.md#generation-backend-support`).
+- When changing public APIs, backend support, or the upstream baseline, update affected consumer examples, `CHANGELOG.md` (`Unreleased`), `NOTICE.md`, and active English/Chinese paired documents together. Clearly distinguish published NuGet versions from unreleased `main` or internal candidate contracts; never claim an unreleased version is published.
+- Validate changes with `python scripts/check-docs.py` for documentation, `python scripts/format.py --check` for C# formatting, focused owner tests for local edits, and `python scripts/verify.py` for runtime, package, compatibility, or release changes.
+- Do not commit credentials, personal paths, machine-specific raw logs, build caches, or private handoff material. Preserve third-party notices and licenses, and discuss public API or intentional semantic changes before implementing them.

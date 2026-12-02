@@ -134,3 +134,37 @@ await artifacts.ResumeAsync(affectedRequests);
 CheckApplicationContract 是应用策略，输出读取 invocation 的结果 codec ResultSchema，沿用正常惰性投影与诊断。长期保留时复制 JSON Schema 和字符串，不保留插件、codec、delegate 或 Type。
 
 准入失败或切换前取消会退出候选并保留旧映射。切换失败须检查既有恢复结果：仅在确认提交或成功恢复后恢复受影响合同，并保留原失败；该片段不实现应用失败分支。准入结束后 view 关闭，已捕获 CLR 对象仍是有效对象。factory 和 Schema 准备执行可信作者代码，其副作用不在回滚内。已安装包升级仍要求重启，不使用这条开发替换路线。
+
+## 运行 CLR 替换示例
+
+[CLR 控制台宿主](../examples/Probes.Clr/Program.cs)仅引用共享合同与 `Cordis.Clr`（传递引入 Composition），不静态引用 `Probes.Plugin`，直接从两个已准备的夹具目录加载同一份提供者源码：
+
+```console
+dotnet build tests/fixtures/ProbeV1/ProbeV1.csproj -c Release
+dotnet build tests/fixtures/ProbeV2/ProbeV2.csproj -c Release
+dotnet run --project examples/Probes.Clr/Probes.Clr.csproj -c Release -- tests/fixtures/ProbeV1/bin/Release/net10.0 tests/fixtures/ProbeV2/bin/Release/net10.0
+```
+
+宿主将精确合同程序集传给 `ClrModuleResolver`，加载 V1、激活两个消费者、将 V1 替换为 V2，并验证两个消费者重新获取绑定调用者的视图。退出码为 0 表示贡献检查、生命周期清理与卸载请求均已完成；GC 回收本身仍可能处于待完成状态。
+
+## 在一个作者包中声明多个 CLR 入口
+
+在 `cordis.plugin.json` 中保留单入口的 `assembly` 与 `entryType` 字段，并通过可选的 `exports` 对象在同一程序集中声明额外子路径，详见[独立多入口夹具](../tests/fixtures/ClrMultiEntry/Plugin.cs)：
+
+```json
+{
+  "assembly": "IndependentMultiEntry.dll",
+  "entryType": "IndependentMultiEntry.First",
+  "exports": {
+    "./second": "IndependentMultiEntry.Second"
+  }
+}
+```
+
+`DotnetPluginToolchain` 会将包根注册为 `nuget:independentmultientry`，将额外入口注册为 `nuget:independentmultientry/second`。单入口作者无需提供空的 `exports` 表。模块选择与 Cordis 服务 `Provide` 仍是彼此独立的操作。
+
+`ClrModuleResolver` 会将规范化 bundle 目录相同的导出加载到同一个可回收 `AssemblyLoadContext` 中。`StableDirectory` 原地加载保留文件，显式 `ShadowCopy` 共享同一份开发副本；同一已加载 bundle 的所有入口必须使用相同模式。指向同一程序集与入口类型的别名复用同一插件实例，不同入口类型保持独立插件。移除其中一个解析租约不会影响其他导出；最后一个租约移除时才请求 bundle 卸载。移除解析映射前请先停止相关 Fiber。
+
+解析器默认与宿主共享 Core、Clr 和 Composition 合同程序集，其他宿主机合同程序集通过 `sharedContracts` 精确传入，插件私有依赖留在 bundle 内。显式注册也可在同一 bundle 目录下选择不同的主程序集：各自贡献依赖解析器，字节相同的副本复用同一依赖，同名但二进制冲突的依赖会在执行工厂前被拒绝（见[多程序集夹具](../tests/fixtures/ClrMultiAssembly/Consumer.cs)）。
+
+替换含多个不同导出的 bundle 时，使用 `ClrModuleResolver.ReplaceAsync` 的字典重载并传入所有已注册请求（含未加载导出和别名）。回调接收 `IReadOnlyList<ModuleReplacement>`（含 `Previous` 与 `Replacement`），允许原本共享同一旧插件的多个导入拆分为不同后继实现。`Entry.Module` 记录实际支撑该条目的导入，修改名称映射不会立即改写它，直到替换或重新启用。持有 `ResolvedModule` 会保留导出的插件，期望可回收卸载前请释放调用方引用。

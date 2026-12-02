@@ -1,7 +1,7 @@
 # Attribution
 
 Cordis.NET is an independently maintained .NET implementation targeting the Cordis sources vendored in
-DeepSeek Harness at `687f282e8625c6b8d11ff58211a90524be2e4317`. It is not an official
+DeepSeek Harness at `9c2670d3bce5275e0d1610272958121af87787bb` (`0.2.2-rc.5`, Cordis `4.1.0`). It is not an official
 DeepSeek, Cordiverse or Microsoft project. The lock distinguishes the Harness release label,
 vendored package version and source origins.
 

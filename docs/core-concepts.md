@@ -50,4 +50,4 @@ Core can register plugins directly, as in [your first plugin](getting-started.md
 
 Use `StaticModuleResolver` when plugins are known at build time, including Native AOT applications. Use `ClrModuleResolver` for runtime DLL loading on an ordinary .NET runtime. The [Composition example](../examples/Composition/Program.cs) shows static modules and a live update; [CLR artifacts](clr-artifacts.md) covers independent plugin delivery.
 
-Remote is an optional boundary over selected services. It reuses the application's Context and Registry, while the host owns authorization and connection lifetime. Continue with [authoring](authoring.md) when you need generated .NET or Web consumers.
+Remote is an optional boundary over selected services. It reuses the application's Context and Registry, while the host owns authorization and connection lifetime. Continue with [plugin authoring](plugin-authoring.md) for in-process workflows or [Remote authoring](remote-authoring.md) when you need generated .NET or Web consumers.

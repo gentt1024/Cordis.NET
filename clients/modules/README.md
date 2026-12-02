@@ -12,9 +12,9 @@ Install the published archive for package imports and declarations:
 npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alpha.4/cordis-net-client-modules-0.2.1-alpha.4.tgz
 ```
 
-For direct browser loading, serve the complete built runtime directory at a same-origin path such as `/client-runtime`. Keep its modules, declarations and `LICENSES.txt` together. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) shows native Host artifact mapping. Runtime and author-tool archives have separate roles and are both on the [matching release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4).
+For direct browser loading, serve the complete built runtime directory at a same-origin path such as `/client-runtime`. Keep its modules, declarations and `LICENSES.txt` together. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) shows native Host artifact mapping. Runtime and author-tool archives for the latest published preview (`0.2.1-alpha.4`) are on the [matching release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4).
 
-The SDK uses the DSH 0.2.2-rc.5 client packages with Cordis 4.1.0, Loader 1.1.0 and Cosmokit 1.9.0. Serve the entire runtime directory, including its shared `shared-*.mjs` chunks. Plugins receive the same Context, Service and Slots objects as the host page. Browser boot supplies its module resolver before importing entries. Node filesystem resolution is available only in a Node host.
+On `main` (targeting `0.2.2-alpha.1` and internal candidate builds from source), the SDK uses the DSH `0.2.2-rc.5` client packages with Cordis `4.1.0`, Loader `1.1.0`, and Cosmokit `1.9.0` (including `ClientModuleRegistry`, `MapClientModuleAssets`, and `require.asset` below). Serve the entire runtime directory, including its shared `shared-*.mjs` chunks. Plugins receive the same Context, Service and Slots objects as the host page. Browser boot supplies its module resolver before importing entries. Node filesystem resolution is available only in a Node host.
 
 The npm lock identifies the published packages. The source record lists the Git revision and hashes for each file retained from upstream. Five match the upstream source exactly. The two adapted files preserve recovery after failed activation and the release decision when a subscriber reenters during notification. [Source provenance](vendor/provenance.json)
 
@@ -53,7 +53,7 @@ management.subscribe(event => renderProgress(event))
 
 Use the generated `/management` module for plugin/package operations. Installation sends the inspection's `contentHash` as `inspectedHash` and a caller-owned `requestId`. After losing a response, query that generation's active `waitForInstall`; null means unknown. The fetch carrier supplies authentication and `If-Cordis-Generation`. Raw configuration mutations require the connected generation and are never replayed. `ManagementHttpError` is a known HTTP refusal; `ManagementOutcomeUnknown` means the mutation outcome is unknown.
 
-Use the generated Settings module for live forms with numeric revisions, optional expected revisions and secret-presence sidecars. Full configuration retains its separate hash fence. See [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.md) and the [management contract](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management-remote-migration.md).
+Use the generated Settings module for live forms with numeric revisions, optional expected revisions and secret-presence sidecars. Full configuration retains its separate hash fence. See [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.md) and the [management contract](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management.md).
 
 ## Supply modules and UI contributions
 

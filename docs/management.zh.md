@@ -1,11 +1,11 @@
 # 标准管理与通知合同
 
-[English](management-remote-migration.md) | 中文
+[English](management.md) | 中文
 
 在运行中的 Profile 上使用生成式 `pluginManager` 合同和选定 `$events` 流。
 `PluginManager` 共用其 `PluginConfigurationOperations`、工具链与安装任务表。
 [CLI](../tools/Cordis.Cli/README.zh.md) 和 [ManagedApplication](../examples/ManagedApplication/README.zh.md)
-提供完整消费者。这些合同已包含在发布的 `0.2.1-alpha.1` 中，切换版本时保持生成客户端与运行时包匹配。
+提供完整消费者。切换版本时请保持生成客户端与运行时包匹配。
 持久 Profile 格式有自身兼容边界。
 
 ## 公开操作
@@ -46,7 +46,7 @@ NuGet 来源及 SDK preparation 是固定包工作流的 .NET 适配。构建批
 不安全覆写。此适配保留已记录的 .NET 启动与数据保护政策，并返回失败的授权结果；
 manifest 和 patch 仍要求成功读取其来源。
 
-S4 为标准 `PluginManagerChange` 与 `PackageChange` wire 结果增加可空 `restartReason`，生成的 .NET 和浏览器客户端从同一声明模型取得该字段。只有 application 要求重启时它才非 null。`no-hmr` 表示没有生命周期协调者，关闭自动观测的手动 session 仍有协调。`package-moved` 表示保留的不可变映射或制品发生变化，`host-module` 保护 installation 代码，`unmanaged-plugin` 保护操作所有权之外的插件实例。`module-comparison` 用于无法确定可安全替换的模块比较。直接更新保存后保留旧路由；在线路径是先移除再安装。激活失败时 `installed` 和 `selected` 可以为 true，而 application 为 `failed`，须分别处理。
+标准 `PluginManagerChange` 与 `PackageChange` wire 结果包含可空 `restartReason` 字段，生成的 .NET 和浏览器客户端从同一声明模型取得该字段。只有 application 要求重启时它才非 null。`no-hmr` 表示没有生命周期协调者，关闭自动观测的手动 session 仍有协调。`package-moved` 表示保留的不可变映射或制品发生变化，`host-module` 保护 installation 代码，`unmanaged-plugin` 保护操作所有权之外的插件实例。`module-comparison` 用于无法确定可安全替换的模块比较。直接更新保存后保留旧路由；在线路径是先移除再安装。激活失败时 `installed` 和 `selected` 可以为 true，而 application 为 `failed`，须分别处理。
 
 ## 生成客户端用法
 

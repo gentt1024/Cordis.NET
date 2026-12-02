@@ -4,9 +4,10 @@ English | [中文](development.zh.md)
 
 ## Current support and release status
 
-This source targets [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4). Its matching release page identifies publication status, final source and artifact evidence. The fixed DSH 0.2.1-rc.2 baseline and recorded Windows adaptation are unchanged.
+- **Latest published preview:** [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4) (DSH `0.2.1-rc.2` baseline). Its release page owns its publication status, final source tag, and artifact checksums.
+- **Current source (`main`):** Locked to DSH `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`) with vendored Cordis `4.1.0` in [upstream.lock.json](../upstream.lock.json), targeting the next preview release **`0.2.2-alpha.1`**. Internal candidate artifacts may be built from this source for early consumption before formal publication. See [CHANGELOG](../CHANGELOG.md) (`Unreleased`) for breaking migrations and additions since `0.2.1-alpha.4`, and [publication readiness](publication-readiness.md) for formal release gates.
 
-Alpha.3 corrects closed generic DTOs in saved-model Web contracts through the existing common argument bindings. Normal PackageReference/MSBuild generation retains explicit reference models and nested argument nullability; see [Remote authoring](authoring.md). It does not add Web string-enum conversion. Alpha.2 already includes the incremental-generation and referenced-assembly Host-default fixes from [PR #28](https://github.com/gentt1024/Cordis.NET/pull/28) and [PR #29](https://github.com/gentt1024/Cordis.NET/pull/29). Use one matching package/tool batch; a passing PR or local candidate does not establish formal publication. [Publication readiness](publication-readiness.md) describes the release gates.
+Use one matching package and tool batch; a passing PR or local candidate build does not establish formal publication.
 
 | Area | Current use and boundary |
 |---|---|
@@ -23,7 +24,7 @@ Every upstream path below uses [upstream.lock.json](../upstream.lock.json). This
 
 | Responsibility | Fixed upstream / .NET adaptation | Source owner | Primary check and distinct consumer |
 |---|---|---|---|
-| Execution and service views | [vendor/cordis/src](https://github.com/deepseek-ai/deepseek-harness/tree/687f282e8625c6b8d11ff58211a90524be2e4317/vendor/cordis/src); typed views replace contextual JS rebinding | [Core](../src/Cordis.Core): Context, Fiber, ReflectService | [CoreTests](../tests/Cordis.Core.Tests/CoreTests.cs); isolated package consumer |
+| Execution and service views | [vendor/cordis/src](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src); typed views replace contextual JS rebinding | [Core](../src/Cordis.Core): Context, Fiber, ReflectService | [CoreTests](../tests/Cordis.Core.Tests/CoreTests.cs); isolated package consumer |
 | Configuration / Settings | packages/boot and packages/api; typed fields and STJ over the existing writer | [Composition](../src/Cordis.Composition): configuration operations, SettingsForms | [ConfigurationEditTests](../tests/Cordis.Composition.Tests/ConfigurationEditTests.cs); [Settings caller](../scripts/verify-typert-dotnet.py) |
 | Installation | packages/boot; NuGet/SDK preparation retains operation/task ownership | [Extensions](../src/Cordis.Extensions), [Clr](../src/Cordis.Clr) toolchain | [ConfigurationSessionTests](../tests/Cordis.Extensions.Tests/ConfigurationSessionTests.cs); [deployment](../scripts/verify-clr-deployment.py) |
 | Model / backends | packages/typert/generator; Roslyn and STJ replace TS analysis/codecs | [Model](../tools/Cordis.Typert.Generator/Model), [Generation](../src/Cordis.Composition/Generation), MSBuild targets | [Independent callers](../scripts/verify-typert-dotnet.py), including build/pack/design-time wiring |
@@ -66,7 +67,7 @@ Choose a backend by the artifact you need. Extraction records common declaration
 | Public DTOs, arrays, supported collections and string-key dictionaries | Uses the selected codec and real author metadata. | Supported within the declaration projection. | Public top-level non-generic classes, public readable properties with public set/init, no inheritance/interfaces or parameterized constructor. | Supported public DTO shapes with directional input/output contracts. |
 | Explicit referenced source models | Host model composition preserves Service drift checks; referenced initializer facts require the owning source model. | Exact assembly-qualified identities; missing/conflicting source facts refuse generation. | Same identity and source requirements; references do not add roots. | Same identity and source requirements; no provider DLL loading. |
 | Value-type structs and readonly record structs | Depends on registered metadata/codec. | Supported data carriers, including constructor-backed readonly members. | Refused. | Refused by the current DTO projection. |
-| Closed authored generics, e.g. Response<Row> | Can bind a closed registered type within its codec support. | Supported unconstrained data definitions with actual closed arguments; not arbitrary open generic endpoints or constrained execution. | Authored generic DTOs refused. | Authored generic DTOs refused. |
+| Closed authored generics, e.g. Response<Row> | Can bind a closed registered type within its codec support. | Supported unconstrained data definitions with actual closed arguments; not arbitrary open generic endpoints or constrained execution. | Authored generic DTOs refused. | Supported unconstrained data definitions with closed arguments (retaining nested argument nullability, conditional output omission, and distinct Schema definitions per closure); open generic endpoints and constrained generics refused. |
 | Getter-only / readonly members | Output follows actual metadata and direction. | Generated JSON constructor parameters can receive readonly wire data; no accessor body is copied. | Requires public set/init properties; fields/getter-only carriers refused. | Supported directional member facts only; no accessor execution. |
 | System.Guid | Default STJ UUID string contract. | Native Guid, including supported nullable/container uses. | Native Guid in the supported data subset. | String with UUID Schema; not arbitrary ID wrappers or Guid dictionary keys. |
 | Public source enums | Uses actual registered serializer. | Numeric enums and the recognized default generic JsonStringEnumConverter<TEnum> policy. | Numeric enums and the same recognized generic converter. | Numeric enums; string-converted enums refused. Check the documented numeric precision boundary. |
@@ -80,9 +81,9 @@ The C# Remote projection also retains recognized ImmutableArray<T> and DateTimeO
 
 The nullability/default query graph reuses ordinary recursive uses. Its 256 budget counts active uses of the same generic declaration on one path, not all sibling nodes, and can refuse a finite path. This is separate from backend limits: ordinary data projection still bounds reachable definitions at 256 and has its own traversal/type restrictions. No backend promises arbitrary C# graphs.
 
-When static generation cannot reproduce a contract, runtime `TypertArtifacts.GenerateClient(contribution)` can export the actual Host descriptors through the shared emitter where supported. That is an explicit runtime route, not automatic reflection fallback or a second model format. Preserve one primary model, explicit references and normal build/pack inputs; regenerate with matching packages/tools when facts change. [Authoring](authoring.md#generate-models-and-independent-clients) gives the inputs and [compatibility](compatibility.md) records platform adaptations.
+When static generation cannot reproduce a contract, runtime `TypertArtifacts.GenerateClient(contribution)` can export the actual Host descriptors through the shared emitter where supported. That is an explicit runtime route, not automatic reflection fallback or a second model format. Preserve one primary model, explicit references and normal build/pack inputs; regenerate with matching packages/tools when facts change. [Typert models](typert-models.md) gives the inputs and [compatibility](compatibility.md) records platform adaptations.
 
-Published alpha.1 contains the C# struct/generic/default projection support above. Alpha.2 adds incremental generation and referenced-assembly Host-default fixes; see [release and source status](#current-support-and-release-status). Support statements do not replace the [actual validation evidence](validation.md) or prove complete DSH product/SDK interoperability.
+This table is the authoritative capability matrix for all four Typert generation backends. Support statements do not replace the [actual validation evidence](validation.md) or prove complete DSH product/SDK interoperability.
 
 ## Fast loop
 
@@ -92,7 +93,7 @@ The package version for source builds is defined once in [Directory.Build.props]
 dotnet msbuild src/Cordis.Core/Cordis.Core.csproj -getProperty:Version
 ```
 
-Ordinary commits do not require a package version bump. The source version does not establish NuGet availability; use the [installation guide](getting-started.md) for published packages and the [authoring guide](authoring.md) for authoring API availability and source examples.
+Ordinary commits do not require a package version bump. The source version does not establish NuGet availability; use [getting started](getting-started.md) for published packages and [plugin authoring](plugin-authoring.md) / [Remote authoring](remote-authoring.md) for current source contracts.
 
 Third-party dependency versions are declared in [Directory.Packages.props](../Directory.Packages.props); projects keep their own `PackageReference` items and metadata. Each project's `packages.lock.json` records its resolved dependency graph, and validation continues to use `--locked-mode`. Transitive pinning is not enabled. SDK-provided implicit packages remain controlled by the selected SDK.
 

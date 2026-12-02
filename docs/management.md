@@ -1,13 +1,12 @@
 # Standard management and notification contracts
 
-English | [中文](management-remote-migration.zh.md)
+English | [中文](management.zh.md)
 
 Use the generated `pluginManager` contract and selected `$events` stream over the running
 profile. `PluginManager` shares its `PluginConfigurationOperations`, toolchain and installation
 table. The [CLI](../tools/Cordis.Cli/README.md) and [ManagedApplication](../examples/ManagedApplication/README.md)
-provide complete consumers. These contracts are included in published `0.2.1-alpha.1`;
-keep generated clients and runtime packages matched when changing versions. Persisted
-profile formats have their own compatibility boundary.
+provide complete consumers. Keep generated clients and runtime packages matched when changing
+versions. Persisted profile formats have their own compatibility boundary.
 
 ## Public operations
 
@@ -55,7 +54,7 @@ Mutations require the current `If-Cordis-Generation`; reads can send it too. The
 authorization still controls the physical `/remote` carrier. Required nullable DTO fields are
 sent explicitly as null, so the generated .NET client validates the same contract the service emits.
 
-S4 adds nullable `restartReason` to the standard `PluginManagerChange` and `PackageChange` wire results. Generated .NET and browser clients use this field from the same declaration model. It is null unless application requires restart. `no-hmr` means no lifecycle coordinator; manual sessions with watching disabled still coordinate. `package-moved` covers a retained immutable mapping or artifact change, `host-module` protects installation code, and `unmanaged-plugin` protects plugin instances outside the operation's ownership. `module-comparison` is reserved for a module comparison that cannot establish safe replacement. Saved direct updates retain the old route; the supported online path is removal followed by installation. A failed activation may leave `installed` and `selected` true, with application `failed`; handle those fields independently.
+`PluginManagerChange` and `PackageChange` wire results include a nullable `restartReason` field consumed by generated .NET and browser clients from the same declaration model. It is null unless application requires restart. `no-hmr` means no lifecycle coordinator; manual sessions with watching disabled still coordinate. `package-moved` covers a retained immutable mapping or artifact change, `host-module` protects installation code, and `unmanaged-plugin` protects plugin instances outside the operation's ownership. `module-comparison` is reserved for a module comparison that cannot establish safe replacement. Saved direct updates retain the old route; the supported online path is removal followed by installation. A failed activation may leave `installed` and `selected` true, with application `failed`; handle those fields independently.
 
 ## Generated client use
 
