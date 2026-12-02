@@ -2,6 +2,22 @@
 
 English | [中文](compatibility.zh.md)
 
+## Remote calls and admission
+
+Direct callers supply a Peer. An ASP.NET route can bind one admitted connection or ask the Host to admit each HTTP request or socket handshake. Closing a socket releases its borrow. Resource and method authorization run at invocation. Withdrawing a definition or changing a selected provider during preparation prevents dispatch. Once business code starts, its result, exception and stream belong to that call. Dispatch still requires a strict declaration. See the [authoring guide](authoring.md).
+
+A resource kind can register a field or a synchronous resolver. The resolver receives the decoded named arguments and their declared parameter order. A null return leaves that kind untouched. Invalid identities or extraction failures refuse access. The local CLR result retains the business exception for inspection. HTTP and WebSocket carriers expose only the code, message and JSON details. Holding the local exception keeps its CLR object reachable. Generated strict unary clients decode non-void results after transport reconstruction. Dispatch continues to require strict generated declarations. [Pinned Gateway](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/api/gateway/src/index.ts) · [U1 Typert](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/typert)
+
+An outgoing implementation can register itself again during cleanup. Profile and source HMR check the current Registry before completing retirement. If the outgoing implementation acquired a new registration, Profile retains its route and requests a restart. Source HMR returns a retirement failure.
+
+The dated Remote records below describe their respective revisions. The explicit Peer and bound-call contracts supersede the former implicit operator and generation checks on completed business results.
+
+## Client module sources and publication
+
+Loader identifies a source by its entry specifier and owning tree base URI. An enabled entry with a Fiber can contribute a client module. Removing its last source withdraws the row. A Host with an explicit roster can still call ClientModuleCatalog.CaptureAsync. A producer rebuild rereads the selected package metadata. An unchanged source, declaration and artifact preserve the current publication. A source move can change the asset location even when the graph and JavaScript revision are identical.
+
+Precompiled packages can expose authorized images through their declared asset exports. Producers use revisioned filenames for immutable URLs. If the graph temporarily becomes unorderable, the last captured JavaScript remains available while live file reads use the current selection. The SDK authoring path continues to support inline images. This support covers declared client modules and assets. Product shell composition, Workers and a general static-file service remain outside this adapter.
+
 ## Configuration updates and composition writes
 
 This branch adopts Fiber updates, Loader commits and the Include journal from DSH candidate `9c2670d`. The formal baseline stays at `687f282`. Fibers resolve candidates independently, emit the original input for persistence and publish the result only while its activation is current. Data plugins can receive volatile references directly from the declaration. Typed CLR plugins can keep explicit projections. Settings reads the active value and validates the interpolated inherited layer using the declaration. Reading the form leaves the running graph alone. If the file no longer selects a mounted entry, the form still describes the live value and has no inherited options for that entry. An edit reconciles, checks the revision and validates the complete candidate inside the existing queue. [Configuration declarations](configuration-description.md)

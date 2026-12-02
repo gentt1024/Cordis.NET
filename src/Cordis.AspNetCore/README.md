@@ -17,8 +17,8 @@ dotnet add package Cordis.NET.AspNetCore --version 0.2.1-alpha.4
 Use a .NET 10 ASP.NET Core Host.
 
 1. Declare the Service and provide its actual instance in the existing Cordis Context.
-2. Register its generated contribution in `TypertRegistry` and create a Host-owned `TypertHostConnection` in that execution domain.
-3. Add `UseWebSockets()` before mapping `MapCordisRemote`, and supply the Host's authorization callback.
+2. Register the contribution in TypertRegistry and create a TypertHostConnection in its execution domain with an explicit principal and event interaction capacity.
+3. Register UseWebSockets() before MapCordisRemote. Supply a fixed connection or an admission callback that selects one from the authenticated HttpContext, along with the endpoint authorization callback.
 4. Connect the generated client to that mapped Remote address.
 
 Follow [Host and client wiring](https://github.com/gentt1024/Cordis.NET/blob/main/docs/authoring.md#register-call-and-withdraw-contracts) for the integration code. For profile management, `CordisManagement.Map` exposes host state, raw configuration and client artifacts; `MountPluginManagerAsync` mounts generated management over the same operations. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) provides a complete application.

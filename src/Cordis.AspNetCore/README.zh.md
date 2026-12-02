@@ -17,8 +17,8 @@ dotnet add package Cordis.NET.AspNetCore --version 0.2.1-alpha.4
 使用 .NET 10 ASP.NET Core Host。
 
 1. 声明 Service，在现有 Cordis Context 中提供实际实例。
-2. 将生成贡献注册到 `TypertRegistry`，在该执行域创建 Host 所有的 `TypertHostConnection`。
-3. 在映射 `MapCordisRemote` 前添加 `UseWebSockets()`，并提供 Host 授权回调。
+2. 将贡献注册到 TypertRegistry，在其执行域内创建 TypertHostConnection，明确指定 principal 与事件交互能力。
+3. 在 MapCordisRemote 前注册 UseWebSockets()。传入固定连接或按已认证 HttpContext 选择连接的准入回调，并提供 endpoint 授权回调。
 4. 生成客户端连接到实际映射的 Remote 地址。
 
 集成代码见[Host 与客户端接线](https://github.com/gentt1024/Cordis.NET/blob/main/docs/authoring.zh.md#登记调用与撤销合同)。Profile 管理由 `CordisManagement.Map` 提供 Host 状态、原始配置和客户端制品，`MountPluginManagerAsync` 在同一操作所有者上挂载生成式管理。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) 提供完整应用。

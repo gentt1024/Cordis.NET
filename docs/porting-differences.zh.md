@@ -16,7 +16,7 @@
 
 - **META-001 · 已纠正。** 仓库已将 Cordis 包版本标签纠正为 4.0.5，沿用同一 DSH 提交。下次晋升时再核上游清单。[纠正记录](https://github.com/gentt1024/Cordis.NET/pull/35) · [U0 包清单](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/vendor/cordis/package.json)
 - **CORE-004 · 已有适配。** 显式服务视图在 JIT 与 AOT 下携带调用者 Context。ADR 002 说明了代理任意 CLR 具体类型时的限制。Hook 时序和调用者归属仍待核对。[架构裁决](architecture.md)
-- **REMOTE-001 · 已有适配，待复审。** U0 接收显式 Peer。.NET 可信进程内重载可以选取 Connection 或 owner Peer。改变重载前须核对直接调用者及迁移影响。[S5 现行合同](compatibility.zh.md#候选-remote-身份与资源分片2026-10-23)
+- **REMOTE-001 · 已恢复 U0。** Native Gateway 要求传入显式 Peer。Host 选择并持有已准入的连接，HTTP 请求与 socket 借用该连接。[调用方迁移](authoring.zh.md)
 - **HMR-001 / CLR-001。** 同一链接项目产生新的完成输出时，profile 刷新可以先停止受管实例，再发布新路由并应用新组合。新实现激活失败后，可以通过后续刷新接纳修正。对单个 CLR bundle 显式替换源码实现时，可以用原始配置恢复先前实现。多个 Host 可以共享稳定的构建输出，卸载时只有私有影子目录的所有者可以回收自己的副本。[CLR 开发](clr-artifacts.zh.md) · [U1 HMR](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/boot/hmr/src/index.ts)
 - **GOV-001 · 贡献流程。** 此项由[移植指南](porting.zh.md)和常规 PR 审查承载。普通翻译无需登记。
 

@@ -2,6 +2,22 @@
 
 [English](compatibility.md) | 中文
 
+## Remote 调用与身份
+
+直接调用须显式传入 Peer。ASP.NET 支持把路由绑定到一个已准入的连接，也可在每次 HTTP 请求或 socket 握手时调用 Host 的准入回调。socket 关闭只释放借用。资源授权和方法授权在调用时执行。准备期间撤销声明或改变已选提供者会阻止派发。业务已经开始后，结果、异常和流仍属于原调用。可派发的方法仍由严格声明限定。详见[作者指南](authoring.zh.md)。
+
+同一资源种类可登记字段或同步提取函数。提取函数接收本次已解码的命名参数与声明的参数顺序；返回 null 表示此调用没有触及该种类。无效标识或提取异常拒绝资源访问。 Native 进程内结果保留业务异常供调用方检查。HTTP 和 WebSocket 仅传输错误码、消息与 JSON 详情；持有本地异常的调用方也持有其 CLR 对象。严格 unary 客户端在传输复原后调用已生成的非 void 结果解码器。无严格生成声明的方法继续拒绝动态派发。[固定 Gateway](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/api/gateway/src/index.ts) · [U1 Typert](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/typert)
+
+旧实现可在清理期间重新注册自身。退役完成前，Profile 和源码 HMR 复核当前 Registry 中的实际注册。若发现新登记的旧实现，Profile 保留原路由并要求重开，源码 HMR 在退役阶段返回失败。
+
+以下带日期的 Remote 记录描述当时的行为。早期的隐式 operator 和对已执行业务结果的代际检查已由上述合同替代。
+
+## Client 模块来源与发布
+
+Loader 按入口说明符与所属树的 base URI 识别来源。未禁用且已有 Fiber 的入口可贡献客户端模块。最后一个来源撤下后撤销对应行。Host 显式选择名单仍可调用 ClientModuleCatalog.CaptureAsync。生产者报告重建时重新读取该包的元数据；来源、声明及制品均相同时保留现有发布。比较依赖图和代码修订之外，来源迁移还会改变资源读取位置。
+
+预编译包可通过约定的 assets 导出提供受授权的图片。用内容修订命名不可变 URL。图暂时无法排序时可以继续交付上一版已捕获的 JS，实时文件读取仍以当前选择为准。SDK 原有的内联图片作者路径继续可用。这里的支持范围限于已声明的客户端模块与资产，未覆盖完整产品 shell、Worker 或通用静态目录服务。
+
 ## 配置更新与组合写回
 
 本分支提前采用 DSH 候选 `9c2670d` 的 Fiber 更新、Loader 提交和 Include Journal。正式行为锁仍指向 `687f282`。Fiber 独立解析候选，保存通知携带原始输入，更新完成后只有仍属于当前激活的结果能发布。数据插件可从声明直接取得 volatile 引用；CLR 类型化插件可保留显式投影。Settings 从活动配置读取当前值，从继承层插值并通过声明校验得到基值；查看表单不会刷新运行图。如果文件已删除某个仍在运行的条目，表单仍显示活动值，该条目的继承选项为空。编辑在现有队列中重新协调、检查修订并校验完整候选。[配置声明](configuration-description.zh.md)

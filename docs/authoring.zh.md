@@ -244,15 +244,15 @@ Remote 方法支持必需普通参数，以及带受支持常量默认值的可�
 
 在既有 Cordis Context 中创建 `TypertRegistry` 和 `TypertGateway`。`TypertLoader.StartAsync` 通过显式 artifact resolver 发现活跃 Loader Entry 的贡献，不扫描程序集。静态作者通过 `StaticTypertArtifactResolver.Register` 登记生成贡献工厂。动态入口可以同时实现 `IClrTypertModule.CreateTypertContribution()` 和 `IClrPluginModule.CreatePlugin()`；`ClrModuleResolver` 从同一已加载 bundle 和工厂身份提供制品。见[静态消费者](../tests/fixtures/TypertConsumer/Consumer.cs)与[多入口消费者](../tests/fixtures/ClrMultiEntry/Consumer.cs)。
 
-Typert loader 的 owner Fiber 拥有登记及其激活期导入缓存。同一精确模块请求的多个活跃 Entry 共享一项贡献；最后一个匹配 Entry 移除后撤销贡献，除非显式配置了该请求。Registry 在发布前校验贡献并拒绝冲突。Gateway 调用解析活跃 Cordis provider 并检查登记有效性；撤销定义会使保留调用失效。
+Typert loader 的 owner Fiber 拥有登记及其激活期导入缓存。同一精确模块请求的多个活跃 Entry 共享一项贡献；最后一个匹配 Entry 移除后撤销贡献，除非显式配置了该请求。Registry 在发布前校验贡献并拒绝冲突。
 
-原生 Gateway 还在成功解析提供者之后、编码成功业务结果或流条目之前检查提供者代际。撤销 Service、lookup 或 Context 提供者不会主动中止已运行的工作；即使生成 definition 仍活跃，旧提供者的成功结果也会被拒绝。[独立生命周期用例](../tests/fixtures/TypertConsumer/LifetimeCases.cs) 在实际异步边界停住各提供者、完成替换，同时检查旧成功被拒绝与当前提供者可调用。这些检查属于原生有效性适配，不是产品退休或排空政策。
+Gateway 在派发前核对选定的声明、Context、lookup 和服务注册。准入后，调用交付已绑定实现的执行结果。替换提供者时，已完成的命令保留结果，已打开的流继续使用原迭代器。见[独立包消费用例](../tests/fixtures/TypertConsumer/LifetimeCases.cs)。
 
 动态 bundle 替换时保留 Typert loader owner，在候选准备完成后、切换 provider Fiber 前，向 `SuspendAsync` 传入受影响的精确 Loader 请求名称。Deployment 路由提供别名时，这些名称可能与 CLR resolver 键不同。Resolver 返回并提交后，对这些请求调用 `ResumeAsync`。失败时，仅当 `PluginReplacementFailure.Recovery` 确认为 `Succeeded` 才恢复，否则保持该作用域暂停。恢复传播登记异常，并在失败时撤销所选批次。登记或撤销观察者对同一请求重入生命周期操作会被拒绝。暂停脱离未完成导入，不强制停止 resolver 代码；保留的任务在结束前仍可能保留旧代码。独立多入口消费者验证无关包的贡献身份和调用保持不变、替换后 CLR codec 更新、恢复顺序及旧调用失效。保留的贡献、客户端、服务对象或错误仍可能保留可收集代码；所有权结束后应释放这些引用。
 
-`MapCordisRemote` 将 Host 持有的 `TypertHostConnection` 接到标准 HTTP unary 与文本 WebSocket mux 路由。在已有 Context 执行域内创建 Connection，并通过 `UseWebSockets()` 注册 ASP.NET WebSocket 中间件。Connection 拥有 operator Peer；请求与 socket 借用它。授权仍由 Host 回调决定。socket 退出释放 Peer 上的登记，不销毁 Peer。
+在所属 Context 中用显式 `TypertPeerOptions` 创建 Host 持有的 `TypertHostConnection`。在 `MapCordisRemote` 前调用 `UseWebSockets()`。单身份路由直接传入已准入的连接。多身份共用路由时，传入准入回调，按已认证的 `HttpContext` 选择连接，或返回 null 拒绝。各逻辑调用仍须通过 endpoint 授权。
 
-在同一执行域内通过 `owner.Provide("connection", connection)` 发布该 Connection，直接 Gateway 调用便会借用其 operator，并观察当前服务的替换。未挂载 Connection 时，Gateway 在自己的 Context 下延迟创建并拥有一个 operator。流在清理结束前保持初始 operator。宿主释放 Connection 时须撤销服务注册；Gateway 借用 Peer 不会接管该职责。
+将所选 Peer 传入 `gateway.InvokeAsync(endpoint, arguments, peer)`，或在已绑定身份的连接上调用 `connection.InvokeAsync`。一个 socket 在其寿命内借用同一 Peer，关闭时释放登记。Host 负责释放 Peer。
 
 unary 使用固定的 `client-request`／`server-response` 封套及关联 `rpcId`。Host 作者返回业务值、`Task` 或声明的流，共享运行代码负责帧和失败。Gateway 将取消期间的业务失败规范化；取消不能证明写入从未执行。流清理先等待尚未完成的 native read，再在 Invocation Context 中释放迭代器。关闭 Context 前须排空活动迭代器。
 
@@ -290,7 +290,7 @@ const output = resultCodecs["sample/Echo"].parse(decodedValue);
 
 codec 保留输出字段、必填性、省略、null、可选顶层 `undefined`、数组、string-key 字典和本地递归引用。可选字段可以不存在，显式 `undefined` 不等于 JSON null 或省略字段。默认二进制 metadata 接受包括空字节在内的 `Uint8Array`，而非序列化字符串；普通字符串和自定义 converter 输出保留其 JSON 表示。受支持的常量、联合、数值和集合约束由 emitter 使用的同一有界 Schema 编译。不支持的关键字或 pattern 在生成时拒绝。format 注解沿用既有 Schema 政策，不变成通用格式校验；递归判定限制为 256 层。保存模型的 binary metadata 仍明确拒绝，支持面不扩大。
 
-生成式 unary 调用只对二进制结果自动执行该 codec，顺序在附件还原和既有取消／撤销检查之后。无效值转为 `RemoteResult` 失败，code 为 `gateway/internal`，保留原本地 `TypeError` cause。普通 JSON 结果和流条目不增加自动业务校验。应用可在自行选择的校验边界独立使用导出 codec。这不提供 multipart 还原前的接受观察入口；若还原或 strict 二进制解码失败，应由应用通过请求身份和回执恢复消解未知结果。
+生成式 unary 调用在附件还原及取消检查后，使用生成的 codec 解码严格声明的非 void 结果。普通 JSON 与二进制结果解码失败均报告 gateway/internal，保留本地 TypeError。流条目和 void 返回保持各自的原有合同。
 
 ```typescript
 import { createRemote, mountRemote, TypertConnection } from "./remote.mjs";
@@ -319,14 +319,14 @@ await connection.dispose();
 
 ### Remote 身份与资源
 
-在所属 Context 的执行域内创建 Peer。普通 `TypertHostConnection(owner, gateway)` 仍选择允许事件回答的本地 owner。禁用事件交互的 owner 连接需要显式声明：
+在所属 Context 的执行域内创建 Peer。创建连接时明确指定 principal 与事件交互能力。以下示例允许本地 owner 发起业务调用。
 
 ```csharp
 var connection = new TypertHostConnection(owner, gateway,
     new TypertPeerOptions(TypertPrincipal.Owner, TypertPeerInteractions.None));
 ```
 
-如果需要另一段由 Host 所有的寿命，构造 `new TypertPeer(owner, options)`，传入 `gateway.InvokeAsync(endpoint, arguments, peer, cancellationToken)` 或 `StreamAsync`。所属会话结束时释放 Peer，并在关闭 root 前等待活动流清理。释放一个 Peer 不影响其他 Peer，也不取消已运行的 unary 调用。已释放但仍挂载的 Connection 不会回退到新 owner；若希望可信进程内调用恢复使用回退 Peer，须显式撤销该服务注册。
+也可在所属 Context 的执行域中创建 `new TypertPeer(owner, options)`，直接传给 Gateway。会话结束时释放 Peer，关闭 root 前等待活动流清理。其他 Peer 和已运行的 unary 调用保留各自寿命。Host 负责撤销自己发布的服务。
 
 Host 身份适配器从可信、不含凭据且带有 `kind` 字段的 JSON 构造 `TypertPrincipal`。该值克隆 JSON，原 document 随后可以释放。不能把请求载荷中的 principal 字段直接作为可信身份。`TypertPrincipal.PrincipalOf(TypertInvocation.Current)` 返回非 owner 身份，在 owner 调用或 Remote 调用之外返回 null。资源与事件策略控制非 owner 分发。
 
@@ -372,7 +372,7 @@ access.RegisterRemote(ctx, registry);
 
 [多入口门禁](../scripts/verify-clr-multi-entry.py) 独立打包作者 NuGet，通过 `PackageReference` 消费，安装包根/子路径入口，并验证共享身份、独立配置、成功与失败替换、撤销、真实 HTTP 上的生成 TypeScript 调用及错误参数。独立的 [Remote 门禁](../scripts/verify-typert.py) 覆盖原生 Remote 作者链。使用最新本地包批次及所需 Node/TypeScript 依赖。平台验收以[验证记录](validation.zh.md)中已完成结果为准；这些示例本身不能证明 Windows/Linux 或 Native AOT 闭环。动态 CLR 加载要求普通运行时。
 
-选定的固定事件工作流、反向 Context 和 owned-value 处理使用[Remote 事件](remote-events.zh.md)所述共同声明。浏览器出站 scoped 调用、原生 Peer 路由及 Scope store/layer 已有有界消费证据；当前支持与拒绝形状见[后端支持表](development.zh.md#生成后端支持范围)，剩余具名集成见[剩余支持边界](development.zh.md#剩余支持边界)；历史候选及证据通过[验证记录](validation.zh.md#历史证据)追溯。operator Peer 所有权、typed uplink 和 unary multipart 也已有实现。这些结果不证明任意类型图或所有 Peer 工作流均已完成。Settings、PluginManager 与选定宿主 emit 通知通过既有 profile owner 使用生成合同，见[管理迁移](management-remote-migration.zh.md)。原生完整配置、宿主状态和制品交付保留各自独立职责。应用自定义 `MapCordisService` endpoint 不能据此关闭剩余 wire 缺口。产品替换准入、权限与业务退休/排空政策仍由产品承担。
+选定的固定事件工作流、反向 Context 和 owned-value 处理使用[Remote 事件](remote-events.zh.md)所述共同声明。浏览器出站 scoped 调用、原生 Peer 路由及 Scope store/layer 已有有界消费证据；当前支持与拒绝形状见[后端支持表](development.zh.md#生成后端支持范围)，剩余具名集成见[剩余支持边界](development.zh.md#剩余支持边界)；历史候选及证据通过[验证记录](validation.zh.md#历史证据)追溯。显式 Peer 所有权、typed uplink 和 unary multipart 也已有实现。这些结果不证明任意类型图或所有 Peer 工作流均已完成。Settings、PluginManager 与选定宿主 emit 通知通过既有 profile owner 使用生成合同，见[管理迁移](management-remote-migration.zh.md)。原生完整配置、宿主状态和制品交付保留各自独立职责。应用自定义 `MapCordisService` endpoint 不能据此关闭剩余 wire 缺口。产品替换准入、权限与业务退休/排空政策仍由产品承担。
 
 ## 生成模型与独立客户端
 
@@ -741,7 +741,7 @@ subject 可以实现 `IEventFilter`，载体保留其过滤器。载体不暴露
 
 `Scope.Of(context)` 读取最近的继承标签。向 `Scope.Create` 提供 `parent` 可以绑定路由祖先；需要受控重绑时，保留 `Scope.BindParent(key, parent)` 返回的句柄。路由父链不转移所有权。`DisposeAsync` 等待所属清理，包括有序复合 effect 先前通过 `DisposeRawAsync` 启动的清理。
 
-Remote 方法通过 `TypertInvocation.Current!.Peer!` 取得准入后的 Peer，并通过 `peer.Context` 注册。以 `parent: peer` 创建的子 scope 会向上路由到这些 Peer 监听者。不要释放借用的 Peer Context。socket、逻辑流和调用方都不拥有共享 Connection 的 Peer，也不需要用请求参数指定它。直接 Gateway 调用中由所有者持有的 fallback 使用同一机制。
+Remote 方法通过 `TypertInvocation.Current!.Peer!` 取得准入后的 Peer，并通过 `peer.Context` 注册。以 `parent: peer` 创建的子 scope 会向上路由到这些 Peer 监听者。不要释放借用的 Peer Context。socket、逻辑流和调用方都不拥有共享 Connection 的 Peer，也不需要用请求参数指定它。
 
 ### 运行数值 metadata 与本地原因
 
