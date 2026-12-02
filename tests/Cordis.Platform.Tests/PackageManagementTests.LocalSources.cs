@@ -74,7 +74,8 @@ public sealed partial class PackageManagementTests
         await using var host = await StartAsync(
             profileDirectory: profile,
             localSourcePolicy: policy,
-            reconcileLocalLinks: true);
+            reconcileLocalLinks: true,
+            required: new HashSet<string> { "independentplugin" });
         var manager = await MountLocalManagerAsync(host, _ => "developer");
         var request = new LocalSourceRequest(author, "Debug");
         var inspected = await manager.InspectLocalSourceAsync(request);
@@ -128,6 +129,14 @@ public sealed partial class PackageManagementTests
         await Assert.ThrowsAsync<StartupException>(() => host.Session.RefreshAsync());
         Assert.NotEqual(second, host.Toolchain.Bundles[name]);
         await AssertInstalledCodeAsync(host, null);
+        // Rebuilding the last good bytes selects the very same Complete directory.
+        await BuildAsync(v1.Replace("v1", "v2"));
+        Assert.Empty((await host.Session.RefreshAsync()).Pending);
+        Assert.Equal(second, host.Toolchain.Bundles[name]);
+        await AssertInstalledCodeAsync(host, "v2");
+
+        await BuildAsync(v1.Replace("if (limit < 0)", "if (limit >= 0)"));
+        await Assert.ThrowsAsync<StartupException>(() => host.Session.RefreshAsync());
         await BuildAsync(v1.Replace("v1", "v3"));
         Assert.Empty((await host.Session.RefreshAsync()).Pending);
         await AssertInstalledCodeAsync(host, "v3");

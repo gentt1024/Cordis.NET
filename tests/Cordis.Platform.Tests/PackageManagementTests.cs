@@ -1186,7 +1186,8 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
         bool enableHmr = false,
         LocalSourcePolicy? localSourcePolicy = null,
         string dotnetCommand = "dotnet",
-        bool reconcileLocalLinks = false)
+        bool reconcileLocalLinks = false,
+        IReadOnlySet<string>? required = null)
     {
         var root = profileDirectory is null
             ? Directory.CreateDirectory(Path.Combine(directory, Guid.NewGuid().ToString("N"))).FullName
@@ -1223,7 +1224,7 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
             RefreshPackageRoutesAsync = reconcileLocalLinks ? null : toolchain.RefreshProfileRoutesAsync,
             PreparePackageRoutesAsync = reconcileLocalLinks ? toolchain.PrepareProfileRoutesAsync : null,
         };
-        var session = await ProfileSession.StartAsync(config, launch, resolver, enableHmr: enableHmr);
+        var session = await ProfileSession.StartAsync(config, launch, resolver, required: required, enableHmr: enableHmr);
         return new(profile, resolver, toolchain, session);
     }
 

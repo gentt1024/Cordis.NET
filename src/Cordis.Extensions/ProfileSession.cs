@@ -413,7 +413,7 @@ public sealed class ProfileSession : IAsyncDisposable
             var mappings = MappingSnapshot(selected);
             var refresh = captured?.Composition ?? await ProfileComposition.RefreshAsync(launch, manifest);
             var patches = ProfileComposition.Flatten(refresh.Layers);
-            var configurationChanged = candidate is not null ||
+            var configurationChanged = changes.Count > 0 || candidate is not null ||
                 captured is not null && appliedRootJson != captured.ConfigurationJson ||
                 inputs != successfulProfileInputs ||
                 mappings != successfulMappings ||
