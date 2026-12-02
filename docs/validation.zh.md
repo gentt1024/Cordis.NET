@@ -4,7 +4,9 @@
 
 ## 当前发行与源码
 
-当前源码面向 [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)，提供受 Host 授权的本地 CLR 源码、profile 配置 Schema 文档及共享浏览器模块。对应发行页承载最终 tag、包/符号摘要、浏览器归档和正式运行。此前 PR 与本地候选的结果不能替代该发行回执。
+最近一次正式发行是 [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)，提供受 Host 授权的本地 CLR 源码、profile 配置 Schema 文档及共享浏览器模块。对应发行页承载最终 tag、包/符号摘要、浏览器归档和正式运行。此前 PR 与本地候选的结果不能替代该发行回执。
+
+当前分支的源码行为由 upstream.lock.json 固定到 DSH 0.2.2-rc.5。差分检查将 Core 与升级场景直接对照同一修订的上游输出；Windows 上游源码测试的执行补丁另有固定身份。真实浏览器夹具通过运行中的 Profile Loader 改变 Client Module 来源，核对新制品发布、同内容不通知及最后一个来源撤下后的 HTTP 结果。
 
 在 PR 和发行工作流中，Linux runtime 验证成功并上传该批制品后，portable 消费作业即可启动。消费端用生产者回执核对检出提交、运行编号和尝试次数，以及包、客户端运行时和作者工具的摘要。Windows runtime 独立执行。PR 的两项必需检查和发行封存作业都要求两个平台的 runtime、上游源码检查及本轮调度的全部 portable 消费作业通过。
 

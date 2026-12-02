@@ -4,7 +4,9 @@ English | [中文](validation.zh.md)
 
 ## Current release and source
 
-The current source targets [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4), adding authorized local CLR sources, profile schema documents and shared browser modules. The matching release page owns its final tag, package/symbol hashes, browser archives and formal run. Earlier PR and local-candidate results do not replace those release receipts.
+The last published release is [0.2.1-alpha.4](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4), adding authorized local CLR sources, profile schema documents and shared browser modules. The matching release page owns its final tag, package/symbol hashes, browser archives and formal run. Earlier PR and local-candidate results do not replace those release receipts.
+
+The current branch pins DSH 0.2.2-rc.5 in upstream.lock.json. Core and upgrade traces compare directly with the output from that revision. Windows original-source tests record a separate verification patch identity. The real-browser consumer changes a client module source through the running profile Loader and checks publication, unchanged content and the HTTP responses after withdrawal of the last source.
 
 In PR and release workflows, portable consumers start once Linux runtime validation succeeds and uploads its verified batch. They check the producer receipt against the checkout, run and attempt, and the package, runtime and author-tool hashes. Windows runtime validation runs independently. Both required PR checks and the release sealing job wait for both runtimes, upstream source checks and all scheduled portable consumers to pass.
 

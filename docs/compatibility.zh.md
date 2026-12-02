@@ -2,6 +2,12 @@
 
 [English](compatibility.md) | 中文
 
+## 当前基线与作者迁移
+
+正式行为基线为 DSH `0.2.2-rc.5`（`9c2670d`），其中 Cordis 为 `4.1.0`。下文带版本或日期的记录只对所列修订有效。直接调用 Gateway 的作者须传入已准入的 Peer。自定义日志导出器请将默认阈值放入 `Levels["default"]`，按名称配置的等级优先。已保存的消息记录中，Warn 从 2 改为 1，Info 从 1 改为 2；数字筛选阈值按要保留的消息集合迁移，旧阈值 1 没有完全等价的新阈值。Timer 异步迭代器每次等待一个 tick，再读取其共享的 Current。
+
+[差异登记](porting-differences.zh.md) · [Core 作者接口](../src/Cordis.Core/README.zh.md) · [Timer](../src/Cordis.Extensions/README.zh.md)
+
 ## Remote 调用与身份
 
 直接调用须显式传入 Peer。ASP.NET 支持把路由绑定到一个已准入的连接，也可在每次 HTTP 请求或 socket 握手时调用 Host 的准入回调。socket 关闭只释放借用。资源授权和方法授权在调用时执行。准备期间撤销声明或改变已选提供者会阻止派发。业务已经开始后，结果、异常和流仍属于原调用。可派发的方法仍由严格声明限定。详见[作者指南](authoring.zh.md)。
@@ -16,25 +22,25 @@
 
 ## Client 模块来源与发布
 
-Loader 按入口说明符与所属树的 base URI 识别来源。未禁用且已有 Fiber 的入口可贡献客户端模块。最后一个来源撤下后撤销对应行。Host 显式选择名单仍可调用 ClientModuleCatalog.CaptureAsync。生产者报告重建时重新读取该包的元数据；来源、声明及制品均相同时保留现有发布。比较依赖图和代码修订之外，来源迁移还会改变资源读取位置。
+Loader 按入口说明符与所属树的 base URI 识别来源。未禁用且已有 Fiber 的入口可贡献客户端模块。最后一个来源撤下后撤销对应行。Host 显式选择名单仍可调用 ClientModuleCatalog.CaptureAsync。Loader 重新协调来源时读取包元数据；生产者调用 RebuiltAsync 时按已选声明刷新制品。来源、声明及制品均相同时保留现有发布。比较依赖图和代码修订之外，来源迁移还会改变资源读取位置。
 
 预编译包可通过约定的 assets 导出提供受授权的图片。用内容修订命名不可变 URL。图暂时无法排序时可以继续交付上一版已捕获的 JS，实时文件读取仍以当前选择为准。SDK 原有的内联图片作者路径继续可用。这里的支持范围限于已声明的客户端模块与资产，未覆盖完整产品 shell、Worker 或通用静态目录服务。
 
 ## 配置更新与组合写回
 
-本分支提前采用 DSH 候选 `9c2670d` 的 Fiber 更新、Loader 提交和 Include Journal。正式行为锁仍指向 `687f282`。Fiber 独立解析候选，保存通知携带原始输入，更新完成后只有仍属于当前激活的结果能发布。数据插件可从声明直接取得 volatile 引用；CLR 类型化插件可保留显式投影。Settings 从活动配置读取当前值，从继承层插值并通过声明校验得到基值；查看表单不会刷新运行图。如果文件已删除某个仍在运行的条目，表单仍显示活动值，该条目的继承选项为空。编辑在现有队列中重新协调、检查修订并校验完整候选。[配置声明](configuration-description.zh.md)
+Fiber 更新、Loader 提交及 Include Journal 以正式行为基线 DSH `9c2670d` 为准。Fiber 独立解析候选，保存通知携带原始输入，更新完成后只有仍属于当前激活的结果能发布。数据插件可从声明直接取得 volatile 引用；CLR 类型化插件可保留显式投影。Settings 从活动配置读取当前值，从继承层插值并通过声明校验得到基值；查看表单不会刷新运行图。如果文件已删除某个仍在运行的条目，表单仍显示活动值，该条目的继承选项为空。编辑在现有队列中重新协调、检查修订并校验完整候选。[配置声明](configuration-description.zh.md)
 
 显式的 Entry 编辑报告原组、目标组和变化的选项。Include 按条目和字段合并待写变化，插入子树的 patch 保存其条目，最后覆写某个字段的 patch 保存该字段，其余字段回到本文件。外部编辑在冲突字段上优先，写入失败保留未保存的修改供重试。跨树移动先检查 ID 冲突。文件编辑使用普通条目组的更新算法。Loader 完成作用域更新后，会回到所属 Context 再注册导入的插件；命中模块缓存时也遵循这个次序。
 
 文件写回沿用临时文件替换。每次重试会复读文件；检查与 rename 之间仍有跨进程竞争窗口。内存根树没有可写父文件。局部 realm 迁移保留服务的实际注册位置，清理沿该位置撤销服务。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [EntryTree](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/loader/src/config/tree.ts) · [Journal](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/include/src/journal.ts)
 
-Core 差分对照会实际执行全部锁定源码断言。两条 Native 轨迹采用 DSH `9c2670d` 的行为。C15 中，Pending Fiber 延后验证；已激活实例拒绝直接更新后，用最后一次接纳的原始输入重启。Loader 的 volatile 更新另行验证有效值解析和引用变更通知。C23 中，补丁操作复制基础条目和插入子树，同时检查层叠顺序、后续命中和警告。其余 Core 轨迹和全部升级轨迹逐项对照锁定源码。
+Core 与升级差分均直接比较锁定的上游输出。C15 分开验证 Pending 配置、已激活实例拒绝直接更新后的重启，以及 Loader 的 volatile 更新。C23 检查基础条目与插入子树的所有权、层叠顺序、后续命中及警告。C25 检查上一次激活的更新钩子随该激活释放。旧基线的轨迹保留在对应 Git 修订中。
 
 ## Core 服务绑定寿命
 
-服务通知沿用锁定上游的按名检查和 Active 发布边界。本分支提前采用固定候选 DSH `9c2670d3bce5275e0d1610272958121af87787bb` 的绑定身份、激活快照及依赖者退出次序。同一提供者重新注册同名服务会产生新绑定。即使消费者还在加载，旧激活也须清理，随后才能使用新绑定。提供者的资源保留到持有该绑定的消费者完成清理。活动 Fiber 显式撤回服务时，若已无依赖者，可以同步完成。Fiber 自身退出时还会给子级一次清理继承服务的机会。已被取代的启动失败仍上报诊断，新目标可继续启动。当条目在旧激活失败前已撤销时，运行时报告原异常，清理完成后移除操作成功。按正式基线，显式重启或更换绑定可以恢复已经失败的插件。退出依赖插件协作，没有固定完成时限。正式上游锁仍为 DSH 0.2.1-rc.2。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
+服务通知沿用锁定上游的按名检查和 Active 发布边界。本分支遵循锁定的 DSH `9c2670d3bce5275e0d1610272958121af87787bb` 的绑定身份、激活快照及依赖者退出次序。同一提供者重新注册同名服务会产生新绑定。即使消费者还在加载，旧激活也须清理，随后才能使用新绑定。提供者的资源保留到持有该绑定的消费者完成清理。活动 Fiber 显式撤回服务时，若已无依赖者，可以同步完成。Fiber 自身退出时还会给子级一次清理继承服务的机会。已被取代的启动失败仍上报诊断，新目标可继续启动。当条目在旧激活失败前已撤销时，运行时报告原异常，清理完成后移除操作成功。按正式基线，显式重启或更换绑定可以恢复已经失败的插件。退出依赖插件协作，没有固定完成时限。 [Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
 
-Registry 删除时先撤销运行时身份，再通知各 Fiber 并启动同组清理。监听器可以在退出过程中重新注册同一插件，旧 Fiber 只从原注册中移除。Registry 撤销后，Loader 保留已保存的条目选择。移除条目时，所属组先从树中摘除条目，随后发出末项为 `false` 的 `loader/partial-dispose`。此时异步清理可能仍在运行，显式删除会等待清理结束。在文件刷新期间，无关条目可以在已移除的兄弟条目清理时启动。刷新完成时会等待这次组更新以及它启动的移除操作。条目跨组移动时，扩展 Context 继承当前父级的 Fiber。事件观察者能识别 `parallel` 分发，每个 waterfall 监听器可以向下委派一次。这些行为覆盖字符串事件名。候选版本的 Symbol 事件和保留实例的异步配置更新有各自的契约。
+Registry 删除时先撤销运行时身份，再通知各 Fiber 并启动同组清理。监听器可以在退出过程中重新注册同一插件，旧 Fiber 只从原注册中移除。Registry 撤销后，Loader 保留已保存的条目选择。移除条目时，所属组先从树中摘除条目，随后发出末项为 `false` 的 `loader/partial-dispose`。此时异步清理可能仍在运行，显式删除会等待清理结束。在文件刷新期间，无关条目可以在已移除的兄弟条目清理时启动。刷新完成时会等待这次组更新以及它启动的移除操作。条目跨组移动时，扩展 Context 继承当前父级的 Fiber。事件观察者能识别 `parallel` 分发，每个 waterfall 监听器可以向下委派一次。这些行为覆盖字符串事件名。JavaScript Symbol 事件和保留实例的异步配置更新有各自的契约。
 
 ## 开发 SDK 与 Host 运行时
 
@@ -94,7 +100,7 @@ Issue [#33](https://github.com/gentt1024/Cordis.NET/issues/33) 指出包构建 t
 
 ## 0.2.1-alpha.1 的基线晋升
 
-正式锁现选择 DSH `687f282e8625c6b8d11ff58211a90524be2e4317`（`0.2.1-rc.2`），并指向 `reference/candidate-adaptation.json` 记录的精确 Windows manifest 适配。验证重建派生源码 `fba488001a6c2d37787d800beeab54a770c826a1`，不会从上游获取这个本地提交。补丁与提交对象保持已审 S10 候选的字节。下方带日期的候选条目记录各原检查点的决定，其中“正式锁未变”描述的是当时状态。本次晋升改变源码选择及验证接线，不改变已成立的 S1–S9 native 合同或支持范围。历史 inventory、失败及既有包身份均保留。
+0.2.1-alpha.1 当时选择 DSH `687f282e8625c6b8d11ff58211a90524be2e4317`（`0.2.1-rc.2`），并指向 `reference/candidate-adaptation.json` 记录的精确 Windows manifest 适配。验证重建派生源码 `fba488001a6c2d37787d800beeab54a770c826a1`，不会从上游获取这个本地提交。补丁与提交对象保持已审 S10 候选的字节。下方带日期的候选条目记录各原检查点的决定，其中“正式锁未变”描述的是当时状态。本次晋升改变源码选择及验证接线，不改变已成立的 S1–S9 native 合同或支持范围。历史 inventory、失败及既有包身份均保留。
 
 浏览器来源记录也绑定到这一上游提交。39 份复制源码的摘要已逐项对照该提交的 Git blob；本地适配继续单列摘要和原因。随包 Loader 现按上游原样记录原始导入命名空间。受支持的浏览器包装仍拥有唯一的 release 准入 gate，并保留显式目标恢复修正；不增加第二个 gate 或自动回滚。
 
