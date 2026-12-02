@@ -42,6 +42,10 @@ Core 与升级差分均直接比较锁定的上游输出。C15 分开验证 Pend
 
 Registry 删除时先撤销运行时身份，再通知各 Fiber 并启动同组清理。监听器可以在退出过程中重新注册同一插件，旧 Fiber 只从原注册中移除。Registry 撤销后，Loader 保留已保存的条目选择。移除条目时，所属组先从树中摘除条目，随后发出末项为 `false` 的 `loader/partial-dispose`。此时异步清理可能仍在运行，显式删除会等待清理结束。在文件刷新期间，无关条目可以在已移除的兄弟条目清理时启动。刷新完成时会等待这次组更新以及它启动的移除操作。条目跨组移动时，扩展 Context 继承当前父级的 Fiber。事件观察者能识别 `parallel` 分发，每个 waterfall 监听器可以向下委派一次。这些行为覆盖字符串事件名。JavaScript Symbol 事件和保留实例的异步配置更新有各自的契约。
 
+## Profile 中的平台限定
+
+DSH 包可用 `dsh.bundle.platforms` 限定 Host。Profile 在读取 patch 前校验声明；已保存的不兼容 bundle 会列入跳过诊断，用户仍可取消选择。新增选择和包管理操作在保存前使用同一校验。Windows 取 `win32`，WSL 同时匹配 `linux` 和 `wsl`。独立消费者也可以调用 `PackageManifest.AssertBundlePlatform()`。普通 CLR 插件无需添加平台字段。
+
 ## 开发 SDK 与 Host 运行时
 
 仓库使用 SDK 10.0.114、C# 14 和 AnalysisLevel 10 构建。公共类库仅交付一份 `lib/net10.0`。Windows 与 Linux 的 portable 消费者用生产端的同批包，在 .NET 10 和 .NET 11 上运行同一份框架依赖型 CLR 部署。每次均核对实际运行时补丁版本，并记录加载的 CoreLib 与 TypeConverter 身份。

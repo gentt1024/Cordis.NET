@@ -1219,6 +1219,7 @@ Cordis.Composition: Cordis.Composition.PackageManifest : System.Object [] flags=
   Property System.Collections.Generic.IReadOnlyList`1[System.String] ClientPackageDependencies attrs= NotNull/Unknown<NotNull/NotNull> get=True set=False init=False getFlags=virtual=False,abstract=False,final=False,newSlot=False
   Property System.String BundlePatch attrs= Nullable/Unknown get=True set=False init=False getFlags=virtual=False,abstract=False,final=False,newSlot=False
   Constructor Void .ctor(Cordis.Composition.EntryOptions) attrs= flags=virtual=False,abstract=False,final=False,newSlot=False params=raw:NotNull/NotNull
+  Method Void AssertBundlePlatform() attrs= flags=virtual=False,abstract=False,final=False,newSlot=False params= return=NotNull/NotNull
   Method Void Write(System.String) attrs= flags=virtual=False,abstract=False,final=False,newSlot=False params=path:NotNull/NotNull  return=NotNull/NotNull
 Cordis.Composition: Cordis.Composition.PackageProgress : System.Object [System.IEquatable`1[Cordis.Composition.PackageProgress]] flags=Public, Sealed, BeforeFieldInit attrs=
   Method Boolean Equals(Cordis.Composition.PackageProgress) attrs= flags=virtual=True,abstract=False,final=True,newSlot=True params=other:Nullable/Nullable  return=NotNull/NotNull

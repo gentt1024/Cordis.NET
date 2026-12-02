@@ -42,6 +42,10 @@ Service notification follows the locked upstream name-specific checks and Active
 
 Registry deletion withdraws the runtime identity before notifying its fibers and starts sibling cleanups together. A listener can register the same plugin again during withdrawal. The old fibers release only their original registration. Loader preserves the saved selection on registry withdrawal. Entry removal unlinks the owned entry and emits `loader/partial-dispose` with `false` while asynchronous cleanup can still be running. Explicit deletion awaits that cleanup. An unrelated file row can activate while a removed sibling is cleaning up. Refresh waits for the group update, including the removals it started. Extended contexts inherit their current parent's fiber when a Loader entry moves groups. Event observers see `parallel` for parallel delivery, and a waterfall listener can delegate once. These observations cover string event names. JavaScript symbol events and asynchronous retained-instance configuration updates have separate contracts.
 
+## Platform-specific profile bundles
+
+A DSH package can restrict its Host through `dsh.bundle.platforms`. Profile loading checks the declaration before reading patches. An incompatible saved bundle appears in the skipped diagnostics and can still be deselected. New selections and package admission use the same check before saving. Windows matches `win32`; WSL matches both `linux` and `wsl`. Consumers inspecting a manifest can call `PackageManifest.AssertBundlePlatform()`. Ordinary CLR plugins do not need a platform field.
+
 ## Development SDK and Host runtime
 
 The repository builds with SDK 10.0.114, C# 14 and AnalysisLevel 10. The public libraries ship a single `lib/net10.0` asset. Windows and Linux portable consumers run the same framework-dependent CLR deployment on both .NET 10 and .NET 11 using the producer's packages. Each run checks the selected runtime patch and reports the loaded CoreLib and TypeConverter identities.
