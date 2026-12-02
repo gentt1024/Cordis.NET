@@ -2356,7 +2356,7 @@
         }
       ],
       "adaptation": "Event readers receive encoded positional JsonElement values, unlike ordinary decoded CLR call readers. Authorization is at enqueue time; native queues do not retroactively remove already-enqueued frames after policy invalidation.",
-      "limits": "Only this named assertion cluster is reviewed. No file-wide or unrelated historical assertion status is inherited."
+      "limits": "The native assertions cover peer authorization, forwarded event delivery and answer ownership. The rc.5 source case also checks detached list and row snapshots from getPendingRemoteEvents(). This diagnostic has upstream-only coverage."
     },
     {
       "id": "S7-02",
