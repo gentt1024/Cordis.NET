@@ -88,7 +88,8 @@ public sealed class TypertGatewayPreparationTests
         using var cancellation = new CancellationTokenSource();
         var call = new TypertGateway(root, registry).InvokeAsync(
             "pair/add",
-            Json("{\"left\":1,\"right\":2}"), peer,
+            Json("{\"left\":1,\"right\":2}"),
+            peer,
             cancellation.Token);
         try
         {
@@ -125,7 +126,10 @@ public sealed class TypertGatewayPreparationTests
         var left = new LookupGate();
         var right = new LookupGate();
         await RegisterAsync(root, registry, service, left, right);
-        var call = new TypertGateway(root, registry).InvokeAsync("pair/add", Json("{\"left\":\"bad\",\"right\":2}"), peer);
+        var call = new TypertGateway(root, registry).InvokeAsync(
+            "pair/add",
+            Json("{\"left\":\"bad\",\"right\":2}"),
+            peer);
         try
         {
             Assert.Equal("gateway/input-invalid", (await call.WaitAsync(Limit)).Error?.Code);
@@ -209,6 +213,7 @@ public sealed class TypertGatewayPreparationTests
                 bothEntered.SetResult();
                 await release.Task;
             }
+
             Assert.Same(invocation, TypertInvocation.Current);
             return value;
         });
@@ -243,7 +248,8 @@ public sealed class TypertGatewayPreparationTests
         Assert.Equal(3, (await succeeding.WaitAsync(Limit)).Value!.Value.GetInt32());
         Assert.Equal(3, calls);
         Assert.Null(TypertInvocation.Current);
-        Assert.Equal("gateway/definition-unavailable",
+        Assert.Equal(
+            "gateway/definition-unavailable",
             (await gateway.InvokeAsync("pair/add", Json("{\"left\":4,\"right\":0}"), second)).Error?.Code);
     }
 
@@ -251,7 +257,8 @@ public sealed class TypertGatewayPreparationTests
     [InlineData(false, "gateway/internal")]
     [InlineData(true, "gateway/cancelled")]
     public async Task Business_cancellation_preserves_the_exception_and_uses_the_invocation_signal(
-        bool cancel, string code)
+        bool cancel,
+        string code)
     {
         await using var root = new Context();
         await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
@@ -283,7 +290,8 @@ public sealed class TypertGatewayPreparationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Admitted_iterator_keeps_its_invocation_for_current_read_and_cleanup_after_withdrawal(bool failCleanup)
+    public async Task Admitted_iterator_keeps_its_invocation_for_current_read_and_cleanup_after_withdrawal(
+        bool failCleanup)
     {
         await using var root = new Context();
         await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
@@ -320,7 +328,9 @@ public sealed class TypertGatewayPreparationTests
         if (cleanup is null)
             Assert.False(await reader.MoveNextAsync());
         else
-            Assert.Same(cleanup, await Assert.ThrowsAsync<OperationCanceledException>(() => reader.MoveNextAsync().AsTask()));
+            Assert.Same(
+                cleanup,
+                await Assert.ThrowsAsync<OperationCanceledException>(() => reader.MoveNextAsync().AsTask()));
         Assert.Equal(1, iterator.Disposals);
         Assert.Null(TypertInvocation.Current);
     }
@@ -328,11 +338,20 @@ public sealed class TypertGatewayPreparationTests
     private sealed class InvocationStream(TypertPeer expected, Exception? cleanup) : ITypertRemoteService,
         IAsyncEnumerable<object?>, IAsyncEnumerator<object?>
     {
-        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Started
+        {
+            get;
+        } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release
+        {
+            get;
+        } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public int Disposals
         {
-            get; private set;
+            get;
+            private set;
         }
 
         private void CheckInvocation()
@@ -341,9 +360,14 @@ public sealed class TypertGatewayPreparationTests
             Assert.Equal("pair/watch", TypertInvocation.Current?.Endpoint);
         }
 
-        public TypertRemoteBinding TypertRemote => new("test:pair", "pair",
+        public TypertRemoteBinding TypertRemote => new(
+            "test:pair",
+            "pair",
             new Dictionary<string, TypertUnaryInvoker>(),
-            new Dictionary<string, TypertStreamInvoker> { ["watch"] = (_, _, _) => this });
+            new Dictionary<string, TypertStreamInvoker>
+            {
+                ["watch"] = (_, _, _) => this
+            });
 
         public object Current
         {
@@ -476,7 +500,9 @@ public sealed class TypertGatewayPreparationTests
                 ["add"] = (_, arguments, _) =>
                 {
                     Calls++;
-                    return handle is null ? Task.FromResult<object?>((int)arguments[0]! * 100 + (int)arguments[1]!) : handle(arguments);
+                    return handle is null
+                        ? Task.FromResult<object?>((int)arguments[0]! * 100 + (int)arguments[1]!)
+                        : handle(arguments);
                 }
             },
             new Dictionary<string, TypertStreamInvoker>());

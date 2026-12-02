@@ -332,60 +332,53 @@ public sealed class CordisManagement(
         endpoints.MapMethods(
             prefix + "/{**resource}",
             ["GET", "HEAD"],
-            (HttpContext http) =>
-                HandleAsync(
-                    http,
-                    "client-read",
-                    false,
-                    (context, _) =>
-                    {
-                        var resource = context.Request.RouteValues["resource"] as string ?? "";
-                        var segments = resource.Split('/');
-                        var count = resource.StartsWith('@') ? 2 : 1;
-                        if (segments.Length < count + 2 || segments[count] != "assets")
-                            return (null, () =>
-                                    {
-                                        context.Response.StatusCode = 404;
-                                        return Task.CompletedTask;
-                                    }
-                            );
-                        var name = string.Join("/", segments.Take(count));
-                        var path = string.Join("/", segments.Skip(count + 1));
-                        return (name, async () =>
-                                {
-                                    var asset = (await RequireClientModules()(context.RequestAborted)).FindPackageAsset(
-                                        name,
-                                        path);
-                                    if (asset is null)
-                                    {
-                                        context.Response.StatusCode = 404;
-                                        return;
-                                    }
+            (HttpContext http) => HandleAsync(http, "client-read", false, PrepareAsset));
 
-                                    var tag = "\"" + string.Join(
-                                        "/",
-                                        segments.Skip(count + 1).Select(Uri.EscapeDataString)) + "\"";
-                                    var response = context.Response;
-                                    response.ContentType = asset.Value.MediaType;
-                                    response.Headers.ETag = tag;
-                                    response.Headers.CacheControl = "private, max-age=31536000, immutable";
-                                    response.Headers.XContentTypeOptions = "nosniff";
-                                    if (asset.Value.MediaType == "image/svg+xml")
-                                        response.Headers.ContentSecurityPolicy = "script-src 'none'";
-                                    if (context.Request.Headers.IfNoneMatch == tag)
-                                    {
-                                        response.StatusCode = 304;
-                                        return;
-                                    }
+        (string? Target, Func<Task> Execute) PrepareAsset(HttpContext context, EntryOptions? _)
+        {
+            var resource = context.Request.RouteValues["resource"] as string ?? "";
+            var segments = resource.Split('/');
+            var count = resource.StartsWith('@') ? 2 : 1;
+            var name = segments.Length >= count + 2 && segments[count] == "assets"
+                ? string.Join("/", segments.Take(count))
+                : null;
+            var path = string.Join("/", segments.Skip(count + 1));
+            return (name, () => WriteClientAssetAsync(context, name, path));
+        }
+    }
 
-                                    if (!HttpMethods.IsHead(context.Request.Method))
-                                    {
-                                        await using var file = File.OpenRead(asset.Value.File);
-                                        await file.CopyToAsync(response.Body, context.RequestAborted);
-                                    }
-                                }
-                        );
-                    }));
+    private async Task WriteClientAssetAsync(HttpContext context, string? name, string path)
+    {
+        var asset = name is null
+            ? null
+            : (await RequireClientModules()(context.RequestAborted)).FindPackageAsset(name, path);
+        if (asset is null)
+        {
+            context.Response.StatusCode = 404;
+            return;
+        }
+
+        var tag = "\"" + string.Join(
+            "/",
+            path.Split('/').Select(Uri.EscapeDataString)) + "\"";
+        var response = context.Response;
+        response.ContentType = asset.Value.MediaType;
+        response.Headers.ETag = tag;
+        response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        response.Headers.XContentTypeOptions = "nosniff";
+        if (asset.Value.MediaType == "image/svg+xml")
+            response.Headers.ContentSecurityPolicy = "script-src 'none'";
+        if (context.Request.Headers.IfNoneMatch == tag)
+        {
+            response.StatusCode = 304;
+            return;
+        }
+
+        if (!HttpMethods.IsHead(context.Request.Method))
+        {
+            await using var file = File.OpenRead(asset.Value.File);
+            await file.CopyToAsync(response.Body, context.RequestAborted);
+        }
     }
 
     private Func<CancellationToken, Task<ClientModuleCatalog>> RequireClientModules() =>

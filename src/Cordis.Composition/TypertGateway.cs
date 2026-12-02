@@ -82,7 +82,8 @@ public sealed record TypertRemoteFailure(string Code, string Message, JsonElemen
     [JsonIgnore]
     public Exception? Cause
     {
-        get; internal init;
+        get;
+        internal init;
     }
 }
 
@@ -106,10 +107,13 @@ public sealed record TypertRemoteResult(bool Ok, JsonElement? Value, TypertRemot
     public static TypertRemoteResult Failure(Exception error)
     {
         var remote = error as RemoteError;
-        return new(false, null, new(remote?.Code ?? "gateway/internal", error.Message, remote?.Details)
-        {
-            Cause = error
-        });
+        return new(
+            false,
+            null,
+            new(remote?.Code ?? "gateway/internal", error.Message, remote?.Details)
+            {
+                Cause = error
+            });
     }
 }
 
