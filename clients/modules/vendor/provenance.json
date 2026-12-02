@@ -3,21 +3,23 @@
     {
       "upstreamPath": "packages/client/modules/src/client/system.ts",
       "sha256": "0953d346d3a642c3cde2b72b19a23f96d4285c8394a3774d5b64cc24c4d2de84",
-      "file": "modules/system.ts"
+      "file": "modules/system.ts",
+      "localSha256": "f3333fc85ca0a454327ebe3eb705346130a53d51f177597583134c2d93c57ca5",
+      "adaptation": "Adopt the package-asset require hook from 9c2670d3bce5275e0d1610272958121af87787bb."
     },
     {
       "upstreamPath": "packages/client/modules/src/client/manifest.ts",
       "sha256": "dca304d22bda0d467b47dba653d245eaf335f3b225af24decd8a294e91840c6b",
       "file": "modules/manifest.ts",
-      "localSha256": "4b89c01fe4eb8386fb397f1ea9d52822e0506d6970350065fe18c11d29721769",
-      "adaptation": "The native browser wrapper owns release admission before graph parsing. Local declaration ordering and documentation, and malformed-field diagnostic ordering inside the parser, remain unchanged."
+      "localSha256": "0f68b01d2d5d7982bfca9e6854fe448b0c68601618fa9314774c8ca2e43f07aa",
+      "adaptation": "The native browser wrapper owns release admission before graph parsing. Local declaration ordering and documentation, and malformed-field diagnostic ordering inside the parser, remain unchanged. Adopt the package-asset require hook from 9c2670d3bce5275e0d1610272958121af87787bb."
     },
     {
       "upstreamPath": "packages/client/modules/src/client/entries.ts",
       "sha256": "a0347ea85e10c19669ea83f24e8faa0e9748343038c6671abce950a802276dbb",
       "file": "modules/entries.ts",
-      "localSha256": "69fbd1944e1344df56fc5eeeeeed090749c7a0d45542dc39a38eaaef27a7e2ad",
-      "adaptation": "The native browser wrapper owns one release gate shared by sync and management reconnection, rather than adding a second entries gate. Subscriber isolation remains inline. The installed-code recovery correction is retained: invalidate revision with module cache and record the replacement Fiber before startup settlement; no automatic rollback."
+      "localSha256": "21d5f4ce316cb7c57eb6db298e384cdb2c8e6ad4445a7699acd8acebf5fb4c61",
+      "adaptation": "The native browser wrapper owns one release gate shared by sync and management reconnection, rather than adding a second entries gate. Subscriber isolation remains inline. The installed-code recovery correction is retained: invalidate revision with module cache and record the replacement Fiber before startup settlement; no automatic rollback. From candidate 9c2670d3bce5275e0d1610272958121af87787bb, initial row creation errors reach the boot audit and retries of unchanged configuration do not persist."
     },
     {
       "upstreamPath": "packages/client/modules/src/client/entry-lifecycle.ts",

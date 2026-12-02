@@ -31,7 +31,7 @@ document.querySelector('#run').onclick = async () => {
 </script>`
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname
-  const body = path === '/' ? page : assets.get(path) ?? (['stable', 'subject', 'dependent'].some(id =>
+  const body = path === '/' ? page : assets.get(path) ?? (['stable', 'subject', 'dependent', 'injected', 'initial-pair'].some(id =>
     path === '/replacement/' + id + '.js') ? bundleSource(request.url) : undefined)
   if (body === undefined) {response.writeHead(404); response.end(); return}
   response.setHeader('content-type', path === '/' ? 'text/html' : 'text/javascript')
