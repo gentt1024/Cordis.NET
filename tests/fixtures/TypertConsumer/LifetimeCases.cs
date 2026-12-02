@@ -144,7 +144,9 @@ internal static class LifetimeCases
             }
 
             var completed = await unary.WaitAsync(Limit);
-            Require(completed.Ok && completed.Value!.Value.GetString() == "old", "The admitted method lost its result.");
+            Require(
+                completed.Ok && completed.Value!.Value.GetString() == "old",
+                "The admitted method lost its result.");
             if (mutation is "contextual-read" or "contextual-set")
             {
                 Require(!reentered, "Encoding an admitted result reentered contextual service lookup.");
@@ -269,7 +271,10 @@ internal static class LifetimeCases
                     }));
             return Task.CompletedTask;
         });
-        var selecting = gateway.InvokeAsync("sample/Scoped", Json("{\"contextId\":\"scope\",\"text\":\"value\"}"), peer);
+        var selecting = gateway.InvokeAsync(
+            "sample/Scoped",
+            Json("{\"contextId\":\"scope\",\"text\":\"value\"}"),
+            peer);
         await contextEntered.Task.WaitAsync(Limit);
         try
         {
@@ -293,7 +298,10 @@ internal static class LifetimeCases
 
         Error(await selecting.WaitAsync(Limit), "gateway/context-unavailable");
         Require(service.ScopedCalls == 0, "A withdrawn Context entered the business method.");
-        var scoped = await gateway.InvokeAsync("sample/Scoped", Json("{\"contextId\":\"scope\",\"text\":\"value\"}"), peer);
+        var scoped = await gateway.InvokeAsync(
+            "sample/Scoped",
+            Json("{\"contextId\":\"scope\",\"text\":\"value\"}"),
+            peer);
         Require(
             scoped.Ok && scoped.Value!.Value.GetString() == "fresh:value" && service.ScopedCalls == 1,
             "The replacement Context did not select the current receiver.");
@@ -529,7 +537,9 @@ internal static class LifetimeCases
             }
 
             var completed = await pending.WaitAsync(Limit);
-            Require(completed.Ok && completed.Value!.Value.GetString() == "held", "The admitted caller view lost its result.");
+            Require(
+                completed.Ok && completed.Value!.Value.GetString() == "held",
+                "The admitted caller view lost its result.");
             Require(
                 admittedState.Calls == 1,
                 "The pending caller view did not use its provider's shared State exactly once.");

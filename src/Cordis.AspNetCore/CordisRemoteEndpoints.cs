@@ -17,7 +17,10 @@ public static class CordisRemoteEndpoints
         Func<HttpContext, string, Task<bool>> authorize)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        return endpoints.MapCordisRemote(prefix, _ => ValueTask.FromResult<TypertHostConnection?>(connection), authorize);
+        return endpoints.MapCordisRemote(
+            prefix,
+            _ => ValueTask.FromResult<TypertHostConnection?>(connection),
+            authorize);
     }
 
     /// <summary>Borrow the Host-admitted connection for each HTTP request or physical socket.

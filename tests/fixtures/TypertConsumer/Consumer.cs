@@ -192,10 +192,18 @@ Require(
 using (var alreadyCancelled = new CancellationTokenSource())
 {
     alreadyCancelled.Cancel();
-    var completed = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":null}"), peer, alreadyCancelled.Token);
+    var completed = await gateway.InvokeAsync(
+        "sample/NullableEcho",
+        Json("{\"text\":null}"),
+        peer,
+        alreadyCancelled.Token);
     Require(completed.Ok, "An aborted carrier signal rewrote successful unary business execution.");
     Error(
-        await gateway.InvokeAsync("sample/Failure", Json("{\"text\":\"cancelled failure\"}"), peer, alreadyCancelled.Token),
+        await gateway.InvokeAsync(
+            "sample/Failure",
+            Json("{\"text\":\"cancelled failure\"}"),
+            peer,
+            alreadyCancelled.Token),
         "gateway/cancelled");
 }
 
@@ -206,21 +214,26 @@ var nullTree = await gateway.InvokeAsync("sample/NullableTree", Json("{\"tree\":
 Require(nullTree.Ok && nullTree.Value!.Value.ValueKind == JsonValueKind.Null, "Nullable recursive root was rejected.");
 var tree = await gateway.InvokeAsync(
     "sample/NullableTree",
-    Json("{\"tree\":{\"Value\":\"root\",\"Children\":[{\"Value\":\"leaf\",\"Children\":[]}]}}"), peer);
+    Json("{\"tree\":{\"Value\":\"root\",\"Children\":[{\"Value\":\"leaf\",\"Children\":[]}]}}"),
+    peer);
 Require(
     tree.Ok && tree.Value!.Value.GetProperty("Children")[0].GetProperty("Value").GetString() == "leaf",
     "Nullable schema lost its recursive reference.");
 Error(
     await gateway.InvokeAsync("sample/NullableTree", Json("{\"tree\":{\"Value\":\"root\",\"Children\":[null]}}"), peer),
     "gateway/input-invalid");
-Error(await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"missing\"}}"), peer), "gateway/input-invalid");
+Error(
+    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"missing\"}}"), peer),
+    "gateway/input-invalid");
 Error(
     await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"wrong\",\"Count\":\"three\"}}"), peer),
     "gateway/input-invalid");
 Error(
     await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"x\",\"Count\":1},\"extra\":1}"), peer),
     "gateway/arguments-invalid");
-Error(await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{},\"request\":{}}"), peer), "gateway/arguments-invalid");
+Error(
+    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{},\"request\":{}}"), peer),
+    "gateway/arguments-invalid");
 var refusal = await gateway.InvokeAsync("sample/Failure", Json("{\"text\":\"refused\"}"), peer);
 Error(refusal, "sample/refused");
 Require(refusal.Error!.Details!.Value.GetProperty("reason").GetString() == "example", "Owner error details were lost.");
@@ -228,9 +241,13 @@ var scoped = await gateway.InvokeAsync("sample/Scoped", Json("{\"text\":\"value\
 Require(scoped.Ok && scoped.Value!.Value.GetString() == "selected:value", "Scoped receiver failed.");
 var loaded = await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc-1\"}"), peer);
 Require(loaded.Ok && loaded.Value!.Value.GetString() == "loaded", "Object lookup failed.");
-Error(await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"absent\"}"), peer), "gateway/lookup-not-found");
+Error(
+    await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"absent\"}"), peer),
+    "gateway/lookup-not-found");
 await root.RunAsync(async _ => await lookup.DisposeAsync());
-Error(await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc-1\"}"), peer), "gateway/lookup-unavailable");
+Error(
+    await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc-1\"}"), peer),
+    "gateway/lookup-unavailable");
 await root.RunAsync(async _ => await scope.DisposeAsync());
 Error(
     await gateway.InvokeAsync("sample/Scoped", Json("{\"text\":\"value\",\"contextId\":\"scope-1\"}"), peer),
@@ -250,7 +267,8 @@ Require(
     "Stream cleanup lost its invocation or did not run.");
 using (var cancellation = new CancellationTokenSource())
 {
-    var blocked = gateway.StreamAsync("sample/BlockedStream", Json("{}"), peer, cancellation.Token).GetAsyncEnumerator();
+    var blocked =
+        gateway.StreamAsync("sample/BlockedStream", Json("{}"), peer, cancellation.Token).GetAsyncEnumerator();
     var reading = blocked.MoveNextAsync().AsTask();
     await service.StreamEntered.Task;
     await cancellation.CancelAsync();

@@ -44,7 +44,8 @@ if (transport.LastArguments.EnumerateObject().Count() != 5 ||
     transport.LastArguments.GetProperty("ratio").GetSingle() != 1.25f ||
     transport.LastArguments.GetProperty("amount").GetDecimal() != 0.1m)
     throw new Exception("The carrier omitted required explicit null/default argument values.");
-if ((await gateway.InvokeAsync("optional/defaults", Json("{}"), peer)).Value!.Value.GetString() != "7:null:False:1.25:0.1")
+if ((await gateway.InvokeAsync("optional/defaults", Json("{}"), peer)).Value!.Value.GetString() !=
+    "7:null:False:1.25:0.1")
     throw new Exception("An omitted optional constant did not reach the authored default.");
 if ((await gateway.InvokeAsync("optional/defaults", Json("{\"limit\":3,\"text\":null,\"enabled\":true}"), peer))
     .Value!.Value.GetString() != "3:null:True:1.25:0.1")

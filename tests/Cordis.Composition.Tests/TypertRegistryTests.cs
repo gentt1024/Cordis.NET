@@ -360,7 +360,9 @@ public sealed class TypertRegistryTests
                 Apply = (owner, _) => owner.Provide("user:counter", new ConstantRemote("counter", value))
             });
         await typert.ResumeAsync(["package"]);
-        Assert.Equal("generation two", (await gateway.InvokeAsync("counter/add", Json("{}"), peer)).Value!.Value.GetString());
+        Assert.Equal(
+            "generation two",
+            (await gateway.InvokeAsync("counter/add", Json("{}"), peer)).Value!.Value.GetString());
         Assert.Equal(17, (await gateway.InvokeAsync("independent/add", Json("{}"), peer)).Value!.Value.GetInt32());
         await root.RunAsync(_ =>
         {

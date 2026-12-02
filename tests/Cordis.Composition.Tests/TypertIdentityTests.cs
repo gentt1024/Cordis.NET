@@ -299,10 +299,14 @@ public sealed class TypertIdentityTests
             return Task.CompletedTask;
         });
         await connection.DisposeAsync();
-        Assert.Equal("gateway/peer-disposed", (await gateway.InvokeAsync("identity/read", Json("{}"), connection.Peer)).Error?.Code);
+        Assert.Equal(
+            "gateway/peer-disposed",
+            (await gateway.InvokeAsync("identity/read", Json("{}"), connection.Peer)).Error?.Code);
         Assert.Equal(0, service.Calls);
         await root.RunAsync(async _ => await mount.DisposeAsync());
-        Assert.Equal("gateway/peer-disposed", (await gateway.InvokeAsync("identity/read", Json("{}"), connection.Peer)).Error?.Code);
+        Assert.Equal(
+            "gateway/peer-disposed",
+            (await gateway.InvokeAsync("identity/read", Json("{}"), connection.Peer)).Error?.Code);
         Assert.Equal(0, service.Calls);
     }
 
@@ -354,7 +358,8 @@ public sealed class TypertIdentityTests
         await using var firstLifetime = first;
         await using var secondLifetime = second;
         var endpoint = stream ? "identity/watch" : "identity/read";
-        await using var reader = stream ? gateway.StreamAsync(endpoint, Json("{\"id\":1}"), first.Peer).GetAsyncEnumerator() : null;
+        await using var reader =
+            stream ? gateway.StreamAsync(endpoint, Json("{\"id\":1}"), first.Peer).GetAsyncEnumerator() : null;
         var moving = reader?.MoveNextAsync().AsTask();
         var unary = stream ? null : gateway.InvokeAsync(endpoint, Json("{\"id\":1}"), first.Peer);
         await started.Task.WaitAsync(Limit);
@@ -473,7 +478,8 @@ public sealed class TypertIdentityTests
             await connection.DisposeAsync();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var uplink = new UnusedUplink(release.Task);
-        await using var reader = gateway.StreamAsync("missing/stream", Json("{}"), connection.Peer, uplink: uplink)
+        await using var reader = gateway
+            .StreamAsync("missing/stream", Json("{}"), connection.Peer, uplink: uplink)
             .GetAsyncEnumerator();
         try
         {
@@ -486,13 +492,18 @@ public sealed class TypertIdentityTests
         {
             release.SetResult();
         }
+
         await uplink.Released.Task.WaitAsync(Limit);
     }
 
-    private sealed class UnusedUplink(Task? release = null) : IAsyncEnumerable<JsonElement>, IAsyncEnumerator<JsonElement>
+    private sealed class UnusedUplink(Task? release = null)
+        : IAsyncEnumerable<JsonElement>, IAsyncEnumerator<JsonElement>
     {
         internal bool Read;
-        internal readonly TaskCompletionSource DisposalStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal readonly TaskCompletionSource
+            DisposalStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         internal readonly TaskCompletionSource Released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public JsonElement Current => default;
         public IAsyncEnumerator<JsonElement> GetAsyncEnumerator(CancellationToken cancellationToken = default) => this;

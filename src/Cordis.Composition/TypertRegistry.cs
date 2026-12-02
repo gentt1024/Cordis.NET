@@ -243,6 +243,7 @@ public sealed class TypertRegistry(Context context)
             ValidateWire(declaration.Field!, "resource field");
             provider = new(declaration.Field);
         }
+
         return RegisterProvider(owner, resources, "resource", kind, provider);
     }
 

@@ -492,7 +492,8 @@ public sealed class RemoteEventsGatewayTests
 
         Task<TypertRemoteResult> Reply(string clientId) => gateway.InvokeAsync(
             "$events/result",
-            Json("{\"clientId\":\"" + clientId + "\",\"eventId\":\"" + eventId + "\",\"outcome\":" + reply + "}"), peer);
+            Json("{\"clientId\":\"" + clientId + "\",\"eventId\":\"" + eventId + "\",\"outcome\":" + reply + "}"),
+            peer);
     }
 
     [Theory]

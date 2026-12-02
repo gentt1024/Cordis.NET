@@ -100,7 +100,10 @@ public sealed class SettingsControllerTests
             return Task.CompletedTask;
         });
         using var request = JsonDocument.Parse("{\"ns\":\"\",\"" + field + "\":" + input + "}");
-        var result = await new TypertGateway(root, registry).InvokeAsync("settings/" + method, request.RootElement, peer);
+        var result = await new TypertGateway(root, registry).InvokeAsync(
+            "settings/" + method,
+            request.RootElement,
+            peer);
         Assert.False(result.Ok);
         Assert.Equal("gateway/bad-request", result.Error?.Code);
         Assert.Equal(0, provider.Calls);
