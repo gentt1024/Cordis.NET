@@ -44,7 +44,7 @@ Registry deletion withdraws the runtime identity before notifying its fibers and
 
 ## Platform-specific profile bundles
 
-A DSH package can restrict its Host through `dsh.bundle.platforms`. Profile loading checks the declaration before reading patches. An incompatible saved bundle appears in the skipped diagnostics and can still be deselected. New selections and package admission use the same check before saving. Windows matches `win32`; WSL matches both `linux` and `wsl`. Consumers inspecting a manifest can call `PackageManifest.AssertBundlePlatform()`. Ordinary CLR plugins do not need a platform field.
+A DSH package can restrict its Host through `dsh.bundle.platforms`. Profile loading checks the declaration before reading patches. An incompatible saved bundle appears in the skipped diagnostics and can still be deselected. New selections and package admission use the same check before saving. Windows matches `win32`; WSL matches both `linux` and `wsl`. Consumers inspecting a manifest can call `PackageManifest.AssertBundlePlatform()`. This applies to installation bundles with a DSH package.json and toolchains that supply that declaration for inspection. The built-in NuGet adapter projects cordis.plugin.json into a patch manifest. Its native CLR authoring format has no bundle platform field.
 
 ## Development SDK and Host runtime
 
@@ -72,7 +72,7 @@ The Git revision in `upstream.lock.json` fixes the behavior used for comparison.
 
 Two module behaviors require local fixes on this baseline. After activation fails, explicitly selecting an earlier revision must reload and activate that selected code. A synchronous release notification must preserve the admission decision for its outer call. The fixes can retire when the replacement package passes both scenarios in the supported SDK configuration.
 
-The pinned Connection npm package also declares a server-side dependency on Zod. Install-time audit reports one high-severity advisory against `zod@4.4.3` and its Connection dependency chain. The browser SDK selects the client entry. Its build input inventory identifies the Schemastery import and the modules actually bundled. [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+The earlier Connection rc.2 install reported a high-severity advisory affecting its server-side dependency `zod@4.4.3` and its dependency chain. The browser SDK now uses Connection 0.2.2-rc.5, Cordis 4.1.0, Loader 1.1.0 and Cosmokit 1.9.0. Connection requires Zod 4.6.6; the locked client install reported zero findings at promotion. Browsers use the client conditional entry. The build input inventory records the distributed modules. Original-source test tools have a separate dependency audit. [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
 
 ## Profile configuration schema
 

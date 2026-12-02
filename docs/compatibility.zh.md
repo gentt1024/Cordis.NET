@@ -44,7 +44,7 @@ Registry 删除时先撤销运行时身份，再通知各 Fiber 并启动同组�
 
 ## Profile 中的平台限定
 
-DSH 包可用 `dsh.bundle.platforms` 限定 Host。Profile 在读取 patch 前校验声明；已保存的不兼容 bundle 会列入跳过诊断，用户仍可取消选择。新增选择和包管理操作在保存前使用同一校验。Windows 取 `win32`，WSL 同时匹配 `linux` 和 `wsl`。独立消费者也可以调用 `PackageManifest.AssertBundlePlatform()`。普通 CLR 插件无需添加平台字段。
+DSH 包可用 `dsh.bundle.platforms` 限定 Host。Profile 在读取 patch 前校验声明；已保存的不兼容 bundle 会列入跳过诊断，用户仍可取消选择。新增选择和包管理操作在保存前使用同一校验。Windows 取 `win32`，WSL 同时匹配 `linux` 和 `wsl`。独立消费者也可以调用 `PackageManifest.AssertBundlePlatform()`。此规则适用于带有 DSH package.json 的安装 bundle，以及在检查时提供该声明的工具链。内置 NuGet 适配器把 cordis.plugin.json 投影为 patch 清单；原生 CLR 作者格式没有 bundle 平台字段。
 
 ## 开发 SDK 与 Host 运行时
 
@@ -72,7 +72,7 @@ DSH 管理端支持检查和登记本地路径。NuGet 归档检查读取包元�
 
 当前基线需保留两项 modules 修正。激活失败后显式选择旧修订时，应重新装载并启用选中的代码。发布通知同步重入时，外层调用应保留自己的接纳结果。替代包在受支持的 SDK 组合中通过这两项场景后，才可退出相应修补。
 
-固定的 Connection npm 包还声明了服务端依赖 Zod。安装端审计在 `zod@4.4.3` 及其 Connection 依赖链上报告同一条高危公告。浏览器 SDK 选择 Connection 的客户端条件入口，构建输入清单可核对该入口引用的 Schemastery 和实际分发的模块。[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+旧的 Connection rc.2 安装审计曾在服务端依赖 `zod@4.4.3` 及其依赖链上报告高危公告。当前浏览器 SDK 使用固定的 Connection 0.2.2-rc.5、Cordis 4.1.0、Loader 1.1.0 和 Cosmokit 1.9.0。Connection 自身要求 Zod 4.6.6；此次客户端锁定安装报告零项发现。浏览器使用客户端条件入口，实际分发的依赖见构建输入清单。此结果限于客户端包，原始测试工具的依赖另行审计。 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
 
 ## Profile 配置 Schema
 
