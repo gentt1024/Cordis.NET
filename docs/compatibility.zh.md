@@ -6,6 +6,8 @@
 
 直接调用须显式传入 Peer。ASP.NET 支持把路由绑定到一个已准入的连接，也可在每次 HTTP 请求或 socket 握手时调用 Host 的准入回调。socket 关闭只释放借用。资源授权和方法授权在调用时执行。准备期间撤销声明或改变已选提供者会阻止派发。业务已经开始后，结果、异常和流仍属于原调用。可派发的方法仍由严格声明限定。详见[作者指南](authoring.zh.md)。
 
+访问服务撤下时，已准入的 follow 迭代器正常结束。若已收到首份快照，访问客户端将这次结束视为可重连的中断，并保留最近发布的快照。再次打开已撤下的定义会被拒绝，客户端随即清除非 owner 的权限。Host 独立授权每个新调用。
+
 同一资源种类可登记字段或同步提取函数。提取函数接收本次已解码的命名参数与声明的参数顺序；返回 null 表示此调用没有触及该种类。无效标识或提取异常拒绝资源访问。 Native 进程内结果保留业务异常供调用方检查。HTTP 和 WebSocket 仅传输错误码、消息与 JSON 详情；持有本地异常的调用方也持有其 CLR 对象。严格 unary 客户端在传输复原后调用已生成的非 void 结果解码器。无严格生成声明的方法继续拒绝动态派发。[固定 Gateway](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/api/gateway/src/index.ts) · [U1 Typert](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/typert)
 
 旧实现可在清理期间重新注册自身。退役完成前，Profile 和源码 HMR 复核当前 Registry 中的实际注册。若发现新登记的旧实现，Profile 保留原路由并要求重开，源码 HMR 在退役阶段返回失败。

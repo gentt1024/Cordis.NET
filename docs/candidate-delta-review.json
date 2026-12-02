@@ -265,7 +265,7 @@
     "clients/modules/vendor/modules/system.ts": "f3333fc85ca0a454327ebe3eb705346130a53d51f177597583134c2d93c57ca5",
     "clients/tools/build.mjs": "a2f4d49bc41b7e78dfe09f582d992f8d9a2ee21fd4eddce6cc010b8effefdc0a",
     "scripts/typert_declaration_consumer.py": "7c34de639eca449ba409f18f2183201164883b7f3908f058d17877fd94d6955b",
-    "scripts/verify-access-client.py": "58e9f4752309976527702628b16efb5c6b08e7257edb7f2219ee8396bd0ade11",
+    "scripts/verify-access-client.py": "5a640381bfa953a071f87fcf1b81e275e3ac68f15bebf97c6b909e6a4763a678",
     "scripts/verify-client-access.mjs": "51b1f8a99777f725fa7dff492ce200ad91502ae6788c19809c00c9f5c46fd6a0",
     "scripts/verify-client-author-package.mjs": "07c2c9cd0ba1cd32cf3a02873f5c1ee5c87b554fb1194d489c25e2952fac3acf",
     "scripts/verify-client-author-watch.mjs": "b4e0f17a05f55fc1b89cb81708551fd58c3e3b8b8e5a21ae7fe56800e91882fd",
@@ -2509,7 +2509,7 @@
           "file": "scripts/verify-access-client.py"
         }
       ],
-      "adaptation": "Native RunAsync owns one physical follow generation; surrounding application controls retry. Already-computed delta batches can finish before direct cancellation, while Gateway checks captured Peer/service at each iteration.",
+      "adaptation": "Native RunAsync owns one physical follow generation; surrounding application controls retry. An admitted follow iterator ends with its service; a later open authorizes afresh and fails if the definition is absent. A carrier interruption after a baseline retains the last snapshot, while a terminal failure clears guest grants.",
       "limits": "Only this named assertion cluster is reviewed. No file-wide or unrelated historical assertion status is inherited."
     },
     {
