@@ -223,17 +223,14 @@ public static class Data
     }
 
     /// <summary>
-    /// Performs the truthy operation.
+    /// Applies JavaScript truthiness to configuration values, including CLR numeric scalars.
     /// </summary>
     public static bool Truthy(object? value) =>
         value switch
         {
-            null or Undefined => false,
-            bool b => b,
-            string s => s.Length > 0,
-            int i => i != 0,
-            long l => l != 0,
-            double d => d != 0 && !double.IsNaN(d),
+            null or Undefined or false or "" => false,
+            (sbyte)0 or (byte)0 or (short)0 or (ushort)0 or 0 or 0u or 0L or 0UL or 0m => false,
+            0f or float.NaN or 0d or double.NaN => false,
             _ => true
         };
 
