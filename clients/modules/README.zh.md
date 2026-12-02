@@ -18,7 +18,9 @@ npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alp
 
 ## 选择模块并提供包内图片
 
-Host 可在所属 Cordis Context 内用已有 Loader 和部署解析器创建 `ClientModuleRegistry`。每次 HTTP 请求读取 `Current`，订阅 `Changed` 接收 Loader 条目变化，并在某个包的浏览器构建完成后调用 `RebuiltAsync(packageName)`。包含树内的条目各自保留来源基址，多个条目选择同一来源时只贡献一行。一个来源失败时，其他健康来源仍可更新。图排序失败会保留上次完整图和已捕获的脚本。即使图排序失败，移除来源后也会撤回其图片路由。由 Host 显式选择浏览器包时，仍可使用 `ClientModuleCatalog.CaptureAsync`。
+Host 可在所属 Cordis Context 内用已有 Loader 和部署解析器创建 `ClientModuleRegistry`。将 `_ => Task.FromResult(registry.Current)` 传给 `CordisManagement` 的 `clientModules` 参数。在所属 Context 内订阅 `registry.Changed` 并发出 `client-modules/changed`，已连接的页面会读取发布的图。Loader 条目变更时会重新选择来源。生产端写完已选包的浏览器制品后，调用 `RebuiltAsync(packageName)`。重建得到相同字节时不会发送通知。[可运行的 Host 和浏览器示例](https://github.com/gentt1024/Cordis.NET/tree/main/tests/fixtures/ClientReleaseBrowser)
+
+包含树内的条目各自保留来源基址，多个条目选择同一来源时只贡献一行。一个来源失败时，其他健康来源仍可更新。图排序失败会保留上次完整图和已捕获的脚本。即使图排序失败，移除来源后也会撤回其图片路由。由 Host 显式选择浏览器包时，仍可使用 `ClientModuleCatalog.CaptureAsync`。
 
 调用 `CordisManagement.MapClientModuleAssets(endpoints)` 可在 `/plugins/<package>/assets/<path>` 接受经授权的 GET 和 HEAD 请求。包须导出 `"./assets/*": "./lib/assets/*"`，并随包交付文件名含内容修订号的 PNG、JPEG、WebP 或 SVG。SDK 保留声明的首载批次，并提供上游工厂接口 `require.asset(reference)`，默认返回相对于文档的资源引用。若载体挂在其他基址，可向 `bootClientModules` 或 `inspectClientModule` 传入 `resolveAsset`。配套作者工具继续将 SVG、PNG 和 WebP 导入内联至工厂。
 

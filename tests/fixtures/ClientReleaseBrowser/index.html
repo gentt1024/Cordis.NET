@@ -57,7 +57,7 @@ try {
   await opening.started
   check(management.connection.getSnapshot().phase === 'connecting' && (await observations()).socketOpens >= 1,
     'native event stream opened while snapshot readiness is still withheld')
-  await post('/test/catalog/a')
+  await post('/test/optional/true')
   opening.release()
   await until(() => management.connection.getSnapshot().phase === 'connected', 'native notification ready and HTTP handshake')
   await until(() => notifications.includes('client-modules/changed'), 'native event sent during opening handshake')
@@ -77,6 +77,23 @@ try {
     (await fetch('/plugins/release-panel/assets/hidden/private.svg')).status === 404 &&
     (await fetch('/plugins/release-panel/assets/client.js')).status === 404,
     'inactive packages, excluded exports and script paths are unavailable as images')
+  await until(() => modules.context.get('optional-panel'), 'Loader entry adds its browser module')
+  const optionalIcon = modules.context.get('optional-panel')
+  check((await fetch(optionalIcon, {cache:'no-store'})).status === 200,
+    'applying a profile entry publishes the module exports and selected package image')
+  const selected = await observations()
+  await post('/test/rebuild')
+  check((await observations()).publications === selected.publications,
+    'a rebuild with identical bytes produces no registry publication')
+  const optionalGraph = await (await fetch('/cordis/client/graph')).json()
+  const optionalArtifact = optionalGraph.entries.find(entry => entry.id === 'optional-panel').url
+  await post('/test/optional/false')
+  await until(() => modules.context.get('optional-panel') === undefined, 'Loader removal withdraws browser service')
+  const remaining = await (await fetch('/cordis/client/graph')).json()
+  check(!remaining.entries.some(entry => entry.id === 'optional-panel') &&
+    (await fetch(optionalArtifact, {cache:'no-store'})).status === 404 &&
+    (await fetch(optionalIcon, {cache:'no-store'})).status === 404,
+    'removing the last Loader source withdraws the graph row, script and exported package asset')
   const initial = await observations()
   check(modules.context.get('connection') === shellConnection, 'native management leaves the shell Connection service installed')
   check(initial.socketOpens >= 1 && initial.graphReads >= 2, 'generated client uses native WebSocket and native management HTTP')
@@ -97,7 +114,7 @@ try {
   }
   await loseCarrier()
   check(intact(), 'ordinary reconnect preserves context, draft, DOM node, style node and computed CSS')
-  await post('/test/catalog/b')
+  await post('/test/foreign')
   await until(() => releaseChange.getSnapshot()?.host?.version === 'application-2' && notifications.includes('client-modules/changed'), 'foreign Host notification')
   same(releaseChange.getSnapshot(), {page:{version:'application-1',commit:'build-a'},previous:{version:'application-1',commit:'build-a'},
     host:{version:'application-2',commit:'build-b'}}, 'native foreign release publishes its exact identity')
@@ -108,11 +125,11 @@ try {
   await loseCarrier()
   check(releaseChange.getSnapshot() === undefined && intact(), 'dismissal hides the notice and still refuses the foreign catalog after reconnect')
   const foreign = await observations()
-  check(!foreign.artifactRequests.includes(foreign.revisions.b), 'foreign factory bytes are never requested from native artifact endpoint')
+  check(!foreign.artifactRequests.includes(foreign.foreignRevision), 'foreign factory bytes are never requested from native artifact endpoint')
   same(globalThis.releaseStarts, ['a'], 'foreign updates and reconnects never activate another factory')
   same(globalThis.releaseStops, [], 'retained page plugin has no premature cleanup')
   notifications.length = 0
-  await post('/test/catalog/a2')
+  await post('/test/return')
   await until(() => document.querySelector('#release-panel')?.textContent === 'a2' && notifications.includes('client-modules/changed'), 'boot release returns through native event')
   check(modules.releaseChange === releaseChange && releaseChange.getSnapshot() === undefined, 'boot release return clears the stable release observable')
   check(!panel.isConnected && !style.isConnected && modules.context.get('release-panel') !== instance,
@@ -121,10 +138,10 @@ try {
   same(globalThis.releaseStarts, ['a','a2'], 'return to boot release activates exactly one new factory')
   same(globalThis.releaseStops, ['a'], 'return to boot release disposes the previous factory once')
   const final = await observations()
-  check(final.artifactRequests.includes(final.revisions.a2), 'accepted replacement downloads native captured artifact bytes')
+  check(final.artifactRequests.includes(final.panelRevision), 'accepted replacement downloads native captured artifact bytes')
   notifications.length = 0; phases.length = 0
   const late = holdNextState()
-  await post('/test/catalog/a2')
+  await post('/test/optional/true')
   await late.started
   const closing = management.close()
   late.release()
