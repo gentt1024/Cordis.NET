@@ -91,6 +91,11 @@ public sealed class TimerTests
             await using var iterator = stream.GetAsyncEnumerator();
             var next = iterator.MoveNextAsync().AsTask();
             Assert.False(next.IsCompleted);
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                _ = iterator.MoveNextAsync().AsTask();
+            });
+            Assert.Throws<InvalidOperationException>(() => stream.GetAsyncEnumerator());
             clock.Advance(TimeSpan.FromSeconds(1));
             Assert.True(await next);
             Assert.Equal(1, iterator.Current);
@@ -231,23 +236,28 @@ public sealed class TimerTests
         });
     }
 
-    [Fact]
-    public async Task ThrottleNoTrailingStillAllowsLaterLeadingCalls()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThrottleHonorsItsTrailingOptionAndStopsOnDisposal(bool noTrailing)
     {
         await using var root = new Context();
         var clock = new ManualClock();
         await root.RunAsync(async ctx =>
         {
             List<int> values = [];
-            var action = new TimerService(ctx, clock).Throttle<int>(values.Add, TimeSpan.FromSeconds(1), true);
+            var action = new TimerService(ctx, clock).Throttle<int>(values.Add, TimeSpan.FromSeconds(1), noTrailing);
             action.Invoke(1);
             action.Invoke(2);
             clock.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(noTrailing ? [1] : new[] { 1, 2 }, values);
+            clock.Advance(TimeSpan.FromSeconds(1));
             action.Invoke(3);
+            action.Invoke(4);
             await action.DisposeAsync();
             clock.Advance(TimeSpan.FromSeconds(1));
-            action.Invoke(4);
-            Assert.Equal([1, 3, 4], values); // Upstream disposal suppresses trailing only.
+            action.Invoke(5);
+            Assert.Equal(noTrailing ? [1, 3] : new[] { 1, 2, 3 }, values);
         });
     }
 
