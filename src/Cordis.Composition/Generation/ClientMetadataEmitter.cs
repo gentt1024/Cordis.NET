@@ -122,7 +122,7 @@ internal static class ClientMetadataEmitter
                 source.Append(ClientInputCodecEmitter.Generate(codec, name));
             else
                 source
-                    .Append(ResultCodecEmitter.Generate(codec, name, binary).Source)
+                    .Append(ResultCodecEmitter.Generate(codec, name, binary))
                     .Append("return ")
                     .Append(name)
                     .Append(";\n");

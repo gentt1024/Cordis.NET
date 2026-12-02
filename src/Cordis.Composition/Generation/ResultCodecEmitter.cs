@@ -7,16 +7,13 @@ namespace Cordis.Typert;
 // Compiles the existing output projection, rather than accepting schemas from the peer.
 internal static class ResultCodecEmitter
 {
-    internal sealed record Output(string Source, bool HasBinary);
-
-    internal static Output Generate(ClientCodec codec, string name, bool binaryResults)
+    internal static string Generate(ClientCodec codec, string name, bool binaryResults)
     {
         var source = new StringBuilder();
         var nodes = new Dictionary<(string, JsonTypeInfo?), string>();
         var pending = new Queue<(string Name, JsonElement Schema, JsonTypeInfo? Metadata)>();
         var domains = new Dictionary<JsonTypeInfo, string>();
         var domainQueue = new Queue<(string Name, JsonTypeInfo Metadata)>();
-        var hasBinary = false;
         var metadata = binaryResults ? codec.ResultMetadata : null;
         var root = codec.IsVoid ? "false" : Domain(metadata) + " && " + Call(codec.Schema, metadata);
         while (domainQueue.TryDequeue(out var domain))
@@ -75,7 +72,7 @@ internal static class ResultCodecEmitter
             .Append(", ")
             .Append(Quote(name))
             .Append(");\n");
-        return new(source.ToString(), hasBinary);
+        return source.ToString();
 
         // Representation is checked once per value, outside the Boolean schema algebra.
         string Domain(JsonTypeInfo? native, string value = "v")
@@ -108,7 +105,6 @@ internal static class ResultCodecEmitter
         string Predicate(JsonElement node, JsonTypeInfo? metadata)
         {
             var binary = ClientMetadata.IsBinary(metadata);
-            hasBinary |= binary;
             if (node.ValueKind == JsonValueKind.False)
                 return "false";
             if (node.ValueKind == JsonValueKind.True)
@@ -129,8 +125,6 @@ internal static class ResultCodecEmitter
                             ? field.Value.EnumerateArray().Select(value => value.GetString()!).ToArray()
                             : [field.Value.GetString()!];
                         terms.Add("(" + string.Join(" || ", types.Select(kind => Type(kind, binary))) + ")");
-                        if (binary && types.Contains("string", StringComparer.Ordinal))
-                            hasBinary = true;
                         break;
                     case "const":
                     case "enum":

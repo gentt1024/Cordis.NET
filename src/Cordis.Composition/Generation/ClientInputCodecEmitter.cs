@@ -10,7 +10,7 @@ internal static class ClientInputCodecEmitter
 {
     internal static string Generate(ClientCodec codec, string name)
     {
-        var source = new StringBuilder(ResultCodecEmitter.Generate(codec, name, false).Source);
+        var source = new StringBuilder(ResultCodecEmitter.Generate(codec, name, false));
         var branches = new List<string>();
         Collect(codec.Schema, "#");
         var factories = new List<string>();
@@ -37,7 +37,7 @@ internal static class ClientInputCodecEmitter
                 .Append("function ")
                 .Append(factory)
                 .Append("Factory() {\n")
-                .Append(ResultCodecEmitter.Generate(branch, factory, false).Source)
+                .Append(ResultCodecEmitter.Generate(branch, factory, false))
                 .Append("return ")
                 .Append(factory)
                 .Append(";\n}\n");

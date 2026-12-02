@@ -113,7 +113,7 @@ internal static class ClientEmitter
                 result += " | undefined";
             var codecName = "result" + index;
             var codec = ResultCodecEmitter.Generate(descriptor.Result, codecName, !descriptor.IsStream);
-            predicates.Append(codec.Source);
+            predicates.Append(codec);
             codecs.Append("  ").Append(Quote(descriptor.Endpoint)).Append(": ").Append(codecName).Append(",\n");
             codecTypes
                 .Append("  readonly ")
@@ -183,7 +183,7 @@ internal static class ClientEmitter
                         ? ", undefined"
                         : ", [" + Quote(scopeKey) + ", " + Quote(scopeWire!) + ", " +
                         (descriptor.Invocation is null ? "true" : "false") + "]")
-                .Append(codec.HasBinary && !descriptor.IsStream ? ", " + codecName + ".parse" : "")
+                .Append(!descriptor.IsStream && !descriptor.Result.IsVoid ? ", " + codecName + ".parse" : "")
                 .Append("],\n");
         }
 
