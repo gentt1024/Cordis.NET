@@ -229,13 +229,14 @@ await installedRoot.RunAsync(async context =>
     var contractOwner = context.Plugin(contractPlugin);
     await contractOwner.WaitAsync();
     var gateway = new TypertGateway(context, registry);
+    await using var peer = new TypertPeer(context, new(TypertPrincipal.Owner));
     var unaffectedDescriptor = registry.GetLocal("unaffected/Value");
     var unaffectedPackage = registry.GetPackage("unaffected");
     using var emptyArguments = JsonDocument.Parse("{}");
 
     async Task VerifyUnaffectedAsync()
     {
-        var call = await gateway.InvokeAsync("unaffected/Value", emptyArguments.RootElement);
+        var call = await gateway.InvokeAsync("unaffected/Value", emptyArguments.RootElement, peer);
         if (!ReferenceEquals(unaffectedDescriptor, registry.GetLocal("unaffected/Value")) ||
             !ReferenceEquals(unaffectedPackage, registry.GetPackage("unaffected")) ||
             !ReferenceEquals(unaffectedService, context.Get("unaffected.remote")) ||
@@ -254,8 +255,8 @@ await installedRoot.RunAsync(async context =>
         throw new InvalidOperationException(
             "The same dynamic bundle did not export its compiler-generated descriptors and schema.");
     using var arguments = JsonDocument.Parse("{\"request\":{\"delta\":2}}");
-    var firstCall = await gateway.InvokeAsync("first/Echo", arguments.RootElement);
-    var secondCall = await gateway.InvokeAsync("second/Echo", arguments.RootElement);
+    var firstCall = await gateway.InvokeAsync("first/Echo", arguments.RootElement, peer);
+    var secondCall = await gateway.InvokeAsync("second/Echo", arguments.RootElement, peer);
     if (!firstCall.Ok || firstCall.Value!.Value.GetInt32() != 109 || !secondCall.Ok ||
         secondCall.Value!.Value.GetInt32() != 113)
         throw new InvalidOperationException(
@@ -316,7 +317,7 @@ await installedRoot.RunAsync(async context =>
         "Application requires integer results");
     if (!ReferenceEquals(activeFirst, installedLoader.Resolve("one").Fiber) ||
         !ReferenceEquals(activeDescriptor, registry.GetLocal("first/Echo")) ||
-        !(await gateway.InvokeAsync("first/Echo", arguments.RootElement)).Ok)
+        !(await gateway.InvokeAsync("first/Echo", arguments.RootElement, peer)).Ok)
         throw new InvalidOperationException("Rejected admission changed a live Fiber or contract.");
     await VerifyUnaffectedAsync();
     var clientDirectory = Directory.CreateDirectory(Path.Combine(profile, "clients")).FullName;
@@ -339,7 +340,7 @@ await installedRoot.RunAsync(async context =>
     TypertHostConnection remoteConnection = null!;
     await context.RunAsync(owner =>
     {
-        remoteConnection = new(owner, gateway);
+        remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
         owner.Provide("connection", remoteConnection);
         return Task.CompletedTask;
     });
@@ -381,7 +382,7 @@ await installedRoot.RunAsync(async context =>
         await app.StopAsync();
     }
 
-    var staleCall = gateway.InvokeAsync("first/Wait", arguments.RootElement);
+    var staleCall = gateway.InvokeAsync("first/Wait", arguments.RootElement, peer);
     await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
     var typedTarget = args[2];
     var affectedRequests = new[]
@@ -448,17 +449,17 @@ await installedRoot.RunAsync(async context =>
         "Candidate second entry refused activation");
     release.TrySetResult();
     var staleResult = await staleCall.WaitAsync(TimeSpan.FromSeconds(10));
-    if (staleResult.Ok || staleResult.Error?.Code != "gateway/definition-unavailable")
-        throw new InvalidOperationException("An old invocation survived generated contract withdrawal and recovery.");
-    if (!(await gateway.InvokeAsync("second/Echo", arguments.RootElement)).Ok)
+    if (!staleResult.Ok || staleResult.Value!.Value.GetInt32() != 109)
+        throw new InvalidOperationException("The admitted invocation lost its original result during recovery.");
+    if (!(await gateway.InvokeAsync("second/Echo", arguments.RootElement, peer)).Ok)
         throw new InvalidOperationException("Typed Remote was not restored after failed bundle replacement.");
     await VerifyUnaffectedAsync();
     var originalCodec = registry.GetLocal("first/Echo")!.Parameters[0].Codec;
     var originalModel = registry.GetPackage("multi-entry.first")!.Model;
     typedTarget = args[1];
     await typedHmr.NotifyChangedAsync(installedAssembly);
-    firstCall = await gateway.InvokeAsync("first/Echo", arguments.RootElement);
-    secondCall = await gateway.InvokeAsync("second/Echo", arguments.RootElement);
+    firstCall = await gateway.InvokeAsync("first/Echo", arguments.RootElement, peer);
+    secondCall = await gateway.InvokeAsync("second/Echo", arguments.RootElement, peer);
     if (!firstCall.Ok || firstCall.Value!.Value.GetInt32() != 209 || !secondCall.Ok ||
         secondCall.Value!.Value.GetInt32() != 213)
         throw new InvalidOperationException(
@@ -476,12 +477,12 @@ await installedRoot.RunAsync(async context =>
             Disabled = true
         });
     await artifacts!.WaitForIdleAsync();
-    if ((await gateway.InvokeAsync("first/Echo", arguments.RootElement)).Ok ||
-        !(await gateway.InvokeAsync("second/Echo", arguments.RootElement)).Ok)
+    if ((await gateway.InvokeAsync("first/Echo", arguments.RootElement, peer)).Ok ||
+        !(await gateway.InvokeAsync("second/Echo", arguments.RootElement, peer)).Ok)
         throw new InvalidOperationException("Withdrawing one entry failed to withdraw only its Remote definition.");
     await installedLoader.Root.UpdateAsync([]);
     await artifacts.WaitForIdleAsync();
-    if (registry.ListLocal().Count != 1 || (await gateway.InvokeAsync("second/Echo", arguments.RootElement)).Ok)
+    if (registry.ListLocal().Count != 1 || (await gateway.InvokeAsync("second/Echo", arguments.RootElement, peer)).Ok)
         throw new InvalidOperationException("The final entry withdrawal left a generated Remote definition live.");
     await VerifyUnaffectedAsync();
     var unloads = installedResolver.Unloads.Count;

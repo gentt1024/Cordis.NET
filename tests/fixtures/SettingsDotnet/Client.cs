@@ -104,7 +104,7 @@ var oldDefinition = remote.DescribeAsync();
 await Control("wait-held");
 await Control("definition-withdraw");
 await Control("release");
-await Failure(() => oldDefinition, "gateway/definition-unavailable");
+VerifyView((await oldDefinition).Value);
 await Control("reregister");
 await Control("reprovide");
 VerifyView((await remote.DescribeAsync()).Value);

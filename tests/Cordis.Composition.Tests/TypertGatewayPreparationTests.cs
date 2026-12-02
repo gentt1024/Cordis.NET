@@ -13,6 +13,7 @@ public sealed class TypertGatewayPreparationTests
     public async Task Service_admission_precedes_parameter_decoding_and_lookup(bool invalidBinding, string code)
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         var calls = 0;
         await root.RunAsync(ctx =>
@@ -36,7 +37,7 @@ public sealed class TypertGatewayPreparationTests
         // Both valid and invalid input must lose to service admission.
         foreach (var value in new[] { "1", "\"invalid\"" })
         {
-            var result = await gateway.InvokeAsync("pair/add", Json("{\"left\":" + value + ",\"right\":2}"));
+            var result = await gateway.InvokeAsync("pair/add", Json("{\"left\":" + value + ",\"right\":2}"), peer);
             Assert.Equal(code, result.Error?.Code);
         }
 
@@ -47,12 +48,13 @@ public sealed class TypertGatewayPreparationTests
     public async Task Independent_lookups_start_before_either_settles_and_preserve_argument_order()
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         var service = new PairService();
         var left = new LookupGate();
         var right = new LookupGate();
         await RegisterAsync(root, registry, service, left, right);
-        var call = new TypertGateway(root, registry).InvokeAsync("pair/add", Json("{\"left\":1,\"right\":2}"));
+        var call = new TypertGateway(root, registry).InvokeAsync("pair/add", Json("{\"left\":1,\"right\":2}"), peer);
         try
         {
             await left.Started.Task.WaitAsync(Limit);
@@ -77,6 +79,7 @@ public sealed class TypertGatewayPreparationTests
     public async Task First_observed_failure_returns_without_cancelling_or_waiting_for_the_other_lookup()
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         var service = new PairService();
         var left = new LookupGate();
@@ -85,7 +88,7 @@ public sealed class TypertGatewayPreparationTests
         using var cancellation = new CancellationTokenSource();
         var call = new TypertGateway(root, registry).InvokeAsync(
             "pair/add",
-            Json("{\"left\":1,\"right\":2}"),
+            Json("{\"left\":1,\"right\":2}"), peer,
             cancellation.Token);
         try
         {
@@ -116,12 +119,13 @@ public sealed class TypertGatewayPreparationTests
     public async Task An_immediate_decode_failure_still_starts_later_parameter_resolution()
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         var service = new PairService();
         var left = new LookupGate();
         var right = new LookupGate();
         await RegisterAsync(root, registry, service, left, right);
-        var call = new TypertGateway(root, registry).InvokeAsync("pair/add", Json("{\"left\":\"bad\",\"right\":2}"));
+        var call = new TypertGateway(root, registry).InvokeAsync("pair/add", Json("{\"left\":\"bad\",\"right\":2}"), peer);
         try
         {
             Assert.Equal("gateway/input-invalid", (await call.WaitAsync(Limit)).Error?.Code);
@@ -144,12 +148,13 @@ public sealed class TypertGatewayPreparationTests
     public async Task Withdrawal_during_parallel_resolution_rejects_dispatch(string withdrawn, string code)
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var registry = new TypertRegistry(root);
         var service = new PairService();
         var left = new LookupGate();
         var right = new LookupGate();
         var handles = await RegisterAsync(root, registry, service, left, right);
-        var call = new TypertGateway(root, registry).InvokeAsync("pair/add", Json("{\"left\":1,\"right\":2}"));
+        var call = new TypertGateway(root, registry).InvokeAsync("pair/add", Json("{\"left\":1,\"right\":2}"), peer);
         try
         {
             await left.Started.Task.WaitAsync(Limit);
@@ -166,6 +171,77 @@ public sealed class TypertGatewayPreparationTests
             right.Result.TrySetResult(20);
             await call.WaitAsync(Limit);
         }
+    }
+
+    [Fact]
+    public async Task Nested_and_overlapping_admitted_calls_keep_their_peer_and_finish_once_after_withdrawal()
+    {
+        await using var root = new Context();
+        await using var first = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
+        await using var second = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
+        var registry = new TypertRegistry(root);
+        var gateway = new TypertGateway(root, registry);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var bothEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var service = new PairService(async arguments =>
+        {
+            var value = (int)arguments[0]!;
+            var invocation = TypertInvocation.Current!;
+            calls++;
+            if (value == 1)
+            {
+                Assert.Same(first, invocation.Peer);
+                var nested = await gateway.InvokeAsync("pair/add", Json("{\"left\":2,\"right\":0}"), second);
+                Assert.True(nested.Ok);
+                Assert.Same(invocation, TypertInvocation.Current);
+                entered.SetResult();
+                await release.Task;
+                Assert.Same(invocation, TypertInvocation.Current);
+                throw new RemoteError("example/finished", "Business method failed.");
+            }
+
+            Assert.Same(second, invocation.Peer);
+            if (value == 3)
+            {
+                bothEntered.SetResult();
+                await release.Task;
+            }
+            Assert.Same(invocation, TypertInvocation.Current);
+            return value;
+        });
+        // Each call needs its own value. Keep the descriptor's argument layout without lookup providers.
+        EffectHandle definition = null!;
+        await root.RunAsync(ctx =>
+        {
+            var descriptor = Contribution().Invocations.Single() with
+            {
+                Parameters = [new("left", "left", Integer()), new("right", "right", Integer())]
+            };
+            definition = registry.Register(ctx, new TypertContribution("pair", [descriptor]));
+            ctx.Provide("test:pair", service);
+            return Task.CompletedTask;
+        });
+        var failing = gateway.InvokeAsync("pair/add", Json("{\"left\":1,\"right\":0}"), first);
+        await entered.Task.WaitAsync(Limit);
+        var succeeding = gateway.InvokeAsync("pair/add", Json("{\"left\":3,\"right\":0}"), second);
+        try
+        {
+            await bothEntered.Task.WaitAsync(Limit);
+            await root.RunAsync(async _ => await definition.DisposeAsync());
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        Assert.Equal("example/finished", (await failing.WaitAsync(Limit)).Error?.Code);
+        Assert.Equal(3, (await succeeding.WaitAsync(Limit)).Value!.Value.GetInt32());
+        Assert.Equal(3, calls);
+        Assert.Null(TypertInvocation.Current);
+        Assert.Equal("gateway/definition-unavailable",
+            (await gateway.InvokeAsync("pair/add", Json("{\"left\":4,\"right\":0}"), second)).Error?.Code);
     }
 
     private static async Task<Dictionary<string, EffectHandle>> RegisterAsync(
@@ -250,7 +326,7 @@ public sealed class TypertGatewayPreparationTests
         }
     }
 
-    private sealed class PairService : ITypertRemoteService
+    private sealed class PairService(Func<IReadOnlyList<object?>, Task<object?>>? handle = null) : ITypertRemoteService
     {
         public int Calls
         {
@@ -266,7 +342,7 @@ public sealed class TypertGatewayPreparationTests
                 ["add"] = (_, arguments, _) =>
                 {
                     Calls++;
-                    return Task.FromResult<object?>((int)arguments[0]! * 100 + (int)arguments[1]!);
+                    return handle is null ? Task.FromResult<object?>((int)arguments[0]! * 100 + (int)arguments[1]!) : handle(arguments);
                 }
             },
             new Dictionary<string, TypertStreamInvoker>());

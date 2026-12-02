@@ -123,7 +123,7 @@ public sealed class TypertIdentityTests
             Assert.True(await reader.MoveNextAsync());
             result = reader.Current;
             Assert.False(await reader.MoveNextAsync());
-            Assert.True(uplink.Disposed);
+            await uplink.DisposalStarted.Task.WaitAsync(Limit);
             Assert.False(uplink.Read);
         }
         else
@@ -461,10 +461,39 @@ public sealed class TypertIdentityTests
         }
     }
 
-    private sealed class UnusedUplink : IAsyncEnumerable<JsonElement>, IAsyncEnumerator<JsonElement>
+    [Theory]
+    [InlineData(true, "gateway/peer-disposed")]
+    [InlineData(false, "gateway/invocation-unavailable")]
+    public async Task Rejected_stream_reports_its_error_while_unused_input_is_releasing(bool closed, string code)
+    {
+        await using var root = new Context();
+        var (gateway, connection, _) = await Setup(root);
+        await using var lifetime = connection;
+        if (closed)
+            await connection.DisposeAsync();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var uplink = new UnusedUplink(release.Task);
+        await using var reader = gateway.StreamAsync("missing/stream", Json("{}"), connection.Peer, uplink: uplink)
+            .GetAsyncEnumerator();
+        try
+        {
+            Assert.True(await reader.MoveNextAsync().AsTask().WaitAsync(Limit));
+            Assert.Equal(code, reader.Current.Error?.Code);
+            await uplink.DisposalStarted.Task.WaitAsync(Limit);
+            Assert.False(uplink.Read);
+        }
+        finally
+        {
+            release.SetResult();
+        }
+        await uplink.Released.Task.WaitAsync(Limit);
+    }
+
+    private sealed class UnusedUplink(Task? release = null) : IAsyncEnumerable<JsonElement>, IAsyncEnumerator<JsonElement>
     {
         internal bool Read;
-        internal bool Disposed;
+        internal readonly TaskCompletionSource DisposalStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public JsonElement Current => default;
         public IAsyncEnumerator<JsonElement> GetAsyncEnumerator(CancellationToken cancellationToken = default) => this;
 
@@ -474,10 +503,12 @@ public sealed class TypertIdentityTests
             return ValueTask.FromResult(false);
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
-            Disposed = true;
-            return ValueTask.CompletedTask;
+            DisposalStarted.SetResult();
+            if (release is not null)
+                await release;
+            Released.SetResult();
         }
     }
 }
