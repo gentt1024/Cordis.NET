@@ -124,7 +124,8 @@ server.MapPost(
 TypertHostConnection remoteConnection = null!;
 await context.RunAsync(owner =>
 {
-    remoteConnection = new(owner, new TypertGateway(context, registry));
+    var gateway = new TypertGateway(context, registry);
+    remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
     owner.Provide("connection", remoteConnection);
     return Task.CompletedTask;
 });

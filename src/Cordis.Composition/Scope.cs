@@ -11,18 +11,20 @@ public sealed class Scope : IAsyncDisposable
     private static readonly ConditionalWeakTable<object, Key> Carriers = new();
     private static readonly ConditionalWeakTable<object, Key> Parents = new();
     private static readonly object ParentLock = new();
+
+    private static readonly Plugin<object?> ScopePlugin = new()
+    {
+        Name = "scope",
+        Apply = (_, _) =>
+        {
+        }
+    };
+
     private readonly Fiber fiber;
 
     private Scope(Context owner, object key)
     {
-        fiber = owner.Plugin(
-            new Plugin<object?>
-            {
-                Name = "scope",
-                Apply = (_, _) =>
-                {
-                }
-            });
+        fiber = owner.Plugin(ScopePlugin);
         Context = fiber.Context.Extend();
         Tags.Add(Context, new(key));
     }

@@ -9,6 +9,49 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 
+def verify_reference_edits(project, model, dotnet, run):
+    domain = project.parent.parent / "Domain"
+    domain.mkdir()
+    (domain / "Domain.csproj").write_text(
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+        '<GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup></Project>', encoding="utf-8")
+    tree = ET.parse(project)
+    items = ET.SubElement(tree.getroot(), "ItemGroup")
+    ET.SubElement(items, "ProjectReference", Include="../Domain/Domain.csproj")
+    ET.SubElement(items, "CordisTypertModelRoot", Include="Envelope")
+    tree.write(project, encoding="utf-8")
+    (project.parent / "Envelope.cs").write_text("public record Envelope(Domain Data, int Limit = Domain.Limit);",
+                                                encoding="utf-8")
+    declaration = """/// <summary>Domain documentation</summary>
+public class Domain
+{
+    /// <summary>Contract documentation</summary>
+    public const int Limit = 3;
+    private int Compute() => 1;
+}
+"""
+    def build(label, code, extract, *properties):
+        (domain / "Domain.cs").write_text(code, encoding="utf-8")
+        log = run("reference-" + label, [dotnet, "build", project, "-c", "Release", *properties])
+        assert (b"CORDISTYPERT extract-model completed." in log) == extract, label
+        return model.read_bytes()
+
+    original = build("initial", declaration, True)
+    assert b"Domain documentation" in original
+    assert build("private", declaration.replace("=> 1", "=> 2"), False) == original
+    documented = declaration.replace("Domain documentation", "Revised documentation")
+    xml_model = build("xml", documented, True)
+    assert b"Revised documentation" in xml_model
+    changed = documented.replace("Limit = 3", "Limit = 7")
+    contract = build("contract", changed, True)
+    assert xml_model != contract
+    model.write_bytes(b"corrupt")
+    assert build("recovery", changed, True) == contract
+    assert build("implementation", changed, True, "-p:ProduceReferenceAssembly=false") == contract
+    assert build("implementation-private", changed.replace("=> 1", "=> 2"), True,
+                 "-p:ProduceReferenceAssembly=false") == contract
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dotnet", default="dotnet")
@@ -86,7 +129,8 @@ def main():
         output_kind = {"DynamicallyLinkedLibrary": "Library", "ConsoleApplication": "Exe", "WindowsApplication": "WinExe"}
         run("nonfinite-source-extract", [dotnet, compiler, "--roslyn-directory", roslyn, "extract-model",
             "--project-directory", author, "--sources", model.parent / "model-sources.rsp",
-            "--references", model.parent / "model-references.rsp", "--assembly-name", "OptionalAuthor",
+            "--references", model.parent / "model-references.rsp", "--reference-documents", model.parent / "model-reference-documents.rsp",
+            "--assembly-name", "OptionalAuthor",
             "--language-version", "14.0", "--nullable", compilation["nullable"],
             "--defines", ";".join(compilation["defines"]), "--allow-unsafe", str(compilation["allowUnsafe"]).lower(),
             "--check-overflow", str(compilation["checkOverflow"]).lower(), "--output-kind", output_kind[compilation["outputKind"]],
@@ -106,6 +150,7 @@ def main():
         shutil.copyfile(consumer / "obj/Release/net10.0/cordis-typert/OptionalClient.Generated.g.cs",
                         output / "generated-client.g.cs")
         run("consumer-run", [dotnet, consumer / "bin/Release/net10.0/OptionalConsumer.dll"])
+        verify_reference_edits(author_project, model, dotnet, run)
         status = "requested-checks-passed"
     finally:
         (output / "report.json").write_text(json.dumps({"status": status, "source": str(source), "steps": steps}, indent=2),

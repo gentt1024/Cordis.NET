@@ -150,7 +150,8 @@ public sealed class ScheduledAction<T> : IAsyncDisposable
     private readonly Action<T> _callback;
     private readonly TimeSpan _delay;
     private readonly bool _throttle;
-    private bool _noTrailing;
+    private readonly bool _noTrailing;
+    private volatile bool _disposed;
     private DateTimeOffset? _last;
     // The owning effect's cleanup disposes the current timer.
 #pragma warning disable CA2213
@@ -178,7 +179,7 @@ public sealed class ScheduledAction<T> : IAsyncDisposable
         _effect = context.Effect(() => () =>
         {
             _generation++;
-            _noTrailing = true;
+            _disposed = true;
             _timer?.Dispose();
         });
     }
@@ -188,6 +189,8 @@ public sealed class ScheduledAction<T> : IAsyncDisposable
     /// </summary>
     public void Invoke(T argument)
     {
+        if (_disposed)
+            return;
         if (!ReferenceEquals(SynchronizationContext.Current, _domain))
             throw new InvalidOperationException(
                 "Scheduled actions must be invoked inside Context.RunAsync or a Cordis callback.");
@@ -288,6 +291,7 @@ internal sealed class TimerTickStream : IAsyncEnumerable<long>, IAsyncEnumerator
     private TaskCompletionSource<bool>? _pending;
     private Exception? _error;
     private bool _done;
+    private bool _enumerated;
     private long _ticks;
     private CancellationTokenRegistration _cancellation;
     private CancellationTokenRegistration _enumerationCancellation;
@@ -343,7 +347,13 @@ internal sealed class TimerTickStream : IAsyncEnumerable<long>, IAsyncEnumerator
 
     public IAsyncEnumerator<long> GetAsyncEnumerator(CancellationToken cancellationToken = default)
     {
-        _enumerationCancellation.Dispose();
+        lock (_gate)
+        {
+            if (_enumerated)
+                throw new InvalidOperationException("An interval stream has one consumer.");
+            _enumerated = true;
+        }
+
         _enumerationCancellation = cancellationToken.Register(() => Cancel(cancellationToken));
         lock (_gate)
             if (_done)

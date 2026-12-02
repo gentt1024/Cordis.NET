@@ -64,7 +64,7 @@ Use Settings for the filtered live form with numeric revisions. The Settings nam
 
 Change `limit` from 1 to 7: the plugin accepts integer values from 1 through 100 and updates its live reference without ordinary reactivation. Use Configuration to change the ordinary `label`; it is not a live Settings field and follows Loader replacement. `credential` is a live secret: reads expose presence, not its value. Describe again after a write.
 
-Disable the browser provider to withdraw its dependent panel; re-enable it to restore the selected graph. Temporary transport loss preserves plugins and drafts. Recovery subscribes before reading state and graph and never automatically replays writes. [Settings](../../docs/settings.md) and [management](../../docs/management-remote-migration.md) describe the public contracts.
+Disable the browser provider to withdraw its dependent panel; re-enable it to restore the selected graph. Temporary transport loss preserves plugins and drafts. Recovery subscribes before reading state and graph and never automatically replays writes. [Settings](../../docs/settings.md) and [management](../../docs/management.md) describe the public contracts.
 
 ## Run an author watcher when needed
 

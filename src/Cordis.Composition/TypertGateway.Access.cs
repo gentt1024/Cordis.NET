@@ -109,7 +109,9 @@ public sealed partial class TypertGateway
         {
             var sources = new OrderedDictionary<string, Func<IReadOnlyList<object?>>>(StringComparer.Ordinal);
             foreach (var resource in registry.ListResources())
-                sources[resource.Kind] = () => DefaultResource(descriptor, arguments, resource.Field);
+                sources[resource.Kind] = resource.Resolve is { } resolve
+                    ? () => resolve(new(arguments, descriptor.Parameters)) is { } id ? [id] : []
+                    : () => DefaultResource(descriptor, arguments, resource.Field!);
 
             var identities = new OrderedDictionary<string, List<object?>>(StringComparer.Ordinal);
 

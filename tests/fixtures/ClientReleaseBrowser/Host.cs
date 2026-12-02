@@ -17,28 +17,39 @@ Directory.CreateDirectory(workspace);
 var profile = Path.Combine(workspace, "profile");
 Profiles.Initialize(profile, []);
 var configuration = Path.Combine(workspace, "cordis.yml");
-await File.WriteAllTextAsync(configuration, "[]\n");
+const string panelEntry = "- id: panel\n  name: release-panel\n";
+const string optionalEntry = "- id: optional\n  name: optional-panel\n";
+await File.WriteAllTextAsync(configuration, panelEntry);
 var launch = new ProfileLaunch(
     await Profiles.LoadAsync(profile, new Dictionary<string, string>()),
     workspace,
     [],
     new Dictionary<string, string>());
-await using var session = await ProfileSession.StartAsync(configuration, launch, new StaticModuleResolver());
-var catalogs = new Dictionary<string, ClientModuleCatalog>(StringComparer.Ordinal);
-foreach (var stage in new[] { "a", "b", "a2" })
+
+async Task WritePackageAsync(string stage, string name, string bundle)
 {
-    var directory = Directory.CreateDirectory(Path.Combine(workspace, stage, "release-panel")).FullName;
+    var directory = Directory.CreateDirectory(Path.Combine(workspace, stage, name)).FullName;
+    var images = Directory.CreateDirectory(Path.Combine(directory, "lib", "assets")).FullName;
+    await File.WriteAllTextAsync(Path.Combine(images, "icon-1c3ba3b813e1.svg"), "<svg/>");
+    Directory.CreateDirectory(Path.Combine(images, "hidden"));
+    await File.WriteAllTextAsync(Path.Combine(images, "hidden", "private.svg"), "<svg/>");
     await File.WriteAllTextAsync(
         Path.Combine(directory, "package.json"),
-        "{\"name\":\"release-panel\",\"dsh\":{\"client\":{\"platform\":\"web\",\"external\":[]}},\"exports\":{\"./client\":\"./client.js\"}}");
-    await File.WriteAllTextAsync(
-        Path.Combine(directory, "client.js"),
+        $$$"""{"name":"{{{name}}}","dsh":{"client":{"platform":"web","external":[]}},"exports":{"./assets/*":"./lib/assets/*","./assets/hidden/*":null,"./client":"./client.js"}}""");
+    await File.WriteAllTextAsync(Path.Combine(directory, "client.js"), bundle);
+}
+
+foreach (var stage in new[] { "a", "b", "a2" })
+    await WritePackageAsync(
+        stage,
+        "release-panel",
         $$$"""
-           __ModuleLoader__.load({id:'release-panel',factory() {
+           __ModuleLoader__.load({id:'release-panel',factory(require) {
+             const icon=require.asset('plugins/release-panel/assets/icon-1c3ba3b813e1.svg');
              const style=document.createElement('style');style.id='release-style';
              style.textContent='body { --release: {{{stage}}}; }';document.head.append(style);
              return {apply(ctx) {
-               const value={stage:'{{{stage}}}',draft:''};ctx.provide('release-panel',value);
+               const value={stage:'{{{stage}}}',icon,draft:''};ctx.provide('release-panel',value);
                ctx.effect(() => {
                  globalThis.releaseStarts.push('{{{stage}}}');
                  const panel=document.createElement('div');panel.id='release-panel';panel.textContent='{{{stage}}}';
@@ -48,20 +59,60 @@ foreach (var stage in new[] { "a", "b", "a2" })
              }};
            }});
            """);
-    var packages = DeploymentPackageResolver.Native((name, _) => Path.Combine(workspace, stage, name));
-    catalogs[stage] = await ClientModuleCatalog.CaptureAsync(
-        packages,
-        ["release-panel"],
-        new Uri(workspace + Path.DirectorySeparatorChar),
-        artifactBasePath: "/cordis/client/artifacts",
-        release: stage == "b" ? new("application-2", "build-b") : new("application-1", "build-a"));
-}
 
-var current = catalogs["a"];
+await WritePackageAsync(
+    "a",
+    "optional-panel",
+    """
+    __ModuleLoader__.load({id:'optional-panel',factory(require) {
+      return {apply(ctx) {ctx.provide('optional-panel', require.asset('plugins/optional-panel/assets/icon-1c3ba3b813e1.svg'))}}
+    }});
+    """);
+var modules = new StaticModuleResolver();
+foreach (var name in new[] { "release-panel", "optional-panel" })
+    modules.Register(
+        name,
+        new Plugin<object?>
+        {
+            Apply = (_, _) =>
+            {
+            }
+        });
+await using var session = await ProfileSession.StartAsync(configuration, launch, modules);
+
+DeploymentPackageResolver Packages(string stage) =>
+    DeploymentPackageResolver.Native((name, _) => Path.Combine(workspace, stage, name));
+
+// Only the simulated foreign Host has a fixed deployment roster.
+var foreignCatalog = await ClientModuleCatalog.CaptureAsync(
+    Packages("b"),
+    ["release-panel"],
+    new Uri(configuration),
+    artifactBasePath: "/cordis/client/artifacts",
+    release: new("application-2", "build-b"));
+ClientModuleCatalog? foreign = null;
+ClientModuleRegistry clients = null!;
+var publications = 0;
+await session.Context.RunAsync(owner =>
+{
+    clients = new ClientModuleRegistry(
+        owner,
+        session.Loader,
+        Packages("a"),
+        artifactBasePath: "/cordis/client/artifacts",
+        release: new("application-1", "build-a"));
+    clients.Changed += _ =>
+    {
+        Interlocked.Increment(ref publications);
+        if (Volatile.Read(ref foreign) is null)
+            owner.Emit("client-modules/changed");
+    };
+    return Task.CompletedTask;
+});
 var management = new CordisManagement(
     session,
     (_, _) => Task.FromResult(true),
-    clientModules: _ => Task.FromResult(Volatile.Read(ref current)));
+    clientModules: _ => Task.FromResult(Volatile.Read(ref foreign) ?? clients.Current));
 var registry = new TypertRegistry(session.Context);
 var gateway = new TypertGateway(session.Context, registry);
 TypertHostConnection connection = null!;
@@ -71,7 +122,7 @@ await session.Context.RunAsync(owner =>
         owner,
         TypertRemoteEvents.FromCordis(owner, StandardRemoteEvents.Definitions),
         new TypertRemoteEventHost(""));
-    connection = new(owner, gateway);
+    connection = new(owner, gateway, new(TypertPrincipal.Owner));
     owner.Provide("connection", connection);
     return Task.CompletedTask;
 });
@@ -108,6 +159,7 @@ server.Use(async (http, next) =>
     }
 });
 management.Map(server);
+management.MapClientModuleAssets(server);
 server.MapCordisRemote(
     "/remote",
     connection,
@@ -123,18 +175,40 @@ server.MapGet(
             ? Results.File(Path.Combine(runtime, file), "text/javascript")
             : Results.NotFound());
 server.MapPost(
-    "/test/catalog/{stage}",
-    async (string stage) =>
+    "/test/optional/{enabled:bool}",
+    async (bool enabled) =>
     {
-        if (!catalogs.TryGetValue(stage, out var selected))
-            return Results.NotFound();
+        await File.WriteAllTextAsync(configuration, enabled ? panelEntry + optionalEntry : panelEntry);
+        var refresh = await session.RefreshAsync();
+        if (refresh.RequiresRestart || refresh.Warnings.Count != 0)
+            throw new InvalidOperationException("The requested Loader configuration did not apply.");
+        await session.Context.RunAsync(_ => clients.WaitAsync());
+        return Results.NoContent();
+    });
+server.MapPost("/test/rebuild", () => clients.RebuiltAsync("release-panel"));
+server.MapPost(
+    "/test/foreign",
+    () => session.Context.RunAsync(owner =>
+    {
+        Volatile.Write(ref foreign, foreignCatalog);
+        owner.Emit("client-modules/changed");
+        return Task.CompletedTask;
+    }));
+server.MapPost(
+    "/test/return",
+    async () =>
+    {
+        File.Copy(
+            Path.Combine(workspace, "a2", "release-panel", "client.js"),
+            Path.Combine(workspace, "a", "release-panel", "client.js"),
+            overwrite: true);
+        await clients.RebuiltAsync("release-panel");
         await session.Context.RunAsync(owner =>
         {
-            Volatile.Write(ref current, selected);
+            Volatile.Write(ref foreign, null);
             owner.Emit("client-modules/changed");
             return Task.CompletedTask;
         });
-        return Results.Text("published");
     });
 server.MapPost(
     "/test/loss",
@@ -153,7 +227,9 @@ server.MapGet(
                 socketOpens = Volatile.Read(ref socketOpens),
                 graphReads = Volatile.Read(ref graphReads),
                 artifactRequests = artifactRequests.ToArray(),
-                revisions = catalogs.ToDictionary(pair => pair.Key, pair => pair.Value.Graph.Entries.Single().Revision)
+                publications = Volatile.Read(ref publications),
+                foreignRevision = foreignCatalog.Graph.Entries.Single().Revision,
+                panelRevision = clients.Current.Graph.Entries.Single(entry => entry.Id == "release-panel").Revision
             }),
         "application/json"));
 server.MapPost(

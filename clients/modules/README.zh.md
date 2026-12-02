@@ -9,12 +9,22 @@
 安装已发布归档，供包 import 与声明使用：
 
 ```console
-npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alpha.4/cordis-net-client-modules-0.2.1-alpha.4.tgz
+npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.1/cordis-net-client-modules-0.2.2-alpha.1.tgz
 ```
 
-直接在浏览器加载时，将完整构建运行时目录放在 `/client-runtime` 等页面同源路径下，保留模块、声明与 `LICENSES.txt`。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md)展示原生 Host 制品映射。运行时与作者工具归档职责不同，均位于[对应发行](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4)。
+直接在浏览器加载时，将完整构建运行时目录放在 `/client-runtime` 等页面同源路径下，保留模块、声明与 `LICENSES.txt`。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md) 展示原生 Host 制品映射。预览版（`0.2.2-alpha.1`）的运行时与作者工具归档位于[对应发行](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)。
 
-构建 SDK 时，npm 锁固定 Core、Cosmokit、Loader、Slots 和 Connection 的公开包。浏览器从同一 SDK 目录加载入口和共享的 `shared-*.mjs`，插件通过 shell 模块表得到同一个 Context、Service 和 Slots。部署时复制整个运行时目录。保留的 modules 源码按 Git 提交和文件摘要记录两处修正，覆盖激活失败后的显式恢复和通知重入时的接纳结果。
+在 Cordis.NET `0.2.2-alpha.1` 中，SDK 使用 DSH `0.2.2-rc.5` 的客户端包、Cordis `4.1.0`、Loader `1.1.0` 与 Cosmokit `1.9.0`（包含下文的 `ClientModuleRegistry`、`MapClientModuleAssets` 与 `require.asset`）。部署时复制整个运行时目录，包括共享的 `shared-*.mjs` 文件。插件得到与宿主页相同的 Context、Service 和 Slots 对象。浏览器启动时先装配模块解析器，再导入条目。Node 文件系统解析只适用于 Node 宿主。
+
+npm 锁标识公开包，源码记录另列保留文件的 Git 修订与逐文件摘要。其中五份与上游源码逐字节一致；另外两份保留激活失败后的恢复行为，以及订阅者在通知中重入时本次发布的准入结果。[源码记录](vendor/provenance.json)
+
+## 选择模块并提供包内图片
+
+Host 可在所属 Cordis Context 内用已有 Loader 和部署解析器创建 `ClientModuleRegistry`。将 `_ => Task.FromResult(registry.Current)` 传给 `CordisManagement` 的 `clientModules` 参数。在所属 Context 内订阅 `registry.Changed` 并发出 `client-modules/changed`，已连接的页面会读取发布的图。Loader 条目变更时会重新选择来源。生产端写完已选包的浏览器制品后，调用 `RebuiltAsync(packageName)`。重建得到相同字节时不会发送通知。[可运行的 Host 和浏览器示例](https://github.com/gentt1024/Cordis.NET/tree/main/tests/fixtures/ClientReleaseBrowser)
+
+包含树内的条目各自保留来源基址，多个条目选择同一来源时只贡献一行。一个来源失败时，其他健康来源仍可更新。图排序失败会保留上次完整图和已捕获的脚本。即使图排序失败，移除来源后也会撤回其图片路由。由 Host 显式选择浏览器包时，仍可使用 `ClientModuleCatalog.CaptureAsync`。
+
+调用 `CordisManagement.MapClientModuleAssets(endpoints)` 可在 `/plugins/<package>/assets/<path>` 接受经授权的 GET 和 HEAD 请求。包须导出 `"./assets/*": "./lib/assets/*"`，并随包交付文件名含内容修订号的 PNG、JPEG、WebP 或 SVG。SDK 保留声明的首载批次，并提供上游工厂接口 `require.asset(reference)`，默认返回相对于文档的资源引用。若载体挂在其他基址，可向 `bootClientModules` 或 `inspectClientModule` 传入 `resolveAsset`。配套作者工具继续将 SVG、PNG 和 WebP 导入内联至工厂。
 
 ## 为 Loader 构建插件
 
@@ -43,7 +53,7 @@ management.subscribe(event => renderProgress(event))
 
 插件／包操作使用生成式 `/management` 模块。安装发送检查所得 `contentHash` 作为 `inspectedHash`，并带调用方自有 `requestId`。响应丢失后查询同 generation 的活动 `waitForInstall`，null 表示未知。fetch carrier 提供认证与 `If-Cordis-Generation`。原始配置修改要求已连接 generation，不会重放。`ManagementHttpError` 表示已知 HTTP 拒绝，`ManagementOutcomeUnknown` 表示修改结果未知。
 
-实时表单使用生成式 Settings 模块，采用数值 revision、可省略 expected revision 和秘密存在 sidecar。完整配置保留独立哈希约束。见 [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.zh.md)和[管理合同](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management-remote-migration.zh.md)。
+实时表单使用生成式 Settings 模块，采用数值 revision、可省略 expected revision 和秘密存在 sidecar。完整配置保留独立哈希约束。见 [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.zh.md)和[管理合同](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management.zh.md)。
 
 ## 提供模块与 UI 贡献
 

@@ -15,7 +15,7 @@ public static class ExtendedScenarios
         ("C22-logger-exporter-removal", LoggerRemoval),
         ("C23-patch-aliases-and-layer-order", Patches),
         ("C24-patch-group-include-boundaries", Boundaries),
-        ("C25-fiber-local-update-hooks-survive-reload", UpdateHooks),
+        ("C25-fiber-local-update-hooks-follow-activation", UpdateHooks),
         ("C28-internal-set-has-no-dispatch-receiver", InternalSet),
         ("C29-yaml-nonfinite-round-trip", YamlNonFinite),
         ("C30-json-nonfinite-matches-stringify", JsonNonFinite),
@@ -162,7 +162,7 @@ public static class ExtendedScenarios
             var data = ConfigurationFile.ParseEntries("[{id: a, name: alpha, config: {old: 1, keep: 2}}]");
             var arrayCopy = EntryPatches.Apply(data, []);
             Scenarios.Equal(false, ReferenceEquals(data, arrayCopy));
-            Scenarios.Equal(true, ReferenceEquals(data[0], arrayCopy[0]));
+            Scenarios.Equal(false, ReferenceEquals(data[0], arrayCopy[0]));
             var inserted = new EntryOptions
             {
                 Id = "b",
@@ -212,13 +212,14 @@ public static class ExtendedScenarios
             List<string> warnings = [];
             var result = EntryPatches.Apply(data, patch, warnings.Add);
             Scenarios.Equal(false, ReferenceEquals(data[0], result[0]));
-            Scenarios.Equal(true, ReferenceEquals(inserted, result[1]));
-            Scenarios.Equal<object?>(2, ((EntryOptions)inserted.Config!)["v"]);
+            Scenarios.Equal(false, ReferenceEquals(inserted, result[1]));
+            Scenarios.Equal<object?>(1, ((EntryOptions)inserted.Config!)["v"]);
+            Scenarios.Equal<object?>(2, ((EntryOptions)result[1].Config!)["v"]);
             Scenarios.Equal(1, ((EntryOptions)result[0].Config!).Count);
             Scenarios.Equal(2, ((EntryOptions)data[0].Config!).Count);
             Scenarios.Equal<object?>(null, result[0].Disabled);
             Scenarios.Equal(2, warnings.Count);
-            trace.Add("array-copy;shared-unpatched;cloned-base;insert-alias;later-hit;replace-config;two-warnings");
+            trace.Add("array-copy;cloned-unpatched;cloned-base;insert-copy;later-hit;replace-config;two-warnings");
             return Task.CompletedTask;
         });
 
@@ -264,7 +265,7 @@ public static class ExtendedScenarios
             await fiber.WaitAsync();
             fiber.Update(2);
             await fiber.WaitAsync();
-            Scenarios.Equal("apply:1|hook:1|apply:2|hook:1|hook:2|apply:3", string.Join('|', trace));
+            Scenarios.Equal("apply:1|hook:1|apply:2|hook:2|apply:3", string.Join('|', trace));
         });
 
     private static Task<string[]> InternalSet() =>

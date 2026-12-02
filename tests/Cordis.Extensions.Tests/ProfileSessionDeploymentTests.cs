@@ -6,6 +6,286 @@ namespace Cordis.Extensions.Tests;
 public sealed class ProfileSessionDeploymentTests
 {
     [Fact]
+    public async Task All_linked_modules_retire_before_any_successor_route_is_published()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var published = new List<string>();
+        var stopped = new List<string>();
+        fixture.Worker(_ =>
+        {
+            stopped.Add("worker");
+            return Task.CompletedTask;
+        });
+        fixture.Resolver.Register(
+            "stable",
+            new Plugin<object?>
+            {
+                Apply = (ctx, _) => ctx.Effect(() => (Action)(() =>
+                {
+                    stopped.Add("stable");
+                    throw new InvalidOperationException("stable failed to stop");
+                }))
+            });
+        var plans = new List<ProfilePackageRouteChange>();
+        var launch = fixture.Launch with
+        {
+            PreparePackageRoutesAsync = _ => Task.FromResult<IReadOnlyList<ProfilePackageRouteChange>>(plans)
+        };
+        await using var session = await ProfileSession.StartAsync(
+            fixture.Config,
+            launch,
+            fixture.Modules,
+            enableHmr: false);
+        foreach (var name in new[] { "worker", "stable" })
+        {
+            var next = Path.Combine(fixture.Directory, "next-" + name);
+            var previous = Path.Combine(fixture.Directory, name);
+            plans.Add(
+                new(
+                    name,
+                    next,
+                    fixture.Directory,
+                    previous,
+                    [await fixture.Modules.ResolveAsync(name, fixture.Parent)],
+                    () =>
+                    {
+                        published.Add(name);
+                        return Task.CompletedTask;
+                    }));
+        }
+
+        var second = plans[1];
+        plans[1] = second with
+        {
+            VerifyAsync = () => throw new InvalidDataException("new build selected")
+        };
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.RefreshAsync());
+        Assert.Empty(stopped);
+        Assert.Empty(published);
+        plans[1] = second;
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => session.RefreshAsync());
+        Assert.Contains("stable failed to stop", error.ToString());
+        Assert.Equal(new[] { "stable", "worker" }, stopped.Order());
+        Assert.Empty(published);
+        var retry = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        Assert.Contains("host restart is required", retry.Message);
+    }
+
+    [Fact]
+    public async Task Reentrant_registration_during_linked_retirement_requires_restart_before_publication()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Worker();
+        var plans = new List<ProfilePackageRouteChange>();
+        var launch = fixture.Launch with
+        {
+            PreparePackageRoutesAsync = _ => Task.FromResult<IReadOnlyList<ProfilePackageRouteChange>>(plans)
+        };
+        await using var session = await ProfileSession.StartAsync(
+            fixture.Config,
+            launch,
+            fixture.Modules,
+            enableHmr: false);
+        var entry = session.Loader.Resolve("root:worker");
+        var previous = entry.Module!;
+        Fiber? reentered = null;
+        await session.Context.RunAsync(ctx =>
+        {
+            entry.Fiber!.Context.Effect(() => (Action)(() => reentered = ctx.Plugin(previous.Plugin, "reentered")));
+            return Task.CompletedTask;
+        });
+        var published = false;
+        plans.Add(
+            new(
+                "worker",
+                Path.Combine(fixture.Directory, "next"),
+                fixture.Directory,
+                fixture.WorkerDirectory,
+                [previous],
+                () =>
+                {
+                    published = true;
+                    return Task.CompletedTask;
+                }));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        await reentered!.WaitAsync();
+        Assert.Equal(FiberState.Active, reentered.State);
+        Assert.False(published);
+        Assert.True(session.RequiresRestart);
+        Assert.Same(error, session.LastError);
+        var retry = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        Assert.Same(error, retry.InnerException);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Prior_disposal_of_a_resource_or_its_fiber_must_finish_cleanly_before_takeover(
+        bool disposeFiber,
+        bool inFlight)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retiring = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var original = new IOException("old resource still in use");
+        EffectHandle effect = null!;
+        fixture.Resolver.Register(
+            "worker",
+            new Plugin<string>
+            {
+                Apply = (ctx, _) =>
+                {
+                    ctx.Effect(() => (Action)(() => retiring.TrySetResult()));
+                    effect = ctx.Effect(() => new Cleanup(async () =>
+                    {
+                        entered.TrySetResult();
+                        await release.Task;
+                        throw original;
+                    }));
+                }
+            });
+        var plans = new List<ProfilePackageRouteChange>();
+        var launch = fixture.Launch with
+        {
+            PreparePackageRoutesAsync = _ => Task.FromResult<IReadOnlyList<ProfilePackageRouteChange>>(plans)
+        };
+        await using var session = await ProfileSession.StartAsync(
+            fixture.Config,
+            launch,
+            fixture.Modules,
+            enableHmr: false);
+        var fiber = session.Loader.Resolve("root:worker").Fiber!;
+        var published = false;
+        plans.Add(
+            new(
+                "worker",
+                Path.Combine(fixture.Directory, "next"),
+                fixture.Directory,
+                fixture.WorkerDirectory,
+                [await fixture.Modules.ResolveAsync("worker", fixture.Parent)],
+                () =>
+                {
+                    published = true;
+                    return Task.CompletedTask;
+                }));
+        var dispose = disposeFiber ? fiber.DisposeAsync().AsTask() : effect.DisposeAsync().AsTask();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (!inFlight)
+        {
+            release.SetResult();
+            if (disposeFiber)
+                await dispose;
+            else
+                Assert.Same(original, await Assert.ThrowsAsync<IOException>(() => dispose));
+        }
+
+        if (disposeFiber)
+        {
+            var entry = session.Loader.Resolve("root:worker");
+            var enable = await Assert.ThrowsAsync<AggregateException>(() =>
+                entry.UpdateAsync(
+                    new EntryOptions
+                    {
+                        Disabled = false
+                    }));
+            Assert.Contains(original, enable.InnerExceptions);
+            Assert.Same(enable, entry.LastError);
+            Assert.Same(fiber, entry.Fiber);
+        }
+
+        var refresh = session.RefreshAsync();
+        try
+        {
+            if (inFlight)
+            {
+                await retiring.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.False(refresh.IsCompleted);
+                Assert.False(published);
+            }
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        if (!disposeFiber)
+            Assert.Same(original, await Assert.ThrowsAsync<IOException>(() => dispose));
+        var error = await Assert.ThrowsAsync<AggregateException>(() => refresh);
+        Assert.Contains(original, error.InnerExceptions);
+        Assert.False(published);
+        Assert.Equal(disposeFiber || inFlight ? FiberState.Disposed : FiberState.Active, fiber.State);
+        Assert.True(session.RequiresRestart);
+        var retry = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        Assert.Same(error, retry.InnerException);
+        Assert.Same(error, session.LastError);
+    }
+
+    [Fact]
+    public async Task Partial_route_publication_retains_actual_routes_and_requires_restart()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await File.WriteAllTextAsync(
+            fixture.Config,
+            "- id: worker\n  name: worker\n  config: worker\n- id: stable\n  name: stable\n  config: stable\n");
+        var stopped = new List<string?>();
+        void Apply(Context ctx, string? id) => ctx.Effect(() => (Action)(() => stopped.Add(id)));
+        IPlugin first = new Plugin<string?>
+        {
+            Apply = new Action<Context, string?>(Apply)
+        };
+        IPlugin second = new Plugin<string?>
+        {
+            Apply = new Action<Context, string?>(Apply)
+        };
+        Assert.NotSame(first.Identity, second.Identity);
+        Assert.Equal(first.Identity, second.Identity);
+        fixture.Resolver.Register("worker", first);
+        fixture.Resolver.Register("stable", second);
+        var plans = new List<ProfilePackageRouteChange>();
+        var published = new List<string>();
+        var original = new IOException("second profile publisher failed");
+        var launch = fixture.Launch with
+        {
+            PreparePackageRoutesAsync = _ => Task.FromResult<IReadOnlyList<ProfilePackageRouteChange>>(plans)
+        };
+        await using var session = await ProfileSession.StartAsync(
+            fixture.Config,
+            launch,
+            fixture.Modules,
+            enableHmr: false);
+        foreach (var name in new[] { "worker", "stable" })
+            plans.Add(
+                new(
+                    name,
+                    Path.Combine(fixture.Directory, "next-" + name),
+                    fixture.Directory,
+                    Path.Combine(fixture.Directory, name),
+                    [await fixture.Modules.ResolveAsync(name, fixture.Parent)],
+                    () =>
+                    {
+                        if (name == "stable")
+                            throw original;
+                        published.Add(name);
+                        return Task.CompletedTask;
+                    }));
+
+        Assert.Same(original, await Assert.ThrowsAsync<IOException>(() => session.RefreshAsync()));
+        Assert.Equal(2, stopped.Count);
+        Assert.Contains("worker", stopped);
+        Assert.Contains("stable", stopped);
+        Assert.Equal(["worker"], published);
+        Assert.True(session.RequiresRestart);
+        Assert.Same(original, session.LastError);
+        var retry = await Assert.ThrowsAsync<InvalidOperationException>(() => session.RefreshAsync());
+        Assert.Same(original, retry.InnerException);
+        Assert.Same(original, session.LastError);
+        Assert.Equal(["worker"], published);
+    }
+
+    [Fact]
     public async Task Dropped_rows_finish_disposal_with_old_mapping_before_the_successor_publishes()
     {
         await using var fixture = await Fixture.CreateAsync();

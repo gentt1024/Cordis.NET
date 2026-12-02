@@ -108,6 +108,35 @@ public sealed partial class PackageManagementTests
     }
 
     [Fact]
+    public async Task Offline_add_rejects_an_installation_bundle_excluding_this_Host_before_saving()
+    {
+        var profile = Directory.CreateDirectory(Path.Combine(directory, "offline")).FullName;
+        var manifest = Path.Combine(profile, "package.json");
+        await File.WriteAllTextAsync(manifest, "{}");
+        var source = Directory.CreateDirectory(Path.Combine(directory, "local")).FullName;
+        await File.WriteAllTextAsync(
+            Path.Combine(source, "Plain.csproj"),
+            """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>""");
+        var shipped = Directory.CreateDirectory(Path.Combine(directory, "shipped")).FullName;
+        await File.WriteAllTextAsync(
+            Path.Combine(shipped, "package.json"),
+            """{"dsh":{"bundle":{"platforms":["haiku"]}}}""");
+        await using var resolver = new ClrModuleResolver();
+        using var tools = DotnetPluginToolchain.OpenOffline(profile, resolver, []);
+        await Assert.ThrowsAnyAsync<PlatformNotSupportedException>(() => tools.AddProfilePackagesAsync(
+            [source],
+            _ => false,
+            _ =>
+            {
+            },
+            installationBundles: new Dictionary<string, string>
+            {
+                ["Plain"] = shipped
+            }));
+        Assert.Equal("{}", await File.ReadAllTextAsync(manifest));
+    }
+
+    [Fact]
     public async Task Explicit_archive_pins_approved_bytes_and_produces_an_importable_bundle_offline()
     {
         var profile = Directory.CreateDirectory(Path.Combine(directory, "offline")).FullName;

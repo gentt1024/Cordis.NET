@@ -58,9 +58,47 @@ public sealed record ProfileLaunch(
         init;
     }
 
+    /// <summary>Prepare the exact next package directories and loaded imports without changing the running routes.
+    /// The session checks ownership, prepares the application and stops stale fibers before publishing these routes.</summary>
+    public Func<PackageManifest, Task<IReadOnlyList<ProfilePackageRouteChange>>>? PreparePackageRoutesAsync
+    {
+        get;
+        init;
+    }
+
+    /// <summary>Build the optional deployment resolver's successor using the directories selected for this refresh.</summary>
+    public Func<IReadOnlyDictionary<string, string>, Task<DeploymentGeneration>>? CreateDeploymentGenerationAsync
+    {
+        get;
+        init;
+    }
+
     /// <summary>Inspect the saved package routes before startup or session recomposition. Update safe mappings or signal a required restart.</summary>
     /// <remarks>Runs inside lifecycle coordination. The adapter must not acquire the profile writer lock or re-enter the session.</remarks>
     public Func<PackageManifest, Task>? RefreshPackageRoutesAsync
+    {
+        get;
+        init;
+    }
+}
+
+/// <summary>A platform adapter's unpublished import route; the profile session owns entry retirement and activation.</summary>
+/// <param name="Name">Profile package name.</param>
+/// <param name="Directory">Verified physical directory selected for publication.</param>
+/// <param name="SourceRoot">Logical linked source for a completed local build, when applicable.</param>
+/// <param name="PreviousDirectory">Physical directory being replaced; null for a new route.</param>
+/// <param name="Loaded">Imports actually loaded from the previous route, including inactive exports already imported.</param>
+/// <param name="PublishAsync">Publish the prepared export mappings after retirement. Does not start plugins.</param>
+public sealed record ProfilePackageRouteChange(
+    string Name,
+    string Directory,
+    string? SourceRoot,
+    string? PreviousDirectory,
+    IReadOnlyList<ResolvedModule> Loaded,
+    Func<Task> PublishAsync)
+{
+    /// <summary>Recheck the selected bytes and actual imports after application preparation, before retirement.</summary>
+    public Func<Task>? VerifyAsync
     {
         get;
         init;
@@ -107,6 +145,37 @@ public static class ProfileComposition
         PackageManifest manifest,
         Func<string, Task<string>> read)
     {
+        var current = await LoadBundlesAsync(launch, manifest, read);
+        var layers = await ReadLayersAsync(launch, current.Bundles, read);
+        var names = current.Bundles.Select(b => b.Name).ToArray();
+        return new(layers, names)
+        {
+            SelectedBundles = current.SelectedBundles,
+            SkippedBundles = current.SkippedBundles
+        };
+    }
+
+    // Ownership inspection reads the selected bundle's declared patches even if it can no longer run.
+    // Preserve the original layer order so group overrides attribute only surviving rows to their owner.
+    internal static async Task<IReadOnlyList<ConfigurationLayer>> ReadBundleOwnershipLayersAsync(
+        ProfileLaunch launch,
+        PackageManifest manifest,
+        Func<string, Task<string>> read,
+        Bundle inspected)
+    {
+        var current = await LoadBundlesAsync(launch, manifest, read);
+        var admitted = current.Bundles.ToLookup(bundle => bundle.Name, StringComparer.Ordinal);
+        var ordered = manifest.Bundles.SelectMany(name => name == inspected.Name
+            ? new[] { inspected }
+            : admitted[name].Take(1));
+        return await ReadLayersAsync(launch, ordered, read);
+    }
+
+    private static Task<Profile> LoadBundlesAsync(
+        ProfileLaunch launch,
+        PackageManifest manifest,
+        Func<string, Task<string>> read)
+    {
         var admission = launch.RuntimeIdentity is { } runtime
             ? DshProfilePolicy.CreateAdmission(
                 launch.Profile.Directory,
@@ -114,7 +183,7 @@ public static class ProfileComposition
                 launch.CompatibilityWarning,
                 launch.CompatibilityPackageName)
             : null;
-        var current = await Profiles.LoadAsync(
+        return Profiles.LoadAsync(
             launch.Profile.Directory,
             launch.InstallationBundles,
             launch.LocalBundles,
@@ -122,9 +191,16 @@ public static class ProfileComposition
             admission,
             manifest,
             read);
+    }
+
+    private static async Task<IReadOnlyList<ConfigurationLayer>> ReadLayersAsync(
+        ProfileLaunch launch,
+        IEnumerable<Bundle> bundles,
+        Func<string, Task<string>> read)
+    {
         var homePath = Path.Combine(launch.Home, "cordis.patch.yml");
-        var layers = current
-            .Bundles.SelectMany(bundle => bundle.PatchLayers)
+        var layers = bundles
+            .SelectMany(bundle => bundle.PatchLayers)
             .Append(
                 new ConfigurationLayer(
                     launch.Profile.UserLayer.Source,
@@ -145,12 +221,7 @@ public static class ProfileComposition
                             Disabled = true
                         }
                     ]));
-        var names = current.Bundles.Select(b => b.Name).ToArray();
-        return new(layers, names)
-        {
-            SelectedBundles = current.SelectedBundles,
-            SkippedBundles = current.SkippedBundles
-        };
+        return layers;
     }
 
     /// <summary>

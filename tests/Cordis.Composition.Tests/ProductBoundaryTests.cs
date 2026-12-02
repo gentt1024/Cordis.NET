@@ -171,19 +171,6 @@ public sealed class ProductBoundaryTests
             await f.Loader.RemoveAsync("backend");
         }
 
-        var owner = f.Include.Resolve("owner").Fiber!;
-        var disposal = owner.DisposeAsync().AsTask();
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        if (!removedFirst)
-            Assert.False(disposal.IsCompleted);
-        release.TrySetResult();
-        await disposal;
-        Assert.DoesNotContain(f.Loader.Entries(), entry => entry.Options.Name == "backend");
-        await f.Root.RunAsync(ctx =>
-        {
-            Assert.Null(ctx.Get("picker"));
-            return Task.CompletedTask;
-        });
         var failures = 1;
         var attempts = 0;
         f.Include.ReplaceFileAsync = (source, destination) =>
@@ -198,7 +185,19 @@ public sealed class ProductBoundaryTests
             File.Move(source, destination, true);
             return Task.CompletedTask;
         };
-        f.Include.Write();
+        var owner = f.Include.Resolve("owner").Fiber!;
+        var disposal = owner.DisposeAsync().AsTask();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (!removedFirst)
+            Assert.False(disposal.IsCompleted);
+        release.TrySetResult();
+        await disposal;
+        Assert.DoesNotContain(f.Loader.Entries(), entry => entry.Options.Name == "backend");
+        await f.Root.RunAsync(ctx =>
+        {
+            Assert.Null(ctx.Get("picker"));
+            return Task.CompletedTask;
+        });
         await f.Include.StopAsync();
         Assert.True(attempts >= 2);
         Assert.Equal(0, failures);

@@ -27,12 +27,8 @@ internal sealed partial class SourceContractReader
         this.referenceDocumentation = referenceDocumentation;
     }
 
-    internal static DeclarationModelDocument ReadServices(
-        CSharpCompilation compilation,
-        string projectDirectory,
-        string? service = null,
-        IReadOnlyDictionary<string, NativeXmlDocumentation>? referenceDocumentation = null) =>
-        ReadModel(compilation, projectDirectory, [], service ?? "*", referenceDocumentation);
+    internal static string? ServiceKey(INamedTypeSymbol type) =>
+        Attribute(type, "Cordis.Composition.RemoteServiceAttribute")!.ConstructorArguments[0].Value as string;
 
     internal static DeclarationModelDocument ReadModel(
         CSharpCompilation compilation,
@@ -55,9 +51,7 @@ internal sealed partial class SourceContractReader
             .Where(type => Attribute(type, "Cordis.Composition.RemoteServiceAttribute") is not null)
             .GroupBy(DeclarationId, StringComparer.Ordinal)
             .Select(group => group.First())
-            .Where(type => service == "*" || type.ToDisplayString() == service ||
-                Attribute(type, "Cordis.Composition.RemoteServiceAttribute")!.ConstructorArguments[0].Value as string ==
-                service)
+            .Where(type => service == "*" || type.ToDisplayString() == service || ServiceKey(type) == service)
             .OrderBy(DeclarationId, StringComparer.Ordinal)
             .ToArray();
         if (service != "*" && roots.Length != 1)

@@ -1,17 +1,17 @@
 {
   "format": "cordis-candidate-adaptation/v1",
   "upstreamRepository": "https://github.com/deepseek-ai/deepseek-harness.git",
-  "upstreamCommit": "687f282e8625c6b8d11ff58211a90524be2e4317",
-  "upstreamTree": "f127f0f96a815eac4dea336a2ae0d9cd0f2aa82d",
-  "commit": "fba488001a6c2d37787d800beeab54a770c826a1",
-  "tree": "2feaeeca49ded00fa17d36489e2ed86916c473cc",
-  "commitObject": "tree 2feaeeca49ded00fa17d36489e2ed86916c473cc\nparent 687f282e8625c6b8d11ff58211a90524be2e4317\nauthor Cordis.NET candidate adaptation <candidate@cordis.invalid> 1792713600 +0000\ncommitter Cordis.NET candidate adaptation <candidate@cordis.invalid> 1792713600 +0000\n\nNormalize Windows manifest scope fallback paths\n\nLocal candidate adaptation; original tests and formal behavior lock unchanged.\n",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamTree": "6ec0fcdcaf38bdf8ffa6675e30b036dc104a1ece",
+  "commit": "f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6",
+  "tree": "763a2b4d078af812488b2f1dc613cd889a17e860",
+  "commitObject": "tree 763a2b4d078af812488b2f1dc613cd889a17e860\nparent 9c2670d3bce5275e0d1610272958121af87787bb\nauthor Cordis.NET source adaptation <candidate@cordis.invalid> 1796169600 +0000\ncommitter Cordis.NET source adaptation <candidate@cordis.invalid> 1796169600 +0000\n\nNormalize Windows manifest scope fallback paths for DSH 0.2.2-rc.5\n",
   "patch": "candidate-patches/windows-manifest-scope.patch",
-  "patchSha256": "4f8e8f26fee8934fb9e76445ab1a39dbd5e9c5ae6df44c996a1f48c86bac06b0",
+  "patchSha256": "22f23b997292bad021521b271eba019e5f456ef71eb2baea39731cc6368c43ea",
   "files": {
     "packages/boot/hmr/src/package-manifest.ts": {
-      "beforeBlob": "0c41fbb42ca86cf63d21c68ac7acd9ada4757e99",
-      "afterBlob": "39050136aeb434b528d9cecb68daea1c68c23919"
+      "beforeBlob": "8bf58746a7b734e1546136912ad01b1fa589a689",
+      "afterBlob": "365ef8e23087e865a680b0cc62c38710046d5d3f"
     }
   },
   "testPolicy": "Original test files, assertions and platform skips are unchanged. The formal lock selects the upstream source and this exact local adaptation. The derived commit remains a local source assembly, not an upstream release."

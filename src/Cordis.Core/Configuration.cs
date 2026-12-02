@@ -441,7 +441,7 @@ public sealed partial class ConfigDescriptor
         return Visit(this, false);
     }
 
-    internal void ValidateBindings(IReadOnlyList<ConfigBinding> bindings)
+    internal IReadOnlyList<string[]> VolatilePaths()
     {
         var paths = new List<string[]>();
         var ancestors = new HashSet<ConfigDescriptor>(ReferenceEqualityComparer.Instance);
@@ -469,6 +469,12 @@ public sealed partial class ConfigDescriptor
         }
 
         Visit(this, []);
+        return paths;
+    }
+
+    internal void ValidateBindings(IReadOnlyList<ConfigBinding> bindings)
+    {
+        var paths = VolatilePaths();
         foreach (var path in paths)
             if (!bindings.Any(binding => binding.Keys.SequenceEqual(path, StringComparer.Ordinal)))
                 throw new ConfigurationValidationException(
@@ -486,6 +492,8 @@ public sealed partial class ConfigDescriptor
 
         object? Visit(ConfigDescriptor descriptor, object? value)
         {
+            if (value is IConfigReference reference)
+                value = reference.UntypedValue;
             if (!visiting.Add((descriptor, value)))
                 throw new ArgumentException("Cannot simplify a recursive raw graph.", nameof(raw));
             try
@@ -545,9 +553,18 @@ public sealed partial class ConfigDescriptor
                     return ConfigSnapshots.Create(merged);
                 }
 
+                if (descriptor.Kind == "union" && descriptor._selectBranch is { } select)
+                {
+                    var index = select(value);
+                    if ((uint)index >= descriptor.Children.Count)
+                        throw new ConfigurationValidationException(
+                            ["The configuration union branch selector returned an invalid index."]);
+                    return Visit(descriptor.Children[index], value);
+                }
+
                 if (descriptor.Kind == "union")
                     throw new InvalidOperationException(
-                        "Union persistence requires an explicit typed WithSimplify projection; descriptors do not select validator branches.");
+                        "Union persistence requires a declared branch selector or typed WithSimplify projection.");
                 return ConfigSnapshots.Create(value);
             }
             finally
@@ -564,6 +581,12 @@ public sealed partial class ConfigDescriptor
 /// <typeparam name="T">The existing plugin configuration type.</typeparam>
 public sealed class ConfigSchema<T>
 {
+    internal bool DataReferences
+    {
+        get;
+        init;
+    }
+
     private readonly IReadOnlyList<ConfigBinding> _bindings;
     private readonly Func<T, T, bool>? _ordinaryEquality;
     private readonly Func<T, object?>? _simplify;
@@ -633,6 +656,9 @@ public sealed class ConfigSchema<T>
 
     private ConfigSchema<T> AddBinding<TValue>(IReadOnlyList<string> path, Func<object?, TValue> project)
     {
+        if (DataReferences)
+            throw new InvalidOperationException(
+                "A data declaration derives its volatile bindings from its descriptor.");
         if (_bindings.Any(binding =>
                 binding.Keys.SequenceEqual(path, StringComparer.Ordinal) ||
                 binding.Path == ConfigBinding.DisplayPath(path)))
@@ -652,14 +678,20 @@ public sealed class ConfigSchema<T>
     public ConfigSchema<T> WithOrdinaryEquality(Func<T, T, bool> equal)
     {
         ArgumentNullException.ThrowIfNull(equal);
-        return new(Validator, Descriptor, _bindings, equal, _simplify, _descriptionData);
+        return new(Validator, Descriptor, _bindings, equal, _simplify, _descriptionData)
+        {
+            DataReferences = DataReferences
+        };
     }
 
     /// <summary>Provide complete typed simplification to raw persistence data, without reflection or descriptor branch selection.</summary>
     public ConfigSchema<T> WithSimplify(Func<T, object?> simplify)
     {
         ArgumentNullException.ThrowIfNull(simplify);
-        return new(Validator, Descriptor, _bindings, _ordinaryEquality, simplify, _descriptionData);
+        return new(Validator, Descriptor, _bindings, _ordinaryEquality, simplify, _descriptionData)
+        {
+            DataReferences = DataReferences
+        };
     }
 
     /// <summary>Expose plain data for data-dependent lazy traversal when validator inputs are opaque CLR values.</summary>
@@ -667,7 +699,10 @@ public sealed class ConfigSchema<T>
     public ConfigSchema<T> WithDescriptionData(Func<T, object?> project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        return new(Validator, Descriptor, _bindings, _ordinaryEquality, _simplify, project);
+        return new(Validator, Descriptor, _bindings, _ordinaryEquality, _simplify, project)
+        {
+            DataReferences = DataReferences
+        };
     }
 
     internal CapturedConfigSchema Capture()
@@ -676,13 +711,18 @@ public sealed class ConfigSchema<T>
         if (descriptor.HasBlockedVolatilePlacement())
             throw new ConfigurationValidationException(
                 ["Volatile fields require a fixed object path without an enclosing volatile field."]);
-        descriptor.ValidateBindings(_bindings);
+        var bindings = DataReferences
+            ? descriptor.VolatilePaths().Select(path => new ConfigBinding(path)).ToArray()
+            : _bindings;
+        descriptor.ValidateBindings(bindings);
         return new(
             descriptor,
-            _bindings,
+            bindings,
             _ordinaryEquality is null ? null : (left, right) => _ordinaryEquality((T)left!, (T)right!),
             _simplify is null ? null : value => _simplify((T)value!),
-            _descriptionData is null ? null : value => _descriptionData((T)value!));
+            _descriptionData is null ? null : value => _descriptionData((T)value!),
+            value => value is T || value is null && default(T) is null,
+            DataReferences);
     }
 
     internal PluginConfiguration CapturePluginConfiguration(Func<object?, ConfigResult<T>>? validator)
@@ -691,11 +731,25 @@ public sealed class ConfigSchema<T>
             throw new ArgumentException("Configuration must describe the same validator as Config.");
         var captured = Capture();
         var validate = Validator;
-        return new(captured, raw => validate(raw).GetValue());
+        return new(captured, raw => captured.Resolve(raw, validate(raw).GetValue()));
     }
 
     /// <summary>Capture this exact validator/description bundle for an optional custom IPlugin adapter.</summary>
     public PluginConfiguration CaptureConfiguration() => CapturePluginConfiguration(null);
+}
+
+/// <summary>Configuration declarations for plugins consuming plain data and schema-owned references.</summary>
+public static class ConfigSchema
+{
+    /// <summary>Wrap declared volatile fields of a validated plain object in ConfigReference&lt;object?&gt;.
+    /// The validator owns conversion and defaults. Omitted volatile fields under a present object expose Undefined.Value.</summary>
+    public static ConfigSchema<object?> Data(
+        ConfigDescriptor descriptor,
+        Func<object?, ConfigResult<object?>> validate) =>
+        new(validate, descriptor)
+        {
+            DataReferences = true
+        };
 }
 
 /// <summary>Optional configuration capture, independent of the mandatory IPlugin contract.</summary>

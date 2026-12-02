@@ -43,6 +43,7 @@ class CandidateGateTests(unittest.TestCase):
 
     def run_observation_fixture(self, root, failed_label=None, drifting=False, timeout=None):
         frozen, _ = self.fixtures()
+        frozen['inventory'].append(list(candidate.ORIGIN_COLON_ID))
         for suite in ('remote', 'metadata', 'browser'):
             frozen['inventory'].append([suite, suite + '.spec.ts', 'ordinary', 0])
         frozen['inventory'].sort()
@@ -80,12 +81,23 @@ class CandidateGateTests(unittest.TestCase):
                 self.assertIs(caught.exception, timeout)
         return calls, json.loads((output / 'result.json').read_text()), output
 
+    def test_origin_separator_case_has_one_owner_and_the_rest_still_exercise_the_vendor(self):
+        origin = candidate.ORIGIN_COLON_ID
+        sibling = (*origin[:2], "Loader: entry failure > on a missing plugin", 0)
+        other = ("core", "packages/core/tests/effect.spec.ts", "effect", 0)
+        checks = candidate.original_selections("core", {origin, sibling, other})
+        self.assertEqual(checks[0][3], {sibling, other})
+        self.assertEqual(checks[1][2:], ({origin, sibling}, {origin}))
+        self.assertTrue(checks[1][1]["originLoader"])
+        with self.assertRaisesRegex(ValueError, "Missing original Loader"):
+            candidate.original_selections("core", {sibling, other})
+
     def test_independent_suites_continue_after_runtime_failure_but_receipt_stays_failed(self):
         for failed in ('linked-resolution-matrix', 'original-composition'):
             with self.subTest(failed=failed), tempfile.TemporaryDirectory() as temporary:
                 calls, result, output = self.run_observation_fixture(Path(temporary), failed)
                 self.assertEqual(calls, ['linked-resolution-matrix', 'original-composition', 'original-remote',
-                                         'original-metadata', 'original-browser', 'original-core'])
+                                         'original-metadata', 'original-browser', 'original-core', 'original-origin-loader'])
                 self.assertEqual(result['status'], 'failed')
                 self.assertEqual([row['name'] for row in result['suiteFailures']], [failed])
                 self.assertEqual(result['outcomes'], [])
@@ -176,12 +188,12 @@ describe.skipIf(true)('platform excluded', () => {
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(discovery.exists(), 'Failed collection published an accepted inventory')
 
-    def fixtures(self, target_platform="Windows", process_cases=False):
+    def fixtures(self, target_platform="Windows", platform_cases=False):
         # Literal expected modulo partition of 4800 independent source cases.
         matrix = [["composition", MATRIX, f"matrix > case {index:04d}", 0] for index in range(4800)]
         twins = [["core", "core.spec.ts", "parameters > same title", index] for index in (0, 1)]
         process = []
-        if process_cases:
+        if platform_cases:
             process = [rule["case"] for rule in candidate.manifest()["platformSkips"]]
         inventory = sorted([*matrix, *twins, list(SKIPPABLE), *process])
         tools = candidate.tool_identity()
@@ -218,6 +230,7 @@ describe.skipIf(true)('platform excluded', () => {
             counts = {("composition", MATRIX): 4800, ("core", "core.spec.ts"): 2, SKIPPABLE[:2]: 1}
             if any(case[1].endswith("operations-process.spec.ts") for case in frozen["inventory"]):
                 counts[("composition", "packages/boot/plugin-manager/tests/operations-process.spec.ts")] = 3
+                counts[("composition", "scripts/cordis-include-journal.spec.ts")] = 1
             with patch.object(candidate, "approved_counts", return_value=counts), \
                  patch.object(candidate, "source_hashes", return_value={"source": "digest"}):
                 return candidate.aggregate(root, inventory, "checkpoint", target_platform, "workflow:1")
@@ -285,22 +298,22 @@ describe.skipIf(true)('platform excluded', () => {
         with self.assertRaisesRegex(ValueError, "frozen candidate"):
             self.merge(frozen, reports)
 
-    def test_only_exact_upstream_windows_process_skips_can_merge(self):
-        value = self.merge(*self.fixtures(process_cases=True))
-        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4806, 4802, 4))
-        value = self.merge(*self.fixtures("Linux", process_cases=True), target_platform="Linux")
-        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4806, 4805, 1))
+    def test_only_exact_upstream_windows_platform_skips_can_merge(self):
+        value = self.merge(*self.fixtures(platform_cases=True))
+        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4807, 4802, 5))
+        value = self.merge(*self.fixtures("Linux", platform_cases=True), target_platform="Linux")
+        self.assertEqual((value["cases"], value["passed"], len(value["skipped"])), (4807, 4806, 1))
         mutations = [
             lambda rows: rows[-1].update(skipReason="unreviewed reason"),
             lambda rows: rows[-1]["case"].__setitem__(2, "another title"),
             lambda rows: rows[-1]["case"].__setitem__(3, 1),
         ]
         for mutate in mutations:
-            frozen, reports = self.fixtures(process_cases=True)
+            frozen, reports = self.fixtures(platform_cases=True)
             mutate(reports[0]["outcomes"])
             with self.assertRaises(ValueError):
                 self.merge(frozen, reports)
-        frozen, reports = self.fixtures("Linux", process_cases=True)
+        frozen, reports = self.fixtures("Linux", platform_cases=True)
         reports[0]["outcomes"][-1].update(status="skipped", skipReason="Windows-only fixture")
         with self.assertRaises(ValueError):
             self.merge(frozen, reports, target_platform="Linux")

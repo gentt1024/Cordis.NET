@@ -147,7 +147,7 @@ public sealed partial class PluginConfigurationOperations
         {
             for (var count = path.Length;count >= 0;count--)
                 if ((bindings ?? fiber.ConfigurationValues).TryGetValue(
-                        DisplayPath(path.Take(count).ToArray()),
+                        Cordis.ConfigBinding.DisplayPath(path.Take(count).ToArray()),
                         out var bound) &&
                     TryPath(bound, path.Skip(count).ToArray(), out output))
                     return true;
@@ -265,7 +265,7 @@ public sealed partial class PluginConfigurationOperations
         if ((value is null || ReferenceEquals(value, Undefined.Value)) &&
             node.Kind is not ("lazy" or "transform" or "getter" or "union" or "intersect"))
             return value;
-        var location = (node, DisplayPath(path));
+        var location = (node, Cordis.ConfigBinding.DisplayPath(path));
         if (state.Active.Contains((node, value)) || state.ActiveLocations.Contains(location))
         {
             state.Incomplete = true;

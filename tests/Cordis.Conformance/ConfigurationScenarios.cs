@@ -13,6 +13,25 @@ internal static class ConfigurationScenarios
         await using var root = new Context();
         await root.RunAsync(async ctx =>
         {
+            var dataFiber = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Configuration = ConfigSchema.Data(
+                        ConfigDescriptor.Number().Volatile(),
+                        ConfigResult<object?>.Success),
+                    Apply = (_, _) =>
+                    {
+                    }
+                },
+                1);
+            await dataFiber.WaitAsync();
+            if (dataFiber.EffectiveConfig is not ConfigReference<object?> dataReference ||
+                !dataFiber.TryPrepareConfigurationUpdate(2, out var update) || update is null ||
+                update.ChangedKeyPaths.Count != 1 || update.ChangedKeyPaths[0].Count != 0 ||
+                !update.Commit() || !ReferenceEquals(dataReference, dataFiber.EffectiveConfig) ||
+                !Equals(2, dataReference.Value))
+                throw new InvalidOperationException("The declared root reference did not survive a compatible update.");
+
             int validates = 0, applies = 0;
             var schema = new ConfigSchema<Settings>(
                     raw =>
@@ -138,7 +157,8 @@ internal static class ConfigurationScenarios
                     out var graphCandidate) || graphCandidate is null || graphValidations != 2 || number.Value != 1 ||
                 !ReferenceEquals(oldSnapshot, map.Value))
                 throw new InvalidOperationException("All candidate fields must validate before publication.");
-            if (!graphCandidate.ChangedPaths.SequenceEqual(new[] { "number" }) || !graphCandidate.Commit() ||
+            if (graphCandidate.ChangedKeyPaths.Count != 1 ||
+                !graphCandidate.ChangedKeyPaths[0].SequenceEqual(new[] { "number" }) || !graphCandidate.Commit() ||
                 number.Value != 2 || !ReferenceEquals(oldSnapshot, map.Value))
                 throw new InvalidOperationException(
                     "Equal snapshot identity was replaced while committing another field.");

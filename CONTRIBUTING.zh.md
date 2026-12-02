@@ -6,7 +6,7 @@
 
 ## 修改代码之前
 
-请阅读[开发文档](docs/development.zh.md)、[兼容性文档](docs/compatibility.zh.md)及相关组件映射。小而集中的修复不需要 RFC。公共 API 变更或有意偏离锁定行为的改动，应在实现前讨论。
+请阅读[开发文档](docs/development.zh.md)、[兼容性文档](docs/compatibility.zh.md)及相关组件映射。[移植指南](docs/porting.zh.md)说明如何对照固定上游的调用者、状态归属和原断言，以及何时需要裁决。小而集中的修复不需要 RFC。公共 API 变更或有意偏离锁定行为的改动，应在实现前讨论。
 
 ## 验证改动
 

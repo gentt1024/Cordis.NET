@@ -1,3 +1,4 @@
+using Cordis;
 using Cordis.AspNetCore;
 using Cordis.Clr;
 using Cordis.Composition;
@@ -104,21 +105,23 @@ internal static class ApplicationCommands
             {
                 CompatibilityPackageName = DotnetPluginToolchain.NormalizeCompatibilityPackageName,
                 ManifestLocator = toolchain.LocateManifest,
-                RefreshPackageRoutesAsync = toolchain.RefreshProfileRoutesAsync
+                PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync
             };
-            // The ordinary .NET host supplies process lifetime; only an explicitly requested
+            // The CLI owns process signals for both hosts; only an explicitly requested
             // management endpoint creates a web server. Neither host parses application arguments.
-            using var host = CreateHost(address);
+            using var host = CreateHost(address, shutdownRequest);
             var exit = shutdownRequest.Requested;
             var ready = new ApplicationReadiness();
             var readiness = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            await using var session = await ProfileSession.StartAsync(
+            var bootRoot = new TaskCompletionSource<Context>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var startup = ProfileSession.StartAsync(
                 configuration,
                 launch,
                 resolver,
                 enableHmr: true,
                 prepare: context =>
                 {
+                    bootRoot.SetResult(context);
                     CommandLineArguments.Provide(context, applicationArguments);
                     context.Provide("appExit", (ApplicationExit)shutdownRequest.Request);
                     context.Provide("appReady", (IApplicationReady)ready);
@@ -126,8 +129,21 @@ internal static class ApplicationCommands
                 },
                 diagnostic: error => Console.Error.WriteLine(error),
                 applicationReady: readiness.Task);
+            if (await Task.WhenAny(startup, exit) == exit && shutdownRequest.Interrupted)
+            {
+                // A signal can arrive after the root exists but before the last plugin finishes startup.
+                if (await Task.WhenAny(startup, bootRoot.Task) == bootRoot.Task)
+                {
+                    var root = await bootRoot.Task;
+                    await root.DisposeAsync();
+                }
+            }
+
+            await using var session = await startup;
             try
             {
+                if (exit.IsCompleted)
+                    return await exit;
                 if (address is not null)
                 {
                     var registry = new TypertRegistry(session.Context);
@@ -157,7 +173,7 @@ internal static class ApplicationCommands
                     TypertHostConnection remoteConnection = null!;
                     await session.Context.RunAsync(owner =>
                     {
-                        remoteConnection = new(owner, gateway);
+                        remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
                         return Task.CompletedTask;
                     });
                     ((WebApplication)host).UseWebSockets();
@@ -217,17 +233,22 @@ internal static class ApplicationCommands
         }
         catch (Exception error)
         {
-            shutdownRequest.Fail();
             Console.Error.WriteLine(error.Message);
-            return 1;
+            return shutdownRequest.Fail();
         }
     }
 
-    private static IHost CreateHost(string? address)
+    private static IHost CreateHost(string? address, IHostLifetime lifetime)
     {
         if (address is null)
-            return Host.CreateApplicationBuilder().Build();
+        {
+            var application = Host.CreateApplicationBuilder();
+            application.Services.AddSingleton(lifetime);
+            return application.Build();
+        }
+
         var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddSingleton(lifetime);
         builder.Services.AddHttpContextAccessor();
         builder.WebHost.UseUrls(address);
         return builder.Build();

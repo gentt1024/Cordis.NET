@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import time
 
@@ -23,7 +24,7 @@ COUNTS = ROOT / "reference/candidate-suite-counts.json"
 CONFIG = str(ROOT / "reference/vitest-candidate.config.mjs")
 VITEST = str(ROOT / "reference/candidate-tools/node_modules/vitest/vitest.mjs")
 COLLECTOR = str(ROOT / "reference/collect-candidate-tests.mjs")
-ORIGIN = "56b3d4f725681cf4556c1a8695a709cc3b6eed74"
+ORIGIN = "0b96d9fd517b998e44e2209560c9e5f0671ce933"
 
 
 class SuiteExecutionError(RuntimeError):
@@ -213,6 +214,27 @@ def candidate_report(report, suite, root, expected, selected):
     return outcomes
 
 
+# DSH V27 deliberately accepts explicit colon IDs; Cordis rc.11 rejects them.
+# Both implementations have an original assertion. The other origin cases still
+# exercise the DSH vendor. Never convert an origin assertion failure to a pass.
+ORIGIN_COLON_ID = ("core", "packages/loader/tests/index.spec.ts",
+                   "Loader: entry failure > on an id containing the separator", 0)
+
+
+def original_selections(suite, expected):
+    include = {"include": sorted({case[1] for case in expected})}
+    if suite != "core":
+        return [(suite, include, expected, expected)]
+    require(ORIGIN_COLON_ID in expected, "Missing original Loader separator assertion")
+    title = re.escape(ORIGIN_COLON_ID[2].replace(" > ", " "))
+    file_cases = {case for case in expected if case[1] == ORIGIN_COLON_ID[1]}
+    return [
+        (suite, {**include, "testNamePattern": f"^(?!{title}$)"}, expected, expected - {ORIGIN_COLON_ID}),
+        ("origin-loader", {"include": [ORIGIN_COLON_ID[1]], "testNamePattern": f"^{title}$",
+                           "originLoader": True}, file_cases, {ORIGIN_COLON_ID}),
+    ]
+
+
 def run_shard(dsh, origin, frozen_path, output, shard, batch):
     frozen = read(frozen_path)
     validate_frozen(frozen)
@@ -264,13 +286,14 @@ def run_shard(dsh, origin, frozen_path, output, shard, batch):
                 if not expected:
                     continue
                 root = origin if spec["repository"] == "origin" else dsh
-                selection = output / (suite + "-selection.json")
-                write(selection, {"include": sorted({key[1] for key in expected})})
-                report = output / (suite + ".json")
-                if attempt("original-" + suite,
-                           dict(environment(dsh, origin, output, suite), CORDIS_UPSTREAM_SELECTION=str(selection),
-                                CORDIS_UPSTREAM_REPORT=str(report)), root):
-                    outcomes.extend(candidate_report(read(report), suite, root, expected, expected))
+                for label, config, reported, selected in original_selections(suite, expected):
+                    selection = output / (label + "-selection.json")
+                    write(selection, config)
+                    report = output / (label + ".json")
+                    if attempt("original-" + label,
+                               dict(environment(dsh, origin, output, suite), CORDIS_UPSTREAM_SELECTION=str(selection),
+                                    CORDIS_UPSTREAM_REPORT=str(report)), root):
+                        outcomes.extend(candidate_report(read(report), suite, root, reported, selected))
         require(not failures, "Candidate suites failed: " + ", ".join(row["name"] for row in failures))
         result["status"] = "passed"
     finally:

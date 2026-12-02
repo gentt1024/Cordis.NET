@@ -64,7 +64,7 @@ Settings 提供经过筛选的实时表单，使用数值 revision；namespace �
 
 将 `limit` 从 1 改为 7：插件接受 1 到 100 的整数，实时引用更新而不进行普通重新激活。普通 `label` 不属于实时 Settings，应通过 Configuration 修改并走 Loader 替换；`credential` 是实时秘密，读取只展示存在状态。写后重新 describe。
 
-禁用浏览器 provider 会撤销依赖它的 panel，重新启用可恢复选定 graph。短暂传输断开保留插件和草稿，恢复先订阅，再读状态与 graph，不自动重放写入。公共合同见 [Settings](../../docs/settings.zh.md)和[管理](../../docs/management-remote-migration.zh.md)。
+禁用浏览器 provider 会撤销依赖它的 panel，重新启用可恢复选定 graph。短暂传输断开保留插件和草稿，恢复先订阅，再读状态与 graph，不自动重放写入。公共合同见 [Settings](../../docs/settings.zh.md)和[管理合同](../../docs/management.zh.md)。
 
 ## 按需启动作者监听器
 

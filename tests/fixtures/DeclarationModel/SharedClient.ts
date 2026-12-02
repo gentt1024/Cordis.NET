@@ -103,15 +103,12 @@ export async function resultContracts(origin: string) {
       } else if (mode === 'good-object') {
         check(reply.ok && object(reply.value) && reply.value.Payload instanceof Uint8Array,
           'Composed nested result rejected a valid multipart response')
-      } else if (mode === 'ordinary-json') {
-        check(reply.ok, 'Ordinary JSON acquired a new automatic validation policy')
-        rejects(resultCodecs['sharedData/nullable'].parse, reply.value)
       } else {
         check(!reply.ok && reply.error instanceof RemoteError, 'Invalid or failed result escaped the standard outcome')
         const code = mode === 'remote-error' ? 'example/rejected'
           : mode === 'cancelled' ? 'gateway/cancelled' : 'gateway/internal'
         check(reply.error.code === code, 'Result validation replaced the established error boundary')
-        if (mode === 'wrong-string' || mode === 'bad-object') check(reply.error.cause instanceof TypeError, 'Decoder error cause was lost')
+        if (mode === 'wrong-string' || mode === 'bad-object' || mode === 'ordinary-json') check(reply.error.cause instanceof TypeError, 'Decoder error cause was lost')
         if (mode === 'withdrawn') check(reply.error.message.includes('withdrawn'), 'Withdrawal did not precede decoding')
       }
     } finally { await caller.dispose(); await disposal; await injected.dispose() }

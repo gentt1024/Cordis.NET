@@ -160,6 +160,106 @@ public sealed partial class PluginManagerOriginalTests
     }
 
     [Fact]
+    public async Task InspectedPlatformIsAdmittedBeforeBuildApprovalWithoutARuntimeVersionPolicy()
+    {
+        await using var f = new Fixture();
+        await f.Start();
+        var saved = File.ReadAllText(f.ManifestPath);
+        var tools = new RetainingToolchain
+        {
+            ManifestJson = """{"dsh":{"bundle":{"platforms":["haiku"]}}}"""
+        };
+        var approvals = 0;
+        var result = await f.Manager.InstallPackageAsync(
+            tools,
+            new("restricted", "1.0.0", "feed"),
+            "platform",
+            (_, _) => Task.FromResult(++approvals > 0));
+        Assert.Equal("unsupported-platform", result.Error);
+        Assert.Equal(0, approvals);
+        Assert.Equal(saved, File.ReadAllText(f.ManifestPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UnsupportedBundleCanBeDeselectedButCannotBeReenabled(bool live)
+    {
+        await using var f = new Fixture();
+        await f.Start(live: live);
+        var path = Path.Combine(f.Packages["extra"], "package.json");
+        var manifest = PackageManifest.Read(path);
+        manifest.Raw["description"] = "Host-limited bundle";
+        manifest.Write(path);
+        ChangeBundlePlatforms(f.Packages["extra"], new[] { "haiku" });
+        var disabled = await f.Manager.SetBundleEnabledAsync("extra", false);
+        AssertChange(disabled, true, live ? "applied" : "restart-required");
+        var saved = File.ReadAllText(f.ManifestPath);
+        var patch = File.ReadAllText(f.Patch);
+        var row = (await f.Manager.ListBundlesAsync()).Single(bundle => bundle.Name == "extra");
+        Assert.False(row.Enabled);
+        Assert.True(row.Installed);
+        Assert.Equal("Host-limited bundle", row.Description);
+        Assert.Equal("unsupported-platform", row.Error);
+        var enabled = await f.Manager.SetBundleEnabledAsync("extra", true);
+        AssertChange(enabled, false, "failed");
+        Assert.Equal("unsupported-platform", enabled.Error);
+        Assert.Equal(saved, File.ReadAllText(f.ManifestPath));
+        Assert.Equal(patch, File.ReadAllText(f.Patch));
+    }
+
+    [Fact]
+    public async Task MalformedPlatformOnOrdinarySelectedBundleDoesNotPreventDeselectingIt()
+    {
+        await using var f = new Fixture();
+        await f.Start();
+        ChangeBundlePlatforms(f.Packages["extra"], "invalid");
+        AssertChange(await f.Manager.SetBundleEnabledAsync("extra", false), true, "applied");
+        Assert.DoesNotContain("extra", f.Manifest.Bundles);
+        Assert.Equal("failed", (await f.Manager.SetBundleEnabledAsync("extra", true)).Application);
+    }
+
+    [Theory]
+    [InlineData("never")]
+    [InlineData("before")]
+    [InlineData("after")]
+    public async Task ChangedPlatformCannotReleaseASelectedManagementBundle(string listWhen)
+    {
+        await using var f = new Fixture();
+        await f.Start();
+        if (listWhen == "before")
+            Assert.Equal(
+                "management-required",
+                (await f.Manager.ListBundlesAsync()).Single(row => row.Name == "core").ReadOnlyReason);
+        ChangeBundlePlatforms(f.Installation["core"], new[] { "haiku" });
+        if (listWhen == "after")
+        {
+            var listed = (await f.Manager.ListBundlesAsync()).Single(row => row.Name == "core");
+            Assert.Equal("unsupported-platform", listed.Error);
+            Assert.Equal("management-required", listed.ReadOnlyReason);
+        }
+
+        var json = await File.ReadAllTextAsync(f.ManifestPath);
+        var result = await f.Manager.SetBundleEnabledAsync("core", false);
+        AssertChange(result, false, "failed");
+        Assert.Equal("management-required", result.Error);
+        Assert.Equal(json, await File.ReadAllTextAsync(f.ManifestPath));
+        var row = (await f.Manager.ListBundlesAsync()).Single(bundle => bundle.Name == "core");
+        Assert.Equal("unsupported-platform", row.Error);
+        Assert.Equal("management-required", row.ReadOnlyReason);
+        Assert.Equal(FiberState.Active, f.Include.Loader.Resolve("root:manager").Fiber!.State);
+    }
+
+    private static void ChangeBundlePlatforms(string path, object platforms)
+    {
+        var filename = Path.Combine(path, "package.json");
+        var manifest = PackageManifest.Read(filename);
+        var dsh = Assert.IsType<EntryOptions>(manifest.Raw["dsh"]);
+        Assert.IsType<EntryOptions>(dsh["bundle"])["platforms"] = platforms;
+        manifest.Write(filename);
+    }
+
+    [Fact]
     public async Task ProtectsOwnerUnknownEntriesAndManagementBundles()
     {
         await using var f = new Fixture();
@@ -986,6 +1086,12 @@ public sealed partial class PluginManagerOriginalTests
 
     private sealed class RetainingToolchain : IProfilePackageToolchain
     {
+        public string? ManifestJson
+        {
+            get;
+            init;
+        }
+
         public int RemoveCalls
         {
             get;
@@ -1002,7 +1108,11 @@ public sealed partial class PluginManagerOriginalTests
         public Task<PackageInspection> InspectAsync(
             PackageRequest request,
             CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            Task.FromResult(
+                new PackageInspection(request, "hash", "", true)
+                {
+                    ManifestJson = ManifestJson
+                });
 
         public Task<PreparedPackage> PrepareAsync(
             PackageInspection inspection,

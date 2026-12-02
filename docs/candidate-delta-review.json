@@ -1,80 +1,80 @@
 {
   "format": "cordis-candidate-delta-review/v1",
-  "formal": "639ed015397290b3745d163aafe02ffee4aa3f84",
-  "candidate": "fba488001a6c2d37787d800beeab54a770c826a1",
-  "boundary": "Reviews named S1-S9 assertion clusters only. Neither whole-source-case equivalence nor historical mapping completion is inferred. Execution is recorded separately by the frozen workflow receipts.",
+  "formal": "687f282e8625c6b8d11ff58211a90524be2e4317",
+  "candidate": "f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6",
+  "boundary": "Named S1–S9 assertions only. Earlier rc.2 cases, source hashes and native mappings remain in history at 8bb7ff1. Original execution, focused native assertions and whole-case equivalence have distinct evidence.",
   "sourceFiles": {
     "packages/api/gateway/src/access.ts": {
-      "candidateBlob": "d85ebb3e65b84ac48f79e8b77a6185c5bb462fca",
-      "formalBlob": null
+      "candidateBlob": "f68079c47ec3c446fd0fa85a431532fc34b1c388",
+      "formalBlob": "d85ebb3e65b84ac48f79e8b77a6185c5bb462fca"
     },
     "packages/api/gateway/src/index.ts": {
-      "candidateBlob": "54dbf73f6fdb3e947c6af7d1365bfaa74a90665f",
-      "formalBlob": "e97a06507652e86fb629da3e921e36f6b50117d3"
+      "candidateBlob": "4fe265267150df673730388e92a8cf0f55489c19",
+      "formalBlob": "54dbf73f6fdb3e947c6af7d1365bfaa74a90665f"
     },
     "packages/api/gateway/src/stream-server.ts": {
-      "candidateBlob": "ad44e0907fba3295f5a3cf69c75a2bca0d9f9a23",
-      "formalBlob": "9454f03f2db1af94a2ed533eb558d58d0de8c05f"
+      "candidateBlob": "6f7d205e3efe586dfa2e2bdd5434bd83a8c36880",
+      "formalBlob": "ad44e0907fba3295f5a3cf69c75a2bca0d9f9a23"
     },
     "packages/api/gateway/tests/browser-credentials.ts": {
       "candidateBlob": "9bced52acc03f6e509faa3804d75dfbfd37ecf04",
       "formalBlob": "9bced52acc03f6e509faa3804d75dfbfd37ecf04"
     },
     "packages/api/gateway/tests/gateway-access.host.spec.ts": {
-      "candidateBlob": "960405939f26aab7ed8b1a93ee0f977793929027",
-      "formalBlob": null
+      "candidateBlob": "346f50a8bee528eafdfbe4162730a780466524d9",
+      "formalBlob": "960405939f26aab7ed8b1a93ee0f977793929027"
     },
     "packages/api/gateway/tests/gateway.host.spec.ts": {
-      "candidateBlob": "6ec0e64bbb2666c118a07a4364d16aaf6c8204f9",
-      "formalBlob": "24522ce846102c0ced7af0bd797dd82e311ec865"
+      "candidateBlob": "2931b3d1598a0777663f3418bf0df96523a88f7e",
+      "formalBlob": "6ec0e64bbb2666c118a07a4364d16aaf6c8204f9"
     },
     "packages/api/gateway/tests/operator-connect-fixture.ts": {
       "candidateBlob": "33a2086523bc18fb03fb38fc33636a450b729d71",
-      "formalBlob": null
+      "formalBlob": "33a2086523bc18fb03fb38fc33636a450b729d71"
     },
     "packages/api/gateway/tests/operator-connect.host.spec.ts": {
       "candidateBlob": "1868f33bf6415830e055508260a2f90bc3d39d86",
-      "formalBlob": null
+      "formalBlob": "1868f33bf6415830e055508260a2f90bc3d39d86"
     },
     "packages/api/gateway/tests/peer.ts": {
       "candidateBlob": "2571e791d55f1af76ce8d22d835c53d4079dc8c7",
-      "formalBlob": null
+      "formalBlob": "2571e791d55f1af76ce8d22d835c53d4079dc8c7"
     },
     "packages/api/remote-access/src/client/mount.ts": {
-      "candidateBlob": "257aa396c2f1862936e61c343ac32b9003a1aa32",
-      "formalBlob": null
+      "candidateBlob": "68b868a8a798a085c513f76889868f9db69255e3",
+      "formalBlob": "257aa396c2f1862936e61c343ac32b9003a1aa32"
     },
     "packages/api/remote-access/src/client/state.ts": {
       "candidateBlob": "b0ee02b40058b9579da0b26d69ea5214be89e09a",
-      "formalBlob": null
+      "formalBlob": "b0ee02b40058b9579da0b26d69ea5214be89e09a"
     },
     "packages/api/remote-access/src/index.ts": {
-      "candidateBlob": "5b3cf41e0ffe3fdf64ffd7645c9677edc773b1a0",
-      "formalBlob": null
+      "candidateBlob": "98ee668ca4eff322105ec004d48f869dc05c5dc3",
+      "formalBlob": "5b3cf41e0ffe3fdf64ffd7645c9677edc773b1a0"
     },
     "packages/api/remote-access/src/snapshot.ts": {
       "candidateBlob": "ad3a490205a2294afbd0083a76d68b67fcfbc99c",
-      "formalBlob": null
+      "formalBlob": "ad3a490205a2294afbd0083a76d68b67fcfbc99c"
     },
     "packages/api/remote-access/tests/client-access.client.spec.ts": {
-      "candidateBlob": "b73944ec58699e1a63156fc74ee06598c0ba0a31",
-      "formalBlob": null
+      "candidateBlob": "5a70579b01b3b1cdf5c4fc0e813c4670968dc47f",
+      "formalBlob": "b73944ec58699e1a63156fc74ee06598c0ba0a31"
     },
     "packages/api/remote-access/tests/remote-access.host.spec.ts": {
-      "candidateBlob": "f29d4d1744edbc96f8b76cab5cd9924674f15ace",
-      "formalBlob": null
+      "candidateBlob": "101991e0c4a268e2c58757a21392dbc021e761ea",
+      "formalBlob": "f29d4d1744edbc96f8b76cab5cd9924674f15ace"
     },
     "packages/boot/app-boot/src/index.ts": {
-      "candidateBlob": "fded02c9c8273207d342a96fe0587c9d23c03512",
-      "formalBlob": "188cb33460f659393f28bbc5569c86b59ae135e0"
+      "candidateBlob": "40ff3068c7bdddadad715a0c35679d8fa5a78a02",
+      "formalBlob": "fded02c9c8273207d342a96fe0587c9d23c03512"
     },
     "packages/boot/app-boot/src/plugin-compatibility.ts": {
       "candidateBlob": "2e4ca5736a775aceadb0a2a10140af61f94ed2ac",
-      "formalBlob": "047fe1f96e2c95a28944f9235a37f7245471e515"
+      "formalBlob": "2e4ca5736a775aceadb0a2a10140af61f94ed2ac"
     },
     "packages/boot/app-boot/src/profile-resolution/service.ts": {
       "candidateBlob": "6e73c16c1a4addf15eebdccb76ce0b8786043a02",
-      "formalBlob": "5523b51eaffa5591b0288f89bacc4cc6a19ca404"
+      "formalBlob": "6e73c16c1a4addf15eebdccb76ce0b8786043a02"
     },
     "packages/boot/app-boot/tests/compatibility-preflight.spec.ts": {
       "candidateBlob": "e753fa5b4d89663caf41fc9fd8b997691ef5ccbc",
@@ -82,159 +82,159 @@
     },
     "packages/boot/app-boot/tests/plugin-compatibility.spec.ts": {
       "candidateBlob": "591fa0bf837a46eec04a68753626ddc55d630189",
-      "formalBlob": "951bbf6a3117301ed8fa93cac5241e0458445e6d"
+      "formalBlob": "591fa0bf837a46eec04a68753626ddc55d630189"
     },
     "packages/boot/app-boot/tests/profile-resolution-service.spec.ts": {
-      "candidateBlob": "9ca8a7e0d62c7c30ae38eeb31ab33d4ef1958f60",
-      "formalBlob": "d066329d36e452661fcd2c71a70e6812464ead90"
+      "candidateBlob": "bed3b6c8c192dc520337ed8fe4b2cab9ce32fbdd",
+      "formalBlob": "9ca8a7e0d62c7c30ae38eeb31ab33d4ef1958f60"
     },
     "packages/boot/app-boot/tests/profile-resolution.spec.ts": {
       "candidateBlob": "b56d1a17748ec7706538d29d717cb0552999ebe4",
-      "formalBlob": "a36347661d1ac15f6860cbf97091c9162f1f21e8"
+      "formalBlob": "b56d1a17748ec7706538d29d717cb0552999ebe4"
     },
     "packages/boot/hmr/src/index.ts": {
-      "candidateBlob": "47d71d9109228785d99e2b7aef46aa80aaca3c19",
-      "formalBlob": "045890f022c6b3697834c0b8fe381937749ddf17"
+      "candidateBlob": "8c5c97070a66872f6e2b8ac850fc6d5106e04383",
+      "formalBlob": "47d71d9109228785d99e2b7aef46aa80aaca3c19"
     },
     "packages/boot/hmr/tests/package-manifest-dispatch.spec.ts": {
       "candidateBlob": "3a4f518bf89059372cef2d47ac0d0e539bf66cef",
-      "formalBlob": null
+      "formalBlob": "3a4f518bf89059372cef2d47ac0d0e539bf66cef"
     },
     "packages/boot/hmr/tests/package-reload.spec.ts": {
-      "candidateBlob": "5b3dc2757152632990052e167e802c9d0e391a67",
-      "formalBlob": null
+      "candidateBlob": "f70e85e72cc33aff0d50b67d9588ccbb4acee3be",
+      "formalBlob": "5b3dc2757152632990052e167e802c9d0e391a67"
     },
     "packages/boot/plugin-manager/src/index.ts": {
-      "candidateBlob": "6734d2872b099b31777ef7fa90f242a1f7a4086c",
-      "formalBlob": "ea8a94f5482112639d6e2f7976401cb4db3f8ed6"
+      "candidateBlob": "a2cdc5e01a01115143cb903f78e21e0d42497ce6",
+      "formalBlob": "6734d2872b099b31777ef7fa90f242a1f7a4086c"
     },
     "packages/boot/plugin-manager/src/patch.ts": {
       "candidateBlob": "0dfacb2de6a2faf9d47aa394a321462db71c346d",
-      "formalBlob": "5776b586fa3def1a6eca49f31005a41d727524c7"
+      "formalBlob": "0dfacb2de6a2faf9d47aa394a321462db71c346d"
     },
     "packages/boot/plugin-manager/tests/manager.spec.ts": {
-      "candidateBlob": "da58379bef93b6ef29d00e4a888db61ff1defed8",
-      "formalBlob": "81acd6ddf82f9eef195c946a0f20eff2edbd0f3e"
+      "candidateBlob": "efe840989a4c9a8f38ef1886d09ebfc5937d8ca5",
+      "formalBlob": "da58379bef93b6ef29d00e4a888db61ff1defed8"
     },
     "packages/boot/plugin-manager/tests/package-reload.spec.ts": {
       "candidateBlob": "b5569a6229951db9ba8c1c0d01e7f7f72cfe1913",
-      "formalBlob": null
+      "formalBlob": "b5569a6229951db9ba8c1c0d01e7f7f72cfe1913"
     },
     "packages/boot/plugin-manager/tests/patch.spec.ts": {
       "candidateBlob": "9580da1e5203b04d325f3325c475cb7d5a43547f",
-      "formalBlob": "30bb947c8416de017a908771915a6828d01adc78"
+      "formalBlob": "9580da1e5203b04d325f3325c475cb7d5a43547f"
     },
     "packages/client/connection/src/peer.ts": {
       "candidateBlob": "397839980e0c8086465176babb65958a061c7a0f",
-      "formalBlob": null
+      "formalBlob": "397839980e0c8086465176babb65958a061c7a0f"
     },
     "packages/client/modules/src/client/entries.ts": {
-      "candidateBlob": "587d3ffdd0bd0a34572c89f8195412f084d060ef",
-      "formalBlob": "b3c096dbaaf481fb9e8ea8796b497403732a5a0b"
+      "candidateBlob": "5da84399ff3b9e7eba30e98664930fc3fffa5541",
+      "formalBlob": "587d3ffdd0bd0a34572c89f8195412f084d060ef"
     },
     "packages/client/modules/src/client/manifest.ts": {
-      "candidateBlob": "1926d812a19f26f122d604559f7412222672766f",
-      "formalBlob": "79d960c9130ade084dafce658b71962539c9ba0a"
+      "candidateBlob": "5caa7c4a01a0360ec844e75ccc3f8f7f4f1fc158",
+      "formalBlob": "1926d812a19f26f122d604559f7412222672766f"
     },
     "packages/client/modules/src/client/notify.ts": {
       "candidateBlob": "1e658872b6ca7e5b75860f6292370e644645cb71",
-      "formalBlob": null
+      "formalBlob": "1e658872b6ca7e5b75860f6292370e644645cb71"
     },
     "packages/client/modules/src/client/release-change.ts": {
       "candidateBlob": "acf6ba4432ba2b038c864ca0718d513cd512cf06",
-      "formalBlob": null
+      "formalBlob": "acf6ba4432ba2b038c864ca0718d513cd512cf06"
     },
     "packages/client/modules/src/client/system.ts": {
-      "candidateBlob": "6597f54afca908f34bf93a8140c2ce628ed2945f",
-      "formalBlob": "29da7c416335a133b2dcb0ad1c073d1ff3ed697a"
+      "candidateBlob": "72ff2db0935574e1567df7fffcd6c6acf45da89d",
+      "formalBlob": "6597f54afca908f34bf93a8140c2ce628ed2945f"
     },
     "packages/client/modules/src/index.ts": {
-      "candidateBlob": "18bbc1208b64cc215ebf906a2146e01c909202ba",
-      "formalBlob": "9734685e708ca17c21d3d493a15ef3bfdace5fae"
+      "candidateBlob": "2bfda74d5f8e2e2b0b07bb912699ec9a56a2f4df",
+      "formalBlob": "18bbc1208b64cc215ebf906a2146e01c909202ba"
     },
     "packages/client/modules/tests/entries.client.spec.ts": {
-      "candidateBlob": "dc908bea3321496ab8ee9545ab5204a46bef7b82",
-      "formalBlob": "0999c2b16a17a1f28462010232de3156c1beab08"
+      "candidateBlob": "0f56f99b104fc9829d1f5346db8be446339573ac",
+      "formalBlob": "dc908bea3321496ab8ee9545ab5204a46bef7b82"
     },
     "packages/client/modules/tests/loader.client.spec.ts": {
-      "candidateBlob": "ffa3fe10e94ece1ee49fe9a6b27cb58ed6a46895",
-      "formalBlob": "5f06f62aa666e2a1d1be7123fbc57b9aa338463e"
+      "candidateBlob": "c077e653fd0af8c80dcaaea7db0fb89b67f447c1",
+      "formalBlob": "ffa3fe10e94ece1ee49fe9a6b27cb58ed6a46895"
     },
     "packages/client/tsdown.client.ts": {
-      "candidateBlob": "90b26c196e6fc69acef39ccc4fad16fcaf1a0b5f",
-      "formalBlob": "215001dbb982288ae85bcf1aa875043fdd0c195d"
+      "candidateBlob": "7df6b6f529111b68bd8f0773544e369cccbf5776",
+      "formalBlob": "90b26c196e6fc69acef39ccc4fad16fcaf1a0b5f"
     },
     "packages/client/ui-renderer/tests/inline-slots.client.spec.tsx": {
       "candidateBlob": "15fc5056bd49e459724247a088371fadeec91000",
-      "formalBlob": null
+      "formalBlob": "15fc5056bd49e459724247a088371fadeec91000"
     },
     "packages/client/ui-slots/src/index.ts": {
-      "candidateBlob": "85c7d676cccc53c0958182eea8f98dd2bae9042a",
-      "formalBlob": "6e94643107f12028c4322e5af5873004a7283f23"
+      "candidateBlob": "a6f829e88409e2c21b355e3d35432f425f5a3726",
+      "formalBlob": "85c7d676cccc53c0958182eea8f98dd2bae9042a"
     },
     "packages/client/ui-slots/src/renderer.ts": {
-      "candidateBlob": "e6ed27a9ef037381cee4811f2e9b0cfb1a7043ec",
-      "formalBlob": "2ea326cea4780151540381870db17d4401fd4535"
+      "candidateBlob": "caae9de6a964a81d1b485b42987d9891d15d586b",
+      "formalBlob": "e6ed27a9ef037381cee4811f2e9b0cfb1a7043ec"
     },
     "packages/typert/generator/src/emitter.ts": {
       "candidateBlob": "fea5ebb062b15d6a0b8a35d57ab4217c1afab60d",
-      "formalBlob": "78907abd5f45b2c8dabb99332c25703bbd3ffaa4"
+      "formalBlob": "fea5ebb062b15d6a0b8a35d57ab4217c1afab60d"
     },
     "packages/typert/generator/src/tool-schema.ts": {
       "candidateBlob": "d955da7ed4eca9e3cea19fcecfd06b5ab79af35f",
-      "formalBlob": null
+      "formalBlob": "d955da7ed4eca9e3cea19fcecfd06b5ab79af35f"
     },
     "packages/typert/generator/src/workspace.ts": {
-      "candidateBlob": "a12b7475c13398253195f1a6d0db8e321a4194a8",
-      "formalBlob": "50866dc8b1e1c087d6785170778aca47a1fd11b6"
+      "candidateBlob": "ff17c9ea40ebb8b6ff295fc9505acde2d0978221",
+      "formalBlob": "a12b7475c13398253195f1a6d0db8e321a4194a8"
     },
     "packages/typert/generator/tests/remote-metadata.spec.ts": {
       "candidateBlob": "60a979ac5eeb519c44235adab2eeba395f71adc3",
-      "formalBlob": null
+      "formalBlob": "60a979ac5eeb519c44235adab2eeba395f71adc3"
     },
     "packages/typert/generator/tests/remote-module.ts": {
       "candidateBlob": "c04138f6f5cdb0ea78ebb03ddf081c6a6c67d681",
-      "formalBlob": null
+      "formalBlob": "c04138f6f5cdb0ea78ebb03ddf081c6a6c67d681"
     },
     "packages/typert/loader/src/index.ts": {
       "candidateBlob": "cd4e582c737d4feb4bc83aba05044ebee6704b28",
-      "formalBlob": "50ec19165deba68ca4fa42cf405d31daad62430d"
+      "formalBlob": "cd4e582c737d4feb4bc83aba05044ebee6704b28"
     },
     "packages/typert/loader/tests/lazy-info.spec.ts": {
       "candidateBlob": "7d09ff9e991f96475444972fe71ea71ab802b655",
-      "formalBlob": null
+      "formalBlob": "7d09ff9e991f96475444972fe71ea71ab802b655"
     },
     "packages/typert/protocol/src/principal.ts": {
       "candidateBlob": "0c3abf1688bd5a78f2bdc3803c838d9423f9aa32",
-      "formalBlob": null
+      "formalBlob": "0c3abf1688bd5a78f2bdc3803c838d9423f9aa32"
     },
     "packages/typert/protocol/src/remote-info.ts": {
       "candidateBlob": "f646c263d6433ce9f01b8993bb980eaad1463faa",
-      "formalBlob": null
+      "formalBlob": "f646c263d6433ce9f01b8993bb980eaad1463faa"
     },
     "packages/typert/protocol/src/types.ts": {
-      "candidateBlob": "650b2b35563c897fc7288480c83ddd258f2dae64",
-      "formalBlob": "ec2a88c4f98235303650fe185d006c174d0d35a0"
+      "candidateBlob": "e7ba5398794d4eca6e09d311bc9e648dd97bdacb",
+      "formalBlob": "650b2b35563c897fc7288480c83ddd258f2dae64"
     },
     "packages/typert/protocol/tests/remote-access.spec.ts": {
       "candidateBlob": "15f9f47d6d043bfd35182cb9e7d6049cda6d3d29",
-      "formalBlob": null
+      "formalBlob": "15f9f47d6d043bfd35182cb9e7d6049cda6d3d29"
     },
     "packages/typert/protocol/tests/remote-info.spec.ts": {
       "candidateBlob": "992d121aaf0aa74f084f391e9894370feeaec29d",
-      "formalBlob": null
+      "formalBlob": "992d121aaf0aa74f084f391e9894370feeaec29d"
     },
     "packages/typert/registry/src/service.ts": {
-      "candidateBlob": "c64817c819219c53edde02ad86c231aa4313244e",
-      "formalBlob": "93a370e34f4bc2748e76a6dbabf60f10b46792c1"
+      "candidateBlob": "b23384563816ed721573fcb591b23aa0f9a50286",
+      "formalBlob": "c64817c819219c53edde02ad86c231aa4313244e"
     },
     "packages/typert/registry/tests/typert.spec.ts": {
-      "candidateBlob": "38a2c06f12f31285748c8f928494ad31727f7c40",
-      "formalBlob": "9df0c730e8963989d47c278f5bcd7e78f43834a8"
+      "candidateBlob": "12907ec5f5498fb3660338ba711629f86d210b73",
+      "formalBlob": "38a2c06f12f31285748c8f928494ad31727f7c40"
     },
     "scripts/client-bundle-css.spec.ts": {
-      "candidateBlob": "29037d9f4a8f2f9e5abb317fb257f95fba5a5a1f",
-      "formalBlob": "b426e541ea9bccf52e8570bcae836ec4f6e583f2"
+      "candidateBlob": "1ee3b6aa9ce7c04ebe2bcbfc41a1d5adf5099a21",
+      "formalBlob": "29037d9f4a8f2f9e5abb317fb257f95fba5a5a1f"
     },
     "scripts/test-dom-environment.ts": {
       "candidateBlob": "12c8895735130bde511dc69c83ac2a5d2e96ce4e",
@@ -245,12 +245,12 @@
       "formalBlob": "f8111ae6899c8582a53b18a6128dee399cfb0270"
     },
     "tsconfig.base.json": {
-      "candidateBlob": "2b3e9aad3777353f2115eb3bd9076302d6f31f23",
-      "formalBlob": "b2f42eeb5a4d3027ab2a819bc6421f316c2f217d"
+      "candidateBlob": "e657bf3f26281c48274a86312a080e220e26bf3a",
+      "formalBlob": "2b3e9aad3777353f2115eb3bd9076302d6f31f23"
     },
     "vitest.config.ts": {
-      "candidateBlob": "9c717c0ced011cd242d105aedbf6d2bb5c71b3cc",
-      "formalBlob": "d0fd3c31f818d0ad9fc5dff64c0647f7d533f513"
+      "candidateBlob": "972730e474a1f07dd81d3f615bdd56b7896e152b",
+      "formalBlob": "9c717c0ced011cd242d105aedbf6d2bb5c71b3cc"
     },
     "vitest.shared.ts": {
       "candidateBlob": "7c6ca2bee8de227e110cc58d245dfb1a3d99dfae",
@@ -258,14 +258,14 @@
     }
   },
   "nativeFiles": {
-    "clients/modules/package-lock.json": "935824afdc8c2eae06daca5d0766a8c667a9a55a8dc924afdcb79b13188b6706",
+    "clients/modules/package-lock.json": "3e3dcc85f2c4701aa89a4110527ec991a1333bde40fd9a673d462fbf44bae1f4",
     "clients/modules/src/access.ts": "8a31bf9e61045c7df40ad366675b00bf713beb5be009595b23917d7bf0960a8a",
-    "clients/modules/src/index.ts": "d828afc07b3d119d45f5ae0d4023f2ea3bed27ca3353d10d67a63adbbf1ab896",
+    "clients/modules/src/index.ts": "0ffd516ae6aeec09984d789c9dc4e89c4f578c9a64426d901616ef10c3b6143e",
     "clients/modules/vendor/modules/release-change.ts": "3327808c3ca5c8ada4d22ff81572f91e54be32e908c05d3890253ec5992f85fa",
-    "clients/modules/vendor/modules/system.ts": "0953d346d3a642c3cde2b72b19a23f96d4285c8394a3774d5b64cc24c4d2de84",
+    "clients/modules/vendor/modules/system.ts": "f3333fc85ca0a454327ebe3eb705346130a53d51f177597583134c2d93c57ca5",
     "clients/tools/build.mjs": "a2f4d49bc41b7e78dfe09f582d992f8d9a2ee21fd4eddce6cc010b8effefdc0a",
-    "scripts/typert_declaration_consumer.py": "076a5a03502662153e96a53fccfdfb81978c903b2a9e68ddc2cad6a71a1afdc5",
-    "scripts/verify-access-client.py": "58e9f4752309976527702628b16efb5c6b08e7257edb7f2219ee8396bd0ade11",
+    "scripts/typert_declaration_consumer.py": "7c34de639eca449ba409f18f2183201164883b7f3908f058d17877fd94d6955b",
+    "scripts/verify-access-client.py": "5a640381bfa953a071f87fcf1b81e275e3ac68f15bebf97c6b909e6a4763a678",
     "scripts/verify-client-access.mjs": "51b1f8a99777f725fa7dff492ce200ad91502ae6788c19809c00c9f5c46fd6a0",
     "scripts/verify-client-author-package.mjs": "07c2c9cd0ba1cd32cf3a02873f5c1ee5c87b554fb1194d489c25e2952fac3acf",
     "scripts/verify-client-author-watch.mjs": "b4e0f17a05f55fc1b89cb81708551fd58c3e3b8b8e5a21ae7fe56800e91882fd",
@@ -275,44 +275,44 @@
     "scripts/verify-client-safety.mjs": "4c267421aa4610738d60644b3d610abf55ac0a244165c296cb20f356ce27e081",
     "scripts/verify-remote-access.py": "c6e014c74fed7a8538563d7c5e26a895b2779762555b5ccbb56f70a30c1b133a",
     "scripts/verify-remote-identity.py": "c37fe73f626cf71e8a722f6f738820e9235b8d07a02cf977270d9bb02a172773",
-    "scripts/verify-remote-metadata.mjs": "2f69060c52f9ec9f9b63bf313c27cd1c0bf912b14ef2e2a41fbb3e55c796b3d3",
-    "src/Cordis.Composition/ClientModuleCatalog.cs": "66319c841dafefde85ca34ebfaed39f4494355f6a21428b9f22123429fba00c1",
+    "scripts/verify-remote-metadata.mjs": "fe6e72ca88b0f4c513aa6ff8f77ced8a4429640054fe07267c3426da54a0164f",
+    "src/Cordis.Composition/ClientModuleCatalog.cs": "00995c3e771495750b94099c9b7fc36eefe45fb3041419abd5253eec1dbaa018",
     "src/Cordis.Composition/TypertAccessState.cs": "5da4697e526d5b0f8a803cc15d2a887eca622a232e527bb736db738970a348b5",
     "src/Cordis.Composition/TypertCodec.Resources.cs": "6cdc2c7f1ee2ae8f3f4deaa0f5d739de48a4714d9b05bd35b018cdb106c9cb49",
     "src/Cordis.Composition/TypertCodec.StrictInput.cs": "deb68b98350a036a1faba6395dcb835f363a1215941cf4e0b18c7b4266d5a1d2",
-    "src/Cordis.Composition/TypertGateway.Access.cs": "15053c94e1442524107f735e98554df79f594ccbbe119b8c327f2ac423b3fb81",
+    "src/Cordis.Composition/TypertGateway.Access.cs": "e1af59c2a0d24dd99e7b6f4c74c6320d7390122e846c6cdbdfc541a9b9303874",
     "src/Cordis.Composition/TypertGateway.Events.cs": "ecec027a805684083039e24155c9207a41daa70b856bf45c49fc9573fd6934dc",
-    "src/Cordis.Composition/TypertGateway.cs": "f916d0f92f106a0657d1254e7198b66f5a3634f84ee80d5c731aaffeb1e3d6ad",
+    "src/Cordis.Composition/TypertGateway.cs": "85b29f9fa130fd13e9458ccd14e19a0b2433884aeab61eda063843e535fc6dfa",
     "src/Cordis.Composition/TypertJsonMetadata.cs": "92902f1a7c2f83e6a102b1cc2cd9c26efb662c196fa0976ee59ae355e1510e83",
     "src/Cordis.Composition/TypertPrincipal.cs": "c918685e9ea8a68c4da750ae7776ecbb05df25eb2a9c028ca114ac6c344c316e",
-    "src/Cordis.Composition/TypertRegistry.cs": "eb2b93ddc76d20f21536b75519ef10b75de2ac6b7afbe0bc4c51f157a3ff9e0a",
+    "src/Cordis.Composition/TypertRegistry.cs": "41b23723815c95b92755954f3134c1d935438b37072e1e53b42503f4a29da036",
     "src/Cordis.Composition/TypertRemoteAccess.Snapshots.cs": "7ca45e3292c821f7f9d5e03f494d3c06909189eb7e965b86bfe6d8c8b23fc890",
     "src/Cordis.Composition/TypertRemoteAccess.cs": "76aba496e6b8d8231001d53cbc76061068e58ac507453612303555bf5b3018c5",
     "src/Cordis.Composition/TypertRemoteAccessClient.cs": "11ebe4884555b371f06d9306acca0d8274a83543bc60d02389e4e7ae3d3970d0",
     "src/Cordis.Composition/TypertRemoteInfo.cs": "f5bddcb7649e229fd5ea4c9950bf102487356b5ffe92a081877b76bad0ad3185",
-    "tests/Cordis.Composition.Tests/ClientModuleCatalogTests.cs": "2a33c5e73af9af82e1d1ec94951ab88e9b4add219307d141ddc31ccf21ef70b9",
-    "tests/Cordis.Composition.Tests/DeploymentResolutionTests.cs": "d4854ddf406b41f67ee7faaa7f4b23704c4646095e9b9596db9fd57b7c457fc2",
+    "tests/Cordis.Composition.Tests/ClientModuleCatalogTests.cs": "a5657fdc140ab35c7cdee5022fc6b207adf929354ef4d2789752e6b2d6302f81",
+    "tests/Cordis.Composition.Tests/DeploymentResolutionTests.cs": "d627927f4a232dcf995617615136b2100fe113cd4679c82020b8b1b75868fc27",
     "tests/Cordis.Composition.Tests/DshProfilePolicyTests.cs": "d22437a8c128d7d176735014be037422db8239d6337d5cdb1e421ebb326cb895",
     "tests/Cordis.Composition.Tests/ModuleIdentityTests.cs": "71e62f514581953a5ff7ac6164d72afb4b101b148aed9fa24e570c812640a2c9",
     "tests/Cordis.Composition.Tests/PluginManagerPersistenceTests.cs": "15321cdd5b0cdce8bb97ac627bbed1bcfa892e22d1b7d4e80a78731226bd39fe",
-    "tests/Cordis.Composition.Tests/RemoteEventsGatewayTests.cs": "0a53eb6bbb85112b53fc9038770fd0e204f87447bba05306761666c5ad68bdb7",
+    "tests/Cordis.Composition.Tests/RemoteEventsGatewayTests.cs": "d9ed5a5bc798b37780e00fe343aa5db40e8d8b474ca2e8470bf8fb1de490a3a5",
     "tests/Cordis.Composition.Tests/TypertAccessSnapshotTests.cs": "fbb85a2b8af05b57c69f823c013c5aedbc77430ab5f8959bd76a0b4ed1e70000",
-    "tests/Cordis.Composition.Tests/TypertGatewayAccessTests.cs": "221f746fe17a54f636dafc4fe0526a90b67bb36b61915e243c6e288426b84bad",
-    "tests/Cordis.Composition.Tests/TypertIdentityTests.cs": "be3619bc23a305db1278c789ae06d43ceb5230f448f43a4d212adfff202cc531",
-    "tests/Cordis.Composition.Tests/TypertRemoteAccessTests.cs": "7dfb7e7ed799d020353ad8117be23b0575f9d343206b06cc6fa948711a60ff34",
+    "tests/Cordis.Composition.Tests/TypertGatewayAccessTests.cs": "75b388d7b7d6fc3bd6a0428a4ebcf9f1843cc63ce14efafb8f2f380a0ef1b438",
+    "tests/Cordis.Composition.Tests/TypertIdentityTests.cs": "4ad591900d09daafa1dcf609165d82fcda8948efba3dea06aee2e8140baeff8e",
+    "tests/Cordis.Composition.Tests/TypertRemoteAccessTests.cs": "a71a998804370067f917de59f6b87e95fa3dcfd46fe7259b30a73f610f1ede72",
     "tests/Cordis.Composition.Tests/TypertRemoteInfoTests.cs": "7b317ed3034f0f64d89943824bbbb82822d6d37f88fb6476a5be0a3e25aad83a",
-    "tests/Cordis.Composition.Tests/TypertResourceRegistryTests.cs": "bd6cfb90deb0c0065734b1b110ab274c81ab901d0c9708d19561e45e5f2cd941",
-    "tests/Cordis.Extensions.Tests/HmrModuleTests.cs": "be5eadd6180dd6238d30577420020da298d3ba3c772010e543cf76763be747a4",
-    "tests/Cordis.Extensions.Tests/ProfileSessionDeploymentTests.cs": "6221a0f491183833674b3e3eb8e4b9a5459201e740b3be330f29de1f2f57dd38",
-    "tests/Cordis.Platform.Tests/ClrIdentityTests.cs": "fa57b4fb7bfefcf40f7f76f99758fd4804109a3110f09ee2695bcd99191421fa",
-    "tests/Cordis.Platform.Tests/ClrPackageReinstallTests.cs": "8cddb96f1514c5920c601624f0101463cb3dfd1e6e3f0bfa7b889053946fb996",
+    "tests/Cordis.Composition.Tests/TypertResourceRegistryTests.cs": "01bec5bffcd26023378972247150d9e8059e994d34d420cde7b9e32b8725e222",
+    "tests/Cordis.Extensions.Tests/HmrModuleTests.cs": "e6580f1524e5c5e845d00070d4326cb01f5dbaa9b584517f34ceff01bf1544df",
+    "tests/Cordis.Extensions.Tests/ProfileSessionDeploymentTests.cs": "cb526410389d48dfbd78038b9f7022d028e3917911f3b392cfbb07af5f44da5d",
+    "tests/Cordis.Platform.Tests/ClrIdentityTests.cs": "53f08dd2d9d3c7822aa9d6725fb325cd67554196570f128e5d4619b3bd8043d3",
+    "tests/Cordis.Platform.Tests/ClrPackageReinstallTests.cs": "d69fe40f2fb454c7acc56bda96b07176c851b96b6785f04622adc4ee88e539af",
     "tests/Cordis.Platform.Tests/ManagementTransportTests.cs": "794d62060ab69b52ba364b56f67398cabaee3ef5466002822713b6dc85001a8e",
     "tests/Cordis.Platform.Tests/PackageHotReinstallTests.cs": "076e827c2e2398bf274dbc85693a780eefb0e1e95418af64bf7bd70130685b92",
-    "tests/Cordis.Platform.Tests/PackageManagementTests.cs": "72a2172dd5ad0fb9541d0b2d57a3ab3b40b9f4b4f70a53584f0e98b79fa4d142",
+    "tests/Cordis.Platform.Tests/PackageManagementTests.cs": "d59406d77b5fff47252141b50dfaa682fd8306f8df300ca27622d9b08ea6e70a",
     "tests/Cordis.Platform.Tests/PackageUpdateTests.cs": "38475af481b5d3a618477609405b317177ebe36eb35db62cc5a06964fa29783a",
-    "tests/Cordis.Platform.Tests/RemoteCarrierTests.cs": "a34bb9352771382ae47fa785e0063dbcb0189321473937938ca6ce2f17531786",
+    "tests/Cordis.Platform.Tests/RemoteCarrierTests.cs": "584bb01d9431b0a04a5e98f2035d9c7c929f8ce90a121f3b644a14390e2bad4d",
     "tests/Cordis.Platform.Tests/TypertGeneratedInfoTests.cs": "13772b688d093ccb3674c9f3557e05909bd683a61392caa815a567735858cded",
-    "tests/fixtures/ClientReleaseBrowser/index.html": "098d8a9b65fdf1c80ad119e8b9170afe965d3a813347d2114554d4c848e0b67b",
+    "tests/fixtures/ClientReleaseBrowser/index.html": "c5528f3e4b0c086c3b9e8d040936095a950dff0a7395411849da57a63f258d13",
     "tests/fixtures/DeclarationModel/SharedConsumer.cs": "d1e227117bc4512d5643fdadfe8a0198d0e2e937bb45af9f03fac71e809bc60f",
     "tools/Cordis.Typert.Compiler/WebProjection.cs": "ee4c12abcb5aaae4004455b5662729dd1c4cfba21e9b0997113e5885936c15ed",
     "tools/Cordis.Typert.Generator/Model/DotnetProjectionEmitter.Info.cs": "a36e992fbb3a257488651314b09bca69880dba4b47a8e7da7115e0d86126fa1d"
@@ -344,9 +344,8 @@
       "scripts/test-proxy-environment.ts"
     ],
     "review": [
-      "Candidate adds exact remote-access and remote-info source aliases; source-mode path routing avoids built-library singleton duplication.",
-      "Source config removes test-invariants setup, retains DOM/proxy setup, adds local worker budgeting and unrelated application aliases/platform coverage exclusions. These alter harness/environment, not a new native behavior contract.",
-      "Standard decorator transform and Web Storage suppression were read; candidate harness preserves standard decorator semantics and jsdom environment selection. Coverage instrumentation/whole-workspace product selection is not inherited as native evidence."
+      "The runner resolves workspace aliases against the pinned source tree and uses the origin suite with DSH vendored production. See reference/vitest-candidate.config.mjs.",
+      "The named upstream fixtures and their native counterparts carry different setup. Execution of the selected original files does not establish whole-workspace coverage or native API equivalence."
     ]
   },
   "clusters": [
@@ -2357,7 +2356,7 @@
         }
       ],
       "adaptation": "Event readers receive encoded positional JsonElement values, unlike ordinary decoded CLR call readers. Authorization is at enqueue time; native queues do not retroactively remove already-enqueued frames after policy invalidation.",
-      "limits": "Only this named assertion cluster is reviewed. No file-wide or unrelated historical assertion status is inherited."
+      "limits": "The native assertions cover peer authorization, forwarded event delivery and answer ownership. The rc.5 source case also checks detached list and row snapshots from getPendingRemoteEvents(). This diagnostic has upstream-only coverage."
     },
     {
       "id": "S7-02",
@@ -2509,7 +2508,7 @@
           "file": "scripts/verify-access-client.py"
         }
       ],
-      "adaptation": "Native RunAsync owns one physical follow generation; surrounding application controls retry. Already-computed delta batches can finish before direct cancellation, while Gateway checks captured Peer/service at each iteration.",
+      "adaptation": "Native RunAsync owns one physical follow generation; surrounding application controls retry. An admitted follow iterator ends with its service; a later open authorizes afresh and fails if the definition is absent. A carrier interruption after a baseline retains the last snapshot, while a terminal failure clears guest grants.",
       "limits": "Only this named assertion cluster is reviewed. No file-wide or unrelated historical assertion status is inherited."
     },
     {
@@ -3032,21 +3031,33 @@
     {
       "id": "S9-04",
       "slice": "S9",
-      "contract": "Exact image data URL and watch input ownership",
+      "contract": "Browser image input ownership and package asset resolution",
       "review": "reviewed-adaptation",
       "assertions": [
-        "Image loader registers the physical input as a watch dependency and exports exact MIME/base64 content; unrelated modules are not handled by the image plugin.",
-        "Installed author tool exercises SVG/PNG/WebP exact bytes, actual browser decoding, image-only watch publication and retention of previous immutable generations."
+        "The upstream build exports revisioned asset URLs via require.asset, filters unrelated imports and refuses files outside the package asset root.",
+        "The native installed author tool still checks exact inline SVG/PNG/WebP bytes, watch publication and immutable previous generations. Native Hosts that publish package assets validate the revisioned path separately."
       ],
       "setup": [
-        "Original bundlePlugin obtains the browser config and named dsh-image-inline hook, calls resolveId/load with addWatchFile spy against a temporary SVG and verifies TS input ignored.",
-        "Native independent npm-bin consumer writes real image files, builds via installed archive, checks data URL exact bytes and image natural dimensions, mutates physical input under watch and verifies prior artifact hash/content unchanged."
+        "Upstream invokes its asset bundler hooks against a temporary package, including meta exports.",
+        "The independent native npm-bin consumer writes real image files, builds via its installed archive, checks data URL bytes and DOM decoding, then edits an input under watch."
       ],
       "sourceCases": [
         [
           "browser",
           "scripts/client-bundle-css.spec.ts",
-          "client bundle images > embeds an imported image as a watched data URL and ignores other modules",
+          "client bundle package asset imports > emits an imported asset once per build and exports its revisioned URL",
+          0
+        ],
+        [
+          "browser",
+          "scripts/client-bundle-css.spec.ts",
+          "client bundle package asset imports > ignores imports and modules that are not supported assets",
+          0
+        ],
+        [
+          "browser",
+          "scripts/client-bundle-css.spec.ts",
+          "client bundle package asset imports > rejects files outside the package src/client/assets directory",
           0
         ]
       ],
@@ -3061,7 +3072,7 @@
           "file": "scripts/verify-client-author-watch.mjs"
         }
       ],
-      "adaptation": "esbuild/LightningCSS installed author pipeline replaces tsdown orchestration; only lowercase supported image extensions and single factory output are promised. Package-local dynamic chunks/Node client outputs remain separately scoped.",
+      "adaptation": "The native author tool can inline images. External revisioned assets use the client module package asset interface. The standard upstream bundler, CSS rewrite and Node-face export layout are outside this native build assertion.",
       "limits": "Only this named assertion cluster is reviewed. No file-wide or unrelated historical assertion status is inherited."
     },
     {
@@ -3133,10 +3144,6 @@
       "limits": "Selected lifetime assertions only. The source case also exercises Node Operator credentials; no native cookie-exchange compatibility is claimed."
     }
   ],
-  "upstreamCandidate": "687f282e8625c6b8d11ff58211a90524be2e4317",
-  "candidateAdaptation": "reference/candidate-adaptation.json",
-  "nativeBindingRevalidation": {
-    "commit": "19abc55163eb415de3d261a8f153453413d789ca",
-    "scope": "PR #26 retains the S8 ordinary/reference-model consumers, adds actual built-in string-enum .NET consumption and arbitrary-converter refusals, and explicitly refuses unimplemented Web string-enum projection. The WebProjection delta is that refusal plus formatting. Existing S1-S9 assertion clusters and source identities are unchanged. CI 40288031108 validates the native increment; it is not a new source-suite or whole-assertion-equivalence result."
-  }
+  "upstreamCandidate": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "candidateAdaptation": "reference/candidate-adaptation.json"
 }

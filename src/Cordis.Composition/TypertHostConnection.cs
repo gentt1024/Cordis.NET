@@ -70,18 +70,10 @@ public sealed class TypertPeer : IAsyncDisposable
     public ValueTask DisposeAsync() => scope.DisposeAsync();
 }
 
-/// <summary>Host ownership of the operator Peer. Sockets borrow it; the Gateway remains the dispatch authority.</summary>
+/// <summary>A Host-owned Peer bound to a Gateway. Admitted requests and sockets borrow this connection.</summary>
 public sealed class TypertHostConnection : IAsyncDisposable
 {
     private readonly TypertGateway gateway;
-
-    /// <summary>Create inside the owner's Cordis execution domain.</summary>
-    /// <remarks>Publish as the Context service "connection" to let direct Gateway calls borrow this operator.
-    /// The host owns service withdrawal and Connection disposal; direct calls do not dispose either.</remarks>
-    public TypertHostConnection(Context owner, TypertGateway gateway)
-        : this(owner, gateway, new(TypertPrincipal.Owner))
-    {
-    }
 
     /// <summary>Create a connection for an explicitly Host-admitted identity and interaction capacity.</summary>
     public TypertHostConnection(Context owner, TypertGateway gateway, TypertPeerOptions options)
@@ -91,13 +83,13 @@ public sealed class TypertHostConnection : IAsyncDisposable
         Peer = new(owner, options);
     }
 
-    /// <summary>The default admitted operator, shared by requests and sockets.</summary>
+    /// <summary>The explicitly admitted Peer, shared by requests and sockets.</summary>
     public TypertPeer Peer
     {
         get;
     }
 
-    /// <summary>Dispatch a request as this Connection's operator.</summary>
+    /// <summary>Dispatch a request as this Connection's Peer.</summary>
     public Task<TypertRemoteResult> InvokeAsync(
         string endpoint,
         JsonElement arguments,
@@ -106,7 +98,7 @@ public sealed class TypertHostConnection : IAsyncDisposable
         return gateway.InvokeAsync(endpoint, arguments, Peer, cancellationToken);
     }
 
-    /// <summary>Dispatch a logical stream as this Connection's operator.</summary>
+    /// <summary>Dispatch a logical stream as this Connection's Peer.</summary>
     public IAsyncEnumerable<TypertRemoteResult> StreamAsync(
         string endpoint,
         JsonElement arguments,
@@ -116,6 +108,6 @@ public sealed class TypertHostConnection : IAsyncDisposable
         return gateway.StreamAsync(endpoint, arguments, Peer, cancellationToken, uplink);
     }
 
-    /// <summary>Release the operator scope and its registrations. Borrowed Gateway and root remain owned by their providers.</summary>
+    /// <summary>Release the Peer scope and its registrations. Borrowed Gateway and root remain owned by their providers.</summary>
     public ValueTask DisposeAsync() => Peer.DisposeAsync();
 }

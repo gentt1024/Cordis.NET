@@ -86,16 +86,16 @@ export interface WebBootBatch {
 export interface WebBootRelease {
   /** Release version label. */
   version: string
-  /** Source commit recorded by the Host build; absent when none was recorded. */
+  /** Source commit fixed in when the Host was built; absent when the build recorded none. */
   commit?: string
 }
 
 /** The composed client entry graph the host injects as `window.__DSH_BOOT__`. */
 export interface WebBootGraph {
-  /** Host release identity; absent when the Host publishes none. */
-  release?: WebBootRelease
   /** Consistency anchor over the current entry and batch descriptors. */
   rev: string
+  /** Host release identity; absent from a Host that publishes none. */
+  release?: WebBootRelease
   /**
    * Composed entries in module-graph order — a dynamic package row precedes
    * rows whose `external` requests that package. Cordis activation order is
@@ -134,10 +134,10 @@ export interface BootPluginRow {
 
 /** The parsed boot manifest: one wire, two consumer views. */
 export interface BootManifest {
-  /** Host release identity carried by the graph. */
-  release?: WebBootRelease
   /** Consistency anchor over the whole graph. */
   rev: string
+  /** Host release identity carried by the graph; absent when the Host publishes none. */
+  release?: WebBootRelease
   /** Rows as the module table consumes them. */
   modules: BootModuleRow[]
   /** Rows as entry composition consumes them. */
@@ -234,15 +234,15 @@ export function parseBootManifest(wire: unknown): BootManifest {
   if (typeof graph.rev !== 'string') {
     throw new Error('client-modules: boot manifest rev must be a string')
   }
+  const release = decodeRelease(graph.release)
+  if (release === null) {
+    throw new Error('client-modules: boot manifest release must carry a string version and an optional string commit')
+  }
   if (!Array.isArray(graph.entries)) {
     throw new Error('client-modules: boot manifest entries must be an array')
   }
   if (!Array.isArray(graph.batches)) {
     throw new Error('client-modules: boot manifest batches must be an array')
-  }
-  const release = decodeRelease(graph.release)
-  if (release === null) {
-    throw new Error('client-modules: boot manifest release must carry a string version and an optional string commit')
   }
   const moduleFields: Omit<BootModuleRow, 'initialUrl'>[] = []
   const plugins: BootPluginRow[] = []
@@ -351,6 +351,12 @@ export interface ClientBundleRequire {
   (specifier: string): unknown
   /** Load and resolve a package-local dynamic chunk asynchronously. */
   async(specifier: string): Promise<unknown>
+  /**
+   * Resolve a package-asset reference (`plugins/<package>/assets/<path>`) the
+   * build compiled from an asset import or stylesheet `url()` to the URL the
+   * page loads; the reference itself unless the carrier maps it.
+   */
+  asset(reference: string): string
 }
 
 /** One client bundle's factory registration submitted through `window.__ModuleLoader__.load`. */
@@ -375,6 +381,8 @@ export interface ClientModuleCreateOptions {
   staticModules: Record<string, unknown>
   /** Bundle-load hook. Defaults to a same-origin classic `<script src>` element. */
   loadBundle?: (url: string) => Promise<void>
+  /** Package-asset reference hook behind {@link ClientBundleRequire.asset}. Defaults to returning the reference. */
+  resolveAsset?: (reference: string) => string
 }
 
 /** The modules bundle after its factory has been materialized by the HTML bootstrap facade. */
@@ -485,4 +493,6 @@ export interface ClientModuleSystemOptions {
   bootstrapModule: ClientBootstrapModule
   /** Bundle-load hook. Defaults to a same-origin classic `<script src>` element. */
   loadBundle?: (url: string) => Promise<void>
+  /** Package-asset reference hook behind {@link ClientBundleRequire.asset}. Defaults to returning the reference. */
+  resolveAsset?: (reference: string) => string
 }

@@ -2,6 +2,19 @@ using Cordis;
 
 namespace Cordis.Composition;
 
+/// <summary>A tree-local edit, reported after the group's rows have changed.</summary>
+/// <param name="Id">The id local to the receiving tree.</param>
+/// <param name="Group">The group containing the edited row, or its former group on removal.</param>
+/// <param name="Options">Current options on create or update.</param>
+/// <param name="Legacy">Previous options on update or removal.</param>
+/// <param name="From">Previous group for a move within this tree.</param>
+public sealed record EntryChange(
+    string Id,
+    EntryGroup Group,
+    EntryOptions? Options = null,
+    EntryOptions? Legacy = null,
+    EntryGroup? From = null);
+
 /// <summary>
 /// Represents the entry tree component.
 /// </summary>
@@ -194,8 +207,9 @@ public class EntryTree
         InDomain(async () =>
         {
             var group = ResolveGroup(parent);
+            var id = group.Tree.EnsureId(options);
             group.Data.Insert(Math.Clamp(position, 0, group.Data.Count), options);
-            group.Tree.Write();
+            group.Tree.Commit(new(id, group, options));
             return await group.CreateAsync(options);
         });
 
@@ -206,8 +220,11 @@ public class EntryTree
         Context.RunAsync(async _ =>
         {
             var entry = Resolve(id);
-            await entry.Parent.RemoveAsync(entry.Options.Id);
-            entry.Parent.Tree.Write();
+            var group = entry.Parent;
+            var legacy = entry.Options;
+            var removal = group.RemoveAsync(legacy.Id);
+            group.Tree.Commit(new(legacy.Id, group, Legacy: legacy));
+            await removal;
         });
 
     /// <summary>
@@ -223,18 +240,55 @@ public class EntryTree
         {
             var entry = Resolve(id);
             var source = entry.Parent;
+            var legacy = new EntryOptions(entry.Options);
             if (move)
             {
                 var target = ResolveGroup(parent);
+                for (var owner = target.Owner;owner is not null;owner = owner.Parent.Owner)
+                    if (ReferenceEquals(entry, owner))
+                        throw new ArgumentException(
+                            "An entry cannot move into its own group or descendant.",
+                            nameof(parent));
+                var moved = target.Tree == source.Tree ? [] : SameTreeMembers(entry).ToArray();
+                foreach (var member in moved)
+                    if (target.Tree.Store.ContainsKey(member.Options.Id))
+                        throw new InvalidOperationException(
+                            $"Entry {member.Options.Id} already exists in the target tree.");
                 source.Data.Remove(entry.Options);
                 target.Data.Insert(Math.Clamp(position, 0, target.Data.Count), entry.Options);
                 entry.Parent = target;
-                target.Tree.Write();
+                foreach (var member in moved)
+                {
+                    source.Tree.Store.Remove(member.Options.Id);
+                    target.Tree.Store.Add(member.Options.Id, member);
+                    if (member.Subgroup is { } subgroup && subgroup.Tree == source.Tree)
+                        subgroup.Tree = target.Tree;
+                }
             }
 
-            source.Tree.Write();
-            await entry.UpdateAsync(options, force: true);
+            var update = entry.UpdateAsync(options, force: true);
+            if (entry.Parent.Tree != source.Tree)
+            {
+                source.Tree.Commit(new(legacy.Id, source, Legacy: legacy));
+                entry.Parent.Tree.Commit(new(legacy.Id, entry.Parent, entry.Options));
+            }
+            else
+                source.Tree.Commit(
+                    new(legacy.Id, entry.Parent, entry.Options, legacy, entry.Parent == source ? null : source));
+
+            await update;
         });
+
+    private static IEnumerable<Entry> SameTreeMembers(Entry entry)
+    {
+        yield return entry;
+        if (entry.Subgroup is not { } group || group.Tree != entry.Parent.Tree)
+            yield break;
+        foreach (var row in group.Data)
+            if (group.Tree.Store.TryGetValue(row.Id, out var child) && child.Parent == group)
+                foreach (var member in SameTreeMembers(child))
+                    yield return member;
+    }
 
     private async Task<T> InDomain<T>(Func<Task<T>> action)
     {
@@ -244,8 +298,11 @@ public class EntryTree
     }
 
     /// <summary>
-    /// Performs the write operation.
+    /// Reports one applied explicit mutation. Legacy persistence subclasses may override Write.
     /// </summary>
+    public virtual void Commit(EntryChange change) => Write();
+
+    /// <summary>Request persistence from a tree implementing the original write hook.</summary>
     public virtual void Write()
     {
     }
@@ -273,6 +330,7 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
     public EntryTree Tree
     {
         get;
+        internal set;
     } = tree;
 
     /// <summary>
@@ -308,15 +366,27 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
     /// <summary>
     /// Removes async.
     /// </summary>
-    public async Task RemoveAsync(string id, bool disposing = false)
+    public Task RemoveAsync(string id, bool disposing = false) =>
+        Context.RunAsync(_ => RemoveOwnedAsync(id, disposing));
+
+    private async Task RemoveOwnedAsync(string id, bool disposing)
     {
-        if (!Tree.Store.Remove(id, out var entry))
+        if (!Tree.Store.TryGetValue(id, out var entry) || !ReferenceEquals(entry.Parent, this))
             return;
+        Tree.Store.Remove(id);
         entry.Removing = true;
-        if (entry.Fiber is not null)
-            await entry.Fiber.DisposeAsync();
-        if (!disposing)
-            Data.Remove(entry.Options);
+        var options = entry.Options;
+        var cleanup = entry.Fiber?.DisposeAsync().AsTask() ?? Task.CompletedTask;
+        try
+        {
+            if (!disposing)
+                Data.Remove(options);
+            Context.Emit("loader/partial-dispose", entry, options, false);
+        }
+        finally
+        {
+            await cleanup;
+        }
     }
 
     /// <summary>
@@ -327,16 +397,23 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
         {
             var old = Data.ToArray();
             Data = data;
-            var ids = data.Select(row => row.Id).Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
+            var changes = new Dictionary<string, EntryOptions?>(StringComparer.Ordinal);
             foreach (var row in old)
-                if (!ids.Contains(row.Id))
-                    await RemoveAsync(row.Id);
+                changes[row.Id] = null;
+            foreach (var row in data)
+                changes[Tree.EnsureId(row)] = row;
             await Task.WhenAll(
-                data.Select(async row =>
+                changes.Select(async pair =>
                 {
+                    if (pair.Value is null)
+                    {
+                        await RemoveAsync(pair.Key);
+                        return;
+                    }
+
                     try
                     {
-                        await CreateAsync(row);
+                        await CreateAsync(pair.Value);
                     }
                     catch (Exception error)
                     {
@@ -348,11 +425,8 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
     /// <summary>
     /// Stops async.
     /// </summary>
-    public async Task StopAsync()
-    {
-        foreach (var row in Data.ToArray())
-            await RemoveAsync(row.Id, true);
-    }
+    public Task StopAsync() =>
+        Context.RunAsync(_ => Task.WhenAll(Data.ToArray().Select(row => RemoveOwnedAsync(row.Id, true))));
 }
 
 /// <summary>
@@ -488,43 +562,47 @@ public sealed class Entry
         Parent = parent;
         Context = parent.Context.Extend();
         Context.Metadata[MetadataKey] = this;
+        Context.Emit("loader/entry-init", this);
     }
 
-    private void PatchContext(IReadOnlyList<string> changes)
+    private Task PatchContextAsync(IReadOnlyList<string> changes)
     {
-        Context.Events.WaterfallWith(
-            Context,
-            "loader/patch-context",
-            () =>
-            {
-                Context.Reparent(Parent.Context);
-                var realms = new Dictionary<string, object>(StringComparer.Ordinal);
-                if (Options.GetValueOrDefault("isolate") is IDictionary<string, object?> isolates)
-                    foreach (var pair in isolates)
-                    {
-                        if (!Data.Truthy(pair.Value))
-                            continue;
-                        if (pair.Value is true)
-                        {
-                            if (!localRealms.TryGetValue(pair.Key, out var realm))
-                                localRealms[pair.Key] = realm = new object();
-                            realms[pair.Key] = realm;
-                        }
-                        else
-                            realms[pair.Key] = Loader.NamedRealm(
-                                pair.Key,
-                                Convert.ToString(pair.Value, System.Globalization.CultureInfo.InvariantCulture)!);
-                    }
+        return EventsService.AwaitResult(
+            Context.Events.WaterfallWith(Context, "loader/patch-context", ApplyAsync, this));
 
-                Context.SetIsolations(realms);
-                Context.SetIntercepts(
-                    Options.GetValueOrDefault("intercept") as IReadOnlyDictionary<string, object?> ??
-                    new Dictionary<string, object?>());
-                if (Fiber?.Uid is not null && (changes.Contains("config") || Options.Group))
-                    Fiber.Update(Options.RawConfig, true);
-                return Undefined.Value;
-            },
-            this);
+        async Task ApplyAsync()
+        {
+            var realms = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (Options.GetValueOrDefault("isolate") is IDictionary<string, object?> isolates)
+                foreach (var pair in isolates)
+                {
+                    if (!Data.Truthy(pair.Value))
+                        continue;
+                    if (pair.Value is true)
+                    {
+                        if (!localRealms.TryGetValue(pair.Key, out var realm))
+                            localRealms[pair.Key] = realm = new object();
+                        realms[pair.Key] = realm;
+                    }
+                    else
+                        realms[pair.Key] = Loader.NamedRealm(
+                            pair.Key,
+                            Convert.ToString(pair.Value, System.Globalization.CultureInfo.InvariantCulture)!);
+                }
+
+            var finish = Context.ChangeScope(Parent.Context, realms);
+            Context.SetIntercepts(
+                Options.GetValueOrDefault("intercept") as IReadOnlyDictionary<string, object?> ??
+                new Dictionary<string, object?>());
+            if (Fiber?.Uid is not null && (changes.Contains("config") || Options.Group))
+            {
+                foreach (var name in Fiber.Inject.Keys)
+                    Fiber.CheckImpl(name);
+                await Fiber.UpdateAsync(Options.RawConfig, true);
+            }
+
+            finish?.Invoke();
+        }
     }
 
     /// <summary>
@@ -552,23 +630,27 @@ public sealed class Entry
         {
             foreach (var pair in options)
             {
-                if (pair.Value is null)
+                if (pair.Value is null or Undefined)
                     Options.Remove(pair.Key);
                 else
                     Options[pair.Key] = pair.Value;
             }
         }
 
-        if (Subgroup is not null && Options.Config is IEnumerable<object?>)
+        if (Subgroup?.Tree == Parent.Tree && Options.Config is IEnumerable<object?>)
             Options.Config = Data.Entries(Options.Config);
         if (Disabled)
         {
             if (Fiber is not null)
             {
                 Removing = true;
-                // Detach only after teardown succeeds. A teardown error propagates
-                // with the Fiber and removal marker still present, as before.
-                await Fiber.DisposeAsync();
+                var previousFiber = Fiber;
+                await previousFiber.DisposeAsync();
+                // Self-disposal removes the registration before its effects have finished.
+                // Keep the owner and its diagnostics if a resource did not retire.
+                await WaitForRetirementAsync(previousFiber);
+                if (previousFiber.CleanupErrors.Count != 0)
+                    return;
                 Fiber = null;
                 Removing = false;
             }
@@ -596,7 +678,7 @@ public sealed class Entry
             if (pending.Length == 0 && !force)
                 return;
             Context.Events.EmitWith(Context, "loader/partial-dispose", this, previous, true);
-            PatchContext(pending);
+            await PatchContextAsync(pending);
         }
         else
             await InitAsync();
@@ -624,7 +706,7 @@ public sealed class Entry
 
         if (!candidate!.Commit())
             return false;
-        if (candidate.ChangedPaths.Count == 0)
+        if (candidate.ChangedKeyPaths.Count == 0)
             return true;
         var receiver = fiber.Context.Extend();
         receiver.Filter = owner => ReferenceEquals(owner.Fiber, fiber);
@@ -632,7 +714,7 @@ public sealed class Entry
         // subset of the snapshots or change this into an ordinary lifecycle update.
         try
         {
-            fiber.Context.Events.EmitWith(receiver, "loader/volatile-update", candidate.ChangedPaths);
+            fiber.Context.Events.EmitWith(receiver, "loader/volatile-update", candidate.ChangedKeyPaths);
         }
         catch (Exception error)
         {
@@ -647,6 +729,16 @@ public sealed class Entry
     /// </summary>
     public async Task InitAsync()
     {
+        if (Fiber is { Uid: null } previous)
+        {
+            await WaitForRetirementAsync(previous);
+            if (previous.CleanupErrors.Count > 0)
+            {
+                LastError = new AggregateException($"Resources for entry {Id} did not retire.", previous.CleanupErrors);
+                throw LastError;
+            }
+        }
+
         try
         {
             await (Initializing ??= InitializeAsync());
@@ -658,6 +750,18 @@ public sealed class Entry
 
         if (Fiber is not null)
             _ = NotifySettledAsync(Fiber);
+    }
+
+    private static async Task WaitForRetirementAsync(Fiber fiber)
+    {
+        try
+        {
+            await fiber.WaitAsync();
+        }
+        catch (Exception error) when (fiber.State == FiberState.Disposed && ReferenceEquals(error, fiber.Error))
+        {
+            // An earlier activation failure does not prevent clean teardown.
+        }
     }
 
     private async Task NotifySettledAsync(Fiber fiber)
@@ -701,7 +805,10 @@ public sealed class Entry
         }
 
         var plugin = module.Plugin;
-        PatchContext([]);
+        // Upstream awaits the scope patch before registering the Fiber, even on a cached import.
+        // Keep that turn on the owner context so a sibling withdrawal can publish its change first.
+        await PatchContextAsync([])
+            .ConfigureAwait(ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.ContinueOnCapturedContext);
         LastError = null;
         Removing = false;
         IsTreeCarrier = plugin is ITreeCarrierPlugin;
@@ -775,13 +882,7 @@ public sealed class Loader : EntryTree
                     var group = new EntryGroup(ctx, row.Parent.Tree, row);
                     row.Subgroup = group;
                     ctx.Effect(() => new Cleanup(group.StopAsync));
-                    ctx.On(
-                        "internal/update",
-                        (e, args) =>
-                        {
-                            _ = group.UpdateAsync(Data.Entries(args[0]));
-                            return null;
-                        });
+                    ctx.On("internal/update", (_, args) => group.UpdateAsync(Data.Entries(args[0])));
                     await group.UpdateAsync(Data.Entries(raw));
                 }
             });
@@ -795,6 +896,7 @@ public sealed class Loader : EntryTree
                     var config = IncludeOptions.From(raw);
                     var include = new Include(ctx, this, config, row.Parent.Tree.BaseUri, row);
                     row.Subtree = include;
+                    row.Subgroup = include.Root;
                     ctx.Effect(() => new Cleanup(include.StopAsync));
                     ctx.On(
                         "internal/update",
@@ -803,8 +905,7 @@ public sealed class Loader : EntryTree
                             var updated = IncludeOptions.From(args[0]);
                             if (updated.Path != include.Options.Path)
                                 return e.Next();
-                            _ = include.UpdateOptionsAsync(updated);
-                            return null;
+                            return include.UpdateOptionsAsync(updated);
                         });
                     await include.StartAsync();
                 }
@@ -817,6 +918,26 @@ public sealed class Loader : EntryTree
                 .OfType<IReadOnlyDictionary<string, object?>>()
                 .Any(config => config.GetValueOrDefault("await") is true) || !HasTasks);
         context.On(
+            "loader/partial-dispose",
+            (_, args) =>
+            {
+                var previous = (EntryOptions)args[1]!;
+                if (previous.GetValueOrDefault("isolate") is IDictionary<string, object?> isolates)
+                    foreach (var (name, value) in isolates)
+                        if (value is string label && realms.ContainsKey((name, label)) &&
+                            !Entries()
+                                .Concat(roots.Values)
+                                .Any(entry => !entry.IsRemoving &&
+                                    entry.Options.GetValueOrDefault("isolate") is IDictionary<string, object?> labels &&
+                                    Equals(labels.GetValueOrDefault(name), label)))
+                            realms.Remove((name, label));
+                return null;
+            },
+            new EventOptions
+            {
+                Global = true
+            });
+        context.On(
             "internal/plugin",
             (_, args) =>
             {
@@ -825,13 +946,18 @@ public sealed class Loader : EntryTree
                     return null;
                 if (fiber.Uid is null)
                 {
+                    bool selfDisposal = entry.Module is { } module &&
+                        context.Registry.Get(module.Plugin)?.Fibers.Contains(fiber) == true;
                     if (ReferenceEquals(entry.Fiber, fiber))
                         entry.Module = null;
-                    if (roots.Remove(fiber) && !entry.IsRemoving && !entry.Disabled &&
+                    if (roots.Remove(fiber) && selfDisposal && !entry.IsRemoving && !entry.Disabled &&
+                        entry.Parent.Context.Fiber.State != FiberState.Unloading &&
+                        entry.Parent.Tree.Store.GetValueOrDefault(entry.Options.Id) == entry &&
                         entry.Parent.Tree.Context.Fiber.State is not (FiberState.Unloading or FiberState.Disposed))
                     {
+                        var legacy = new EntryOptions(entry.Options);
                         entry.Options.Disabled = true;
-                        entry.Parent.Tree.Write();
+                        entry.Parent.Tree.Commit(new(legacy.Id, entry.Parent, entry.Options, legacy));
                     }
 
                     return null;
@@ -854,10 +980,10 @@ public sealed class Loader : EntryTree
             });
         context.On(
             "internal/config",
-            (e, _) =>
+            (e, args) =>
             {
                 var config = e.Next();
-                return e.Receiver is Fiber fiber && roots.TryGetValue(fiber, out var entry) && !entry.IsTreeCarrier
+                return args[0] is Fiber fiber && roots.TryGetValue(fiber, out var entry) && !entry.IsTreeCarrier
                     ? Data.Interpolate(config, fiber.Context, ExpressionEvaluator)
                     : config;
             },
@@ -866,16 +992,17 @@ public sealed class Loader : EntryTree
                 Global = true
             });
         context.On(
-            "internal/update",
-            (e, args) =>
+            "internal/commit",
+            (_, args) =>
             {
-                if (e.Receiver is Fiber fiber && roots.TryGetValue(fiber, out var entry) && args[1] is not true)
+                if (args[0] is Fiber fiber && roots.TryGetValue(fiber, out var entry))
                 {
-                    entry.Options.Config = fiber.SimplifyConfiguration(args[0]);
-                    entry.Parent.Tree.Write();
+                    var legacy = new EntryOptions(entry.Options);
+                    entry.Options.Config = fiber.SimplifyRawConfiguration(args[1]);
+                    entry.Parent.Tree.Commit(new(legacy.Id, entry.Parent, entry.Options, legacy));
                 }
 
-                return e.Next();
+                return null;
             },
             new EventOptions
             {
@@ -978,6 +1105,8 @@ public sealed class Loader : EntryTree
             try
             {
                 var retirementErrors = await StopReplacementFibersAsync(rows.Select(row => row.Fiber));
+                var previousPlugins = pairs.Select(pair => pair.Previous.Plugin);
+                CheckRetiredPlugins(previousPlugins, retirementErrors);
                 if (retirementErrors.Count != 0)
                 {
                     var primary = retirementErrors[0];
@@ -989,6 +1118,12 @@ public sealed class Loader : EntryTree
                     System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(primary).Throw();
                 }
 
+                var candidates = rows
+                    .Select(row => row.Replacement)
+                    .DistinctBy(plugin => plugin.Identity, ReferenceEqualityComparer.Instance)
+                    .ToArray();
+                // An independently registered candidate can predate this replacement.
+                var existing = candidates.SelectMany(plugin => Context.Registry.Get(plugin)?.Fibers ?? []).ToHashSet();
                 var activated = new List<(Fiber Fiber, Entry? Entry)>();
                 try
                 {
@@ -1009,6 +1144,7 @@ public sealed class Loader : EntryTree
                 catch (Exception primary)
                 {
                     var cleanupErrors = await StopReplacementFibersAsync(activated.Select(row => row.Fiber));
+                    CheckRetiredPlugins(candidates.Concat(previousPlugins), cleanupErrors, existing);
                     var recoveryErrors = new List<Exception>();
                     var recovery = PluginRecoveryState.NotAttempted;
                     // A candidate with unconfirmed cleanup must not overlap a newly restored V1.
@@ -1089,6 +1225,25 @@ public sealed class Loader : EntryTree
                         row.Entry.Removing = false;
             }
         });
+    }
+
+    private void CheckRetiredPlugins(
+        IEnumerable<IPlugin> plugins,
+        List<Exception> failures,
+        IReadOnlySet<Fiber>? existing = null)
+    {
+        foreach (var plugin in plugins.DistinctBy(plugin => plugin.Identity, ReferenceEqualityComparer.Instance))
+        {
+            var remaining = Context
+                .Registry.Get(plugin)
+                ?.Fibers.FirstOrDefault(fiber => existing?.Contains(fiber) != true);
+            if (remaining is null)
+                continue;
+            var error = new InvalidOperationException(
+                $"Plugin {plugin.Name ?? "(unnamed)"} is still registered as fiber {remaining.Uid} after retirement.");
+            failures.Add(error);
+            ReportReplacementFailure(error);
+        }
     }
 
     private async Task<List<Exception>> StopReplacementFibersAsync(IEnumerable<Fiber> fibers)

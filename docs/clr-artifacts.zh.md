@@ -4,13 +4,38 @@
 
 直接加载完整稳定制品，保留共享合同，并通过所属生命周期退出。新进程或 collectible AssemblyLoadContext 不要求复制另一份 bundle。动态 CLR 加载需要普通 .NET 运行时。
 
+## 选择开发 Host 的运行时
+
+需要在进程内替换 CLR 插件的开发 Host 推荐使用 .NET 11。`net10.0` 与 `net11.0` Host 可引用同一批 Cordis.NET `net10.0` 包。插件与共享合同须兼容 Host，源码插件仍使用受支持的作者工具 SDK 构建。
+
+.NET 11 的 TypeDescriptor 可以释放可回收类型的元数据缓存。保留委托、Type、任务或事件订阅仍可能留住旧代。停止使用方后，分别查看卸载请求、弱引用和影子目录的实际删除结果。Windows 上即使弱引用已失效，打开的文件句柄仍可能阻止删除。
+
+长驻开发 Host 可在准备下一次替换前限制待清理影子目录的数量和总字节数。达到预算时继续提供当前实现，并报告最老的待清理目录及卸载状态。释放已知持有者后再试清理。在开发空窗显式请求 GC 可以辅助诊断引用滞留，会造成进程级暂停。物理清理没有确定时限。
+
 ## 从源码目录运行插件
 
 使用开发版 Cordis.NET.Clr，将 `cordis.plugin.json` 放在入口工程旁。如果根目录有多个工程，在该文件的 `project` 字段指定相对入口工程路径。入口工程在根目录下的子目录时，在工程里将 `CordisLocalPluginRoot` 设为源码根。插件入口选择单一目标框架。
 
 运行 `dotnet build -c Debug`，或在 IDE 中选择同一配置。完成目标收集 SDK 运行文件、SDK 生成的独立 PDB、deps 文件、私有依赖、模型和已声明的 Web 输出。其他资产用 `CordisLocalFile` 声明，并设置相对 `TargetPath`。将必须成功的生成步骤列入 `CordisLocalOutputDependsOn`，这样生成失败就不会发布该模块的新输出。纯 CLR 工程只需要 .NET SDK。
 
+无修改构建也会计算 SDK 选定输入的哈希，并在复用前核验现有目录。内容身份相同时保留完成指针，只有新身份需要复制文件。如果该目录损坏，先停止所有使用它的消费者，移除损坏的那一代，再用相同配置构建以重新生成。.NET SDK 在 MSBuild 进程内完成这些步骤，桌面版 Visual Studio MSBuild 通过 `dotnet` 调用同一工具。
+
 `ClrLocalProject.QueryAsync(root, configuration)` 查询包 ID、入口工程与目标框架，不执行构建。`ResolveOutput()` 核验该配置上一次完成的运行输出。MSBuild 调用方可查询 `CordisGetLocalOutput`。输出缺失或损坏会得到诊断。模块完成回执只覆盖该工程。启动器须等整次构建成功退出后再启动。若自定义目标安排在模块完成之后，它可能在模块指针更新后失败。
+
+## 在运行中的 profile 接管完成输出
+
+为 launch 提供本地路由表和准备回调：
+
+```csharp
+var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
+{
+    PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync
+};
+```
+
+对同一链接项目按原配置成功执行 `dotnet build` 后，调用 `await session.RefreshAsync()`，从结果读取待处理模块，并查询实际活动条目。Fiber 在 Registry 撤销后仍保留原来的 `Registration`，会话据此把清理错误归到实际拥有资源的实现。刷新会核对选中的输出和当前授权，停止受影响的受管实例，发布路由，再应用新组合。如果实例曾清理失败，或在退役后发布路由时出错，会话会报告原错误，并要求重启。路由已经发布后，激活失败属于新代；修正项目后可重新构建并刷新。若有会话之外的活动实例，或逻辑来源根发生变化，可能需要重启 Host。profile 文件监听不覆盖所有本地构建的输出目录。
+
+对单个 CLR bundle 显式替换代码时，将 `ClrModuleResolver.ReplaceAsync` 与 `Loader.ReplacePluginsAsync` 配合使用。它们先准备整组导出，激活失败时尝试用原始配置恢复先前的实现。不同 bundle 单独登记的 HMR 回调各自报告结果。
 
 ## 通过运行中的 Host 登记本地源码
 
@@ -51,13 +76,15 @@ Host 选择 dotnet 工具和查询参数。`-noAutoResponse` 排除自动响应�
 
 升级已安装的 Profile 所有包时，先准备并保存新精确版本，再报告 `restart-required`。当前进程保留旧代码路由，普通配置编辑仍作用于旧实现；监听到的选择变化可在重启前启用或禁用它。重启读取已保存版本，启动失败不自动恢复旧版本。同版本重复安装与替换 installation 所有包仍拒绝。
 
-RemovePackageAsync 取消选择、等待自有 Fiber 结束，再移除 Profile 依赖和解析器引用。改变选择前通过 GetLoadedModulesAsync 检查，直接或外部 Fiber 导致 `restart-required` 和 `unmanaged-plugin`。toolchain 包装器须转发该查询与 GetRetainedDirectories。撤销后持久化失败时，可重试移除以完成依赖编辑。
+RemovePackageAsync 取消选择、等待自有 Fiber 结束，再移除 Profile 依赖和解析器引用。改变选择前，GetLoadedModulesAsync 使用登记时的导出名称，从解析器读取实际加载的模块。即使声明文件缺失或损坏，活动模块仍可查询。撤销路由时仍校验已登记的制品和回执。直接或外部 Fiber 导致 `restart-required` 和 `unmanaged-plugin`。toolchain 包装器须转发该查询与 GetRetainedDirectories。撤销后持久化失败时，可重试移除以完成依赖编辑。
 
 移除后可在同会话重新安装并加载新依赖闭包。同版本复用要求有效回执和完全相同的准备内容，另一棵有效树返回 `package-moved`，损坏仍失败。保留文件本身不允许重新启用，不要修改已安装树来强行匹配。
 
 逻辑移除为保留引用、延迟加载、Worker 和其他进程保留字节。PackageChange.Residuals 报告保留版本，包括旧活动版本和等待重启的版本，不表示物理删除。
 
 ## 离线删除保留文件
+
+对于本地项目，工作区所有者可以在所有使用该输出根的消费者及构建均已退出后，删除已被取代的内容目录。先读取所选配置的 `current` 指针并保留它指向的那一代。单个 Host 撤下路由或观察到 ALC 回收，无法证明共享目录已无人使用。以下命令用于 profile 拥有的安装制品。
 
 先停止所有 Host、Worker 和其他消费者，再调用 `DotnetPluginToolchain.DeleteRetainedArtifactAsync(profileDirectory, name, version)`，或使用 CLI：
 
@@ -107,3 +134,37 @@ await artifacts.ResumeAsync(affectedRequests);
 CheckApplicationContract 是应用策略，输出读取 invocation 的结果 codec ResultSchema，沿用正常惰性投影与诊断。长期保留时复制 JSON Schema 和字符串，不保留插件、codec、delegate 或 Type。
 
 准入失败或切换前取消会退出候选并保留旧映射。切换失败须检查既有恢复结果：仅在确认提交或成功恢复后恢复受影响合同，并保留原失败；该片段不实现应用失败分支。准入结束后 view 关闭，已捕获 CLR 对象仍是有效对象。factory 和 Schema 准备执行可信作者代码，其副作用不在回滚内。已安装包升级仍要求重启，不使用这条开发替换路线。
+
+## 运行 CLR 替换示例
+
+[CLR 控制台宿主](../examples/Probes.Clr/Program.cs)仅引用共享合同与 `Cordis.Clr`（传递引入 Composition），不静态引用 `Probes.Plugin`，直接从两个已准备的夹具目录加载同一份提供者源码：
+
+```console
+dotnet build tests/fixtures/ProbeV1/ProbeV1.csproj -c Release
+dotnet build tests/fixtures/ProbeV2/ProbeV2.csproj -c Release
+dotnet run --project examples/Probes.Clr/Probes.Clr.csproj -c Release -- tests/fixtures/ProbeV1/bin/Release/net10.0 tests/fixtures/ProbeV2/bin/Release/net10.0
+```
+
+宿主将精确合同程序集传给 `ClrModuleResolver`，加载 V1、激活两个消费者、将 V1 替换为 V2，并验证两个消费者重新获取绑定调用者的视图。退出码为 0 表示贡献检查、生命周期清理与卸载请求均已完成；GC 回收本身仍可能处于待完成状态。
+
+## 在一个作者包中声明多个 CLR 入口
+
+在 `cordis.plugin.json` 中保留单入口的 `assembly` 与 `entryType` 字段，并通过可选的 `exports` 对象在同一程序集中声明额外子路径，详见[独立多入口夹具](../tests/fixtures/ClrMultiEntry/Plugin.cs)：
+
+```json
+{
+  "assembly": "IndependentMultiEntry.dll",
+  "entryType": "IndependentMultiEntry.First",
+  "exports": {
+    "./second": "IndependentMultiEntry.Second"
+  }
+}
+```
+
+`DotnetPluginToolchain` 会将包根注册为 `nuget:independentmultientry`，将额外入口注册为 `nuget:independentmultientry/second`。单入口作者无需提供空的 `exports` 表。模块选择与 Cordis 服务 `Provide` 仍是彼此独立的操作。
+
+`ClrModuleResolver` 会将规范化 bundle 目录相同的导出加载到同一个可回收 `AssemblyLoadContext` 中。`StableDirectory` 原地加载保留文件，显式 `ShadowCopy` 共享同一份开发副本；同一已加载 bundle 的所有入口必须使用相同模式。指向同一程序集与入口类型的别名复用同一插件实例，不同入口类型保持独立插件。移除其中一个解析租约不会影响其他导出；最后一个租约移除时才请求 bundle 卸载。移除解析映射前请先停止相关 Fiber。
+
+解析器默认与宿主共享 Core、Clr 和 Composition 合同程序集，其他宿主机合同程序集通过 `sharedContracts` 精确传入，插件私有依赖留在 bundle 内。显式注册也可在同一 bundle 目录下选择不同的主程序集：各自贡献依赖解析器，字节相同的副本复用同一依赖，同名但二进制冲突的依赖会在执行工厂前被拒绝（见[多程序集夹具](../tests/fixtures/ClrMultiAssembly/Consumer.cs)）。
+
+替换含多个不同导出的 bundle 时，使用 `ClrModuleResolver.ReplaceAsync` 的字典重载并传入所有已注册请求（含未加载导出和别名）。回调接收 `IReadOnlyList<ModuleReplacement>`（含 `Previous` 与 `Replacement`），允许原本共享同一旧插件的多个导入拆分为不同后继实现。`Entry.Module` 记录实际支撑该条目的导入，修改名称映射不会立即改写它，直到替换或重新启用。持有 `ResolvedModule` 会保留导出的插件，期望可回收卸载前请释放调用方引用。

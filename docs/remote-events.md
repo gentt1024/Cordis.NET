@@ -6,9 +6,9 @@ Declare the events you want to expose, select them at the Host, and register lis
 
 ## Prepare both sides
 
-Use matching Composition packages, a generated event declaration and explicit STJ metadata. A network Host also needs its existing Registry, Gateway, authorized Connection and ASP.NET adapter. A Client needs a Cordis Context, Registry and borrowed Connection. Follow [Remote Host setup](authoring.md#register-call-and-withdraw-contracts) first.
+Use matching Composition packages, a generated event declaration and explicit STJ metadata. A network Host also needs its existing Registry, Gateway, authorized Connection and ASP.NET adapter. A Client needs a Cordis Context, Registry and borrowed Connection. Follow [Remote Host setup](remote-authoring.md#register-call-and-withdraw-contracts) first.
 
-The following snippets are parts of an application. `Agent`, its Id/Context, request and notification DTOs, the JSON context, business handlers and `localContinuation` are application-owned. Register ordinary JSON boundary types in AppJson. The subject's scoped lifetime must be registered using the [scope routing](authoring.md#registration-scopes-and-peer-event-routing) API before expecting a remote waterfall.
+The following snippets are parts of an application. `Agent`, its Id/Context, request and notification DTOs, the JSON context, business handlers and `localContinuation` are application-owned. Register ordinary JSON boundary types in AppJson. The subject's scoped lifetime must be registered using the [scope routing](remote-authoring.md#registration-scopes-and-peer-event-routing) API before expecting a remote waterfall.
 
 ## Declare and select
 

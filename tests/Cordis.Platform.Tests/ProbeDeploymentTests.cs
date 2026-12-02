@@ -148,8 +148,7 @@ public sealed class ProbeDeploymentTests
             Assert.Equal("v2", ctx.Probes.Version);
             return Task.CompletedTask;
         });
-        // Active-fiber validation rejects before restarting: old Config stays active, new RawConfig remains.
-        // This is not the dynamic candidate rollback policy above.
+        // A rejected configuration leaves the accepted raw input and the active provider intact.
         await Assert.ThrowsAsync<ConfigurationValidationException>(() => loader!.UpdateAsync(
             "provider",
             new EntryOptions
@@ -165,7 +164,7 @@ public sealed class ProbeDeploymentTests
             Assert.Equal("live:up", ctx.Probes.Snapshot()["connection"]);
             Assert.Equal(FiberState.Active, loader.Resolve("provider").Fiber!.State);
             Assert.Equal(
-                "",
+                "live",
                 Assert.IsAssignableFrom<IDictionary<string, object?>>(loader.Resolve("provider").Fiber!.RawConfig)[
                     "Prefix"]);
             return Task.CompletedTask;

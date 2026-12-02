@@ -167,10 +167,10 @@ export async function runScenarios(Context) {
     const f = fiber(ctx.plugin(plugin, 'bad')); await f.await(); assert.equal(validations, 0);
     f.update('good'); assert.equal(validations, 0); log.push('deferred-validation');
     ctx.provide('service', {}); await f.await();
-    assert.throws(() => f.update('bad')); assert.equal(f.config, 'good'); assert.equal(f._config, 'bad');
+    assert.throws(() => f.update('bad')); assert.equal(f.effectiveConfig, 'good'); assert.equal(f.rawConfig, 'good');
     assert.equal(f.state, 2); log.push('invalid-update-preserves-active-config');
-    await assert.rejects(f.restart()); assert.equal(f.state, 3); log.push('restart-uses-raw-config');
-    f.update('good'); await f.await(); assert.equal(f.state, 2); log.push('recovered');
+    await f.restart(); assert.equal(f.state, 2); log.push('restart-uses-last-accepted-raw-config');
+    f.update('good'); await f.await(); assert.equal(f.state, 2); log.push('updated');
   });
   await run('C16-multiple-dependencies', async (ctx, log) => {
     let starts = 0;

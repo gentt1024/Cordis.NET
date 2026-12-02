@@ -69,21 +69,26 @@ public sealed class ReflectService(Context context)
         context.VerifyAccess();
         if (context._runtime.Accessors.TryGetValue(name, out var accessor))
             return accessor.Get(context, receiver);
-        if (context.Fiber.Definition is null)
+        var site = context.ShadowProvider ?? context;
+        if (site.Fiber.Definition is null)
             return Get(name, false);
         return context.Events.Waterfall(
             "internal/get",
             () =>
             {
-                var fiber = (context.ShadowProvider ?? context).Fiber;
+                object realm = site.Realm(name);
+                var fiber = site.Fiber;
                 while (true)
                 {
-                    if (fiber.Store.TryGetValue(name, out var entry))
+                    var entry = fiber.Provisions.LastOrDefault(provision =>
+                            provision.Name == name && ReferenceEquals(provision.Context.Realm(name), realm)) ??
+                        fiber.Committed.GetValueOrDefault(name);
+                    if (entry is not null)
                         return Trace(entry.Value);
                     if (fiber.Inject.ContainsKey(name))
                         throw new InvalidOperationException(
                             $"Cannot get required service '{name}' in inactive context.");
-                    if (fiber.Definition is null || !ReferenceEquals(fiber.Parent.Realm(name), context.Realm(name)))
+                    if (fiber.Definition is null || !ReferenceEquals(fiber.Parent.Realm(name), realm))
                         throw new InvalidOperationException($"Cannot get property '{name}' without inject.");
                     fiber = fiber.Parent.Fiber;
                 }
@@ -162,28 +167,22 @@ public sealed class ReflectService(Context context)
                 var realm = context.Realm(name);
                 if (context._runtime.Services.ContainsKey(realm))
                     throw new InvalidOperationException($"Service '{name}' is already registered.");
-                var entry = new ServiceEntry(name, context, value, check);
+                var entry = new ServiceEntry(context._runtime.NextServiceId(), name, context, value, check);
                 context._runtime.Services.Add(realm, entry);
-                context.Fiber.Store[name] = entry;
-                context._runtime.Notify(context, name);
+                entry.Owner.Provisions.Add(entry);
+                if (context.Fiber.State == FiberState.Active)
+                    context._runtime.Notify(context, name);
                 return new AsyncCleanup(async () =>
                 {
-                    context._runtime.Services.Remove(context.Realm(name));
-                    var consumers = context._runtime.Notify(context, name);
-                    await Task.WhenAll(
-                        consumers
-                            .Where(f => !ReferenceEquals(f, context.Fiber))
-                            .Select(async fiber =>
-                            {
-                                try
-                                {
-                                    await fiber.WaitCoreAsync();
-                                }
-                                catch (Exception)
-                                {
-                                }
-                            }));
-                    context.Fiber.Store.Remove(name);
+                    if (ReferenceEquals(context._runtime.Services.GetValueOrDefault(entry.Realm), entry))
+                        context._runtime.Services.Remove(entry.Realm);
+                    context._runtime.Notify(context.Isolate(name, entry.Realm), name);
+                    await entry.WhenReleased();
+                    // During fiber unload, sibling child cleanup can still read an inherited provision.
+                    // An explicit withdrawal on a live fiber can complete inline once it has no dependents.
+                    if (entry.Owner.State == FiberState.Unloading)
+                        await Task.Yield();
+                    entry.Owner.Provisions.Remove(entry);
                 });
             },
             $"ctx.provide({Logger.FormatData(name)})");
@@ -195,7 +194,7 @@ public sealed class ReflectService(Context context)
     public IReadOnlyList<Fiber> Notify(params string[] names)
     {
         context.VerifyAccess();
-        return names.SelectMany(name => context._runtime.Notify(context, name)).Distinct().ToArray();
+        return context._runtime.Notify(context, names);
     }
 
     /// <summary>

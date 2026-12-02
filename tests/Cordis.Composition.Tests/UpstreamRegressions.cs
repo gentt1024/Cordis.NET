@@ -21,6 +21,24 @@ public sealed class UpstreamRegressions
         Assert.True(Data.Truthy("value"));
         Assert.True(Data.Truthy(Array.Empty<object?>()));
         Assert.True(Data.Truthy(new EntryOptions()));
+
+        object[] falsyNumbers =
+        [
+            (byte)0, (sbyte)0, (short)0, (ushort)0, 0u, 0UL, -0f, float.NaN, 0m
+        ];
+        var options = new EntryOptions();
+        foreach (var value in falsyNumbers)
+        {
+            options["group"] = value;
+            Assert.False(options.Group);
+        }
+
+        object[] truthyValues = [-1f, -0.01m, ulong.MaxValue, double.PositiveInfinity, new object()];
+        foreach (var value in truthyValues)
+        {
+            options["group"] = value;
+            Assert.True(options.Group);
+        }
     }
 
     [Fact]

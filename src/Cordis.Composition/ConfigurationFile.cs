@@ -296,8 +296,7 @@ public static class ConfigurationFile
 
     private static void WriteYaml(IEmitter emitter, object? value, bool flow = false)
     {
-        if (value is IncludeOptions include)
-            value = IncludeData(include);
+        value = SerializedValue(value);
         switch (value)
         {
             case JsExpression expression:
@@ -383,8 +382,7 @@ public static class ConfigurationFile
 
     private static void WriteJson(Utf8JsonWriter writer, object? value)
     {
-        if (value is IncludeOptions include)
-            value = IncludeData(include);
+        value = SerializedValue(value);
         switch (value)
         {
             case null:
@@ -436,6 +434,15 @@ public static class ConfigurationFile
                 throw new FormatException($"Unsupported configuration value {value.GetType().FullName}.");
         }
     }
+
+    private static object? SerializedValue(object? value) => value switch
+    {
+        IncludeOptions include => IncludeData(include),
+        JsExpression expression => expression,
+        IReadOnlyDictionary<string, object?> map when value is not IDictionary<string, object?> =>
+            new EntryOptions(map),
+        _ => value
+    };
 
     private static EntryOptions IncludeData(IncludeOptions include)
     {

@@ -30,7 +30,7 @@ jobs:
           python scripts/candidate_source.py --output ../dsh-candidate
           git init ../upstream-cordis
           git -C ../upstream-cordis remote add origin https://github.com/cordiverse/cordis.git
-          git -C ../upstream-cordis fetch --depth=1 origin 56b3d4f725681cf4556c1a8695a709cc3b6eed74
+          git -C ../upstream-cordis fetch --depth=1 origin 0b96d9fd517b998e44e2209560c9e5f0671ce933
           git -C ../upstream-cordis checkout --detach FETCH_HEAD
           npm ci --prefix reference/candidate-tools --ignore-scripts --no-audit --no-fund
       - name: Discover complete candidate case inventory
@@ -74,7 +74,7 @@ jobs:
           python scripts/candidate_source.py --output ../dsh-candidate
           git init ../upstream-cordis
           git -C ../upstream-cordis remote add origin https://github.com/cordiverse/cordis.git
-          git -C ../upstream-cordis fetch --depth=1 origin 56b3d4f725681cf4556c1a8695a709cc3b6eed74
+          git -C ../upstream-cordis fetch --depth=1 origin 0b96d9fd517b998e44e2209560c9e5f0671ce933
           git -C ../upstream-cordis checkout --detach FETCH_HEAD
           npm ci --prefix reference/candidate-tools --ignore-scripts --no-audit --no-fund
       - name: Execute candidate shard

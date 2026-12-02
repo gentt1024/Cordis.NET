@@ -6,15 +6,28 @@
 
 ## 安装
 
-使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。
+使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装预览版（`0.2.2-alpha.1`）：
 
 ```console
-dotnet add package Cordis.NET.Hosting --version 0.2.1-alpha.4
+dotnet add package Cordis.NET.Hosting --version 0.2.2-alpha.1
 ```
+
+本版采用 DSH `0.2.2-rc.5` / Cordis `4.1.0`。升级请参阅[版本迁移说明](../../docs/compatibility.zh.md)。
 
 ## 按任务使用
 
-在已有 Generic Host 的应用中调用 `services.AddCordis(...)`。通过 `options.Borrow<MyService>("service")` 引入已注册服务，用 `options.Configure((ctx, services, cancellation) => ...)` 执行异步启动；回调位于 Cordis 执行域中。见[Generic Host 接线（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/docs/usage.md)及[公共选项与实现](https://github.com/gentt1024/Cordis.NET/blob/main/src/Cordis.Hosting/CordisHostExtensions.cs)。
+在已有 Generic Host 的应用中通过 `services.AddCordis(...)` 注册 Cordis：
+
+```csharp
+services.AddCordis(options => options
+    .Borrow<MyService>("service")
+    .Configure(async (ctx, sp, cancellationToken) =>
+    {
+        // Mount Loader, register plugins, or attach services inside the Cordis execution domain.
+    }));
+```
+
+`Borrow<T>(name)` 将已注册的 DI 服务暴露给 Cordis 而不转移所有权；`Configure` 在 Cordis 执行域中运行异步启动逻辑。见[公共选项与实现](https://github.com/gentt1024/Cordis.NET/blob/main/src/Cordis.Hosting/CordisHostExtensions.cs)与[启动与配置应用](https://github.com/gentt1024/Cordis.NET/blob/main/docs/plugin-authoring.zh.md#启动与配置应用)。
 
 独立应用可直接使用 Core 的根 Context，Hosting 是可选包。
 

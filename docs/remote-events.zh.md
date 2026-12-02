@@ -6,9 +6,9 @@
 
 ## 准备两端
 
-使用匹配的 Composition 包、生成式事件声明和显式 STJ metadata。网络 Host 还需要现有 Registry、Gateway、授权 Connection 与 ASP.NET 适配器；Client 需要 Cordis Context、Registry 和借用 Connection。先完成 [Remote Host 接线](authoring.zh.md#登记调用与撤销合同)。
+使用匹配的 Composition 包、生成式事件声明和显式 STJ metadata。网络 Host 还需要现有 Registry、Gateway、授权 Connection 与 ASP.NET 适配器；Client 需要 Cordis Context、Registry 和借用 Connection。先完成 [Remote Host 接线](remote-authoring.zh.md#登记调用与撤销合同)。
 
-以下片段属于应用的一部分。`Agent` 及其 Id／Context、请求与通知 DTO、JSON context、业务处理和 `localContinuation` 均由应用提供，普通 JSON 边界类型注册到 AppJson。期望远端 waterfall 前，须通过[scope 路由](authoring.zh.md#注册-scope-与-peer-事件路由) API 注册 subject 所属的 scoped 生命周期。
+以下片段属于应用的一部分。`Agent` 及其 Id／Context、请求与通知 DTO、JSON context、业务处理和 `localContinuation` 均由应用提供，普通 JSON 边界类型注册到 AppJson。期望远端 waterfall 前，须通过[作用域路由](remote-authoring.zh.md#注册作用域与-peer-事件路由) API 注册 subject 所属的 scoped 生命周期。
 
 ## 声明与选择
 

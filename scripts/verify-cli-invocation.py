@@ -1,8 +1,10 @@
 """Compile an independent CLR application and consume the actual public CLI run command."""
+import asyncio
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import tempfile
 from xml.sax.saxutils import escape
@@ -47,6 +49,7 @@ for arguments, forwarded, code, marker in (
     result = subprocess.run([dotnet, str(cli), "run", str(profile), *arguments], cwd=directory, capture_output=True, text=True, timeout=30)
     print(result.stdout, end="")
     print(result.stderr, end="")
+    assert "ObjectDisposedException" not in result.stderr, result.stderr
     assert result.returncode == code, (arguments, code, result.returncode)
     lines = result.stdout.splitlines()
     actual = json.loads(next(line.removeprefix("APP_ARGS:") for line in lines if line.startswith("APP_ARGS:")))
@@ -63,3 +66,47 @@ for arguments, forwarded, code, marker in (
     else:
         assert lines.index("APP_READY") < lines.index("APP_LATE_READY") < lines.index("APP_DISPOSED")
 print("PASS independent CLI application: verbatim arguments, help/error, readiness and orderly exit without a feed or web listener")
+
+async def interrupt_cli(args, started, first, expected):
+    proc = await asyncio.create_subprocess_exec(dotnet, str(cli), "run", str(profile), *args,
+        cwd=directory, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    lines = []
+    try:
+        async with asyncio.timeout(30):
+            async for raw in proc.stdout:
+                line = raw.decode(errors="replace").strip()
+                lines.append(line)
+                if started == "APP_STARTUP_PENDING" and line in (started, "APP_OBSERVER_ACTIVE"):
+                    if started in lines and "APP_OBSERVER_ACTIVE" in lines:
+                        proc.send_signal(first)
+                elif line == "APP_OBSERVER_DISPOSED":
+                    proc.stdin.write(b"complete activation\n")
+                    await proc.stdin.drain()
+                elif line == started:
+                    proc.send_signal(first)
+                elif line == "APP_CLEANUP_PENDING" and "--hang-cleanup" in args:
+                    proc.send_signal(signal.SIGINT)
+            code = await proc.wait()
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+    assert not any("ObjectDisposedException" in line for line in lines), lines
+    assert code == expected and started in lines, (code, lines)
+    if started == "APP_STARTUP_PENDING":
+        assert "APP_READY" not in lines and "APP_OBSERVER_DISPOSED" in lines, lines
+    if "--hang-cleanup" in args:
+        assert "APP_CLEANUP_PENDING" in lines and "APP_DISPOSED" not in lines, lines
+        assert not any("five-second grace" in line for line in lines), lines
+    else:
+        assert lines.count("APP_DISPOSED") == 1, lines
+
+
+if os.name == "posix":
+    asyncio.run(interrupt_cli(["--wait-for-signal"], "APP_READY", signal.SIGINT, 130))
+    asyncio.run(interrupt_cli(["--wait-for-signal", "--hang-cleanup"], "APP_READY", signal.SIGTERM, 130))
+    (profile / "cordis.yml").write_text(
+        "- id: observer\n  name: nuget:invocation\n  config: signal observer\n"
+        "- id: app\n  name: nuget:invocation\n")
+    asyncio.run(interrupt_cli(["--signal-during-startup"], "APP_STARTUP_PENDING", signal.SIGTERM, 0))
+    print("PASS CLI signals: SIGINT drains once, SIGTERM drains an active sibling during startup, second interrupt exits during cleanup")

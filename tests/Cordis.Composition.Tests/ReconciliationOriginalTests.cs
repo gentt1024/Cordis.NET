@@ -7,9 +7,10 @@ namespace Cordis.Composition.Tests;
 public sealed class ReconciliationOriginalTests
 {
     [Fact]
-    public async Task InFlightFailureDuringRemovalIsReported()
+    public async Task SupersededActivationIsReportedWithoutFailingRemoval()
     {
-        await using var fixture = await Fixture.Create();
+        var errors = new List<Exception>();
+        await using var fixture = await Fixture.Create(errors.Add);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Modules.Register(
@@ -40,18 +41,41 @@ public sealed class ReconciliationOriginalTests
                 }
             }
         ]);
-        await fixture
-            .Include.Resolve("candidate")
-            .UpdateAsync(
-                new()
+        var entry = fixture.Include.Resolve("candidate");
+        var fiber = entry.Fiber!;
+        var withdrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await fixture.Context.RunAsync(ctx =>
+        {
+            ctx.On(
+                "internal/plugin",
+                (_, args) =>
                 {
-                    Config = true
-                });
-        await entered.Task;
-        var operation = ApplicationBoot.ReconcileAsync(fixture.Include, []);
-        release.SetResult();
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => operation);
-        Assert.Contains("in-flight failure", error.Message);
+                    if (ReferenceEquals(args[0], fiber) && fiber.Uid is null)
+                        withdrawn.TrySetResult();
+                    return null;
+                },
+                new(Global: true));
+            return Task.CompletedTask;
+        });
+        var updating = entry.UpdateAsync(
+            new()
+            {
+                Config = true
+            });
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var removing = ApplicationBoot.ReconcileAsync(fixture.Include, []);
+            await withdrawn.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            release.SetResult();
+            await Task.WhenAll(updating, removing);
+            Assert.Empty(fixture.Include.Entries());
+            Assert.Contains(errors, e => e.Message == "in-flight failure");
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
     }
 
     [Fact]
@@ -165,7 +189,7 @@ public sealed class ReconciliationOriginalTests
         public ValueTask DisposeAsync() => new(callback());
     }
 
-    private sealed class Fixture : IAsyncDisposable
+    private sealed class Fixture(Action<Exception>? reportError) : IAsyncDisposable
     {
         public string Directory
         {
@@ -175,7 +199,7 @@ public sealed class ReconciliationOriginalTests
         public Context Context
         {
             get;
-        } = new();
+        } = new(reportError);
 
         public StaticModuleResolver Modules
         {
@@ -194,9 +218,9 @@ public sealed class ReconciliationOriginalTests
             private set;
         } = null!;
 
-        public static async Task<Fixture> Create()
+        public static async Task<Fixture> Create(Action<Exception>? reportError = null)
         {
-            var f = new Fixture();
+            var f = new Fixture(reportError);
             System.IO.Directory.CreateDirectory(f.Directory);
             await File.WriteAllTextAsync(Path.Combine(f.Directory, "cordis.yml"), "[]\n");
             await f.Context.RunAsync(_ =>

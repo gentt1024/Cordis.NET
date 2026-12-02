@@ -9,8 +9,15 @@ public sealed class Module : IClrPluginModule
         new Plugin<object?>
         {
             Inject = ["cmdlineArgs", "appReady", "appExit"],
-            Apply = (context, _) =>
+            ApplyAsync = async (context, config) =>
             {
+                if (config is "signal observer")
+                {
+                    context.Effect(() => (Action)(() => Console.WriteLine("APP_OBSERVER_DISPOSED")));
+                    Console.WriteLine("APP_OBSERVER_ACTIVE");
+                    return;
+                }
+
                 var args = context.Get<CommandLineArguments>("cmdlineArgs")!.Get();
                 var ready = context.Get<IApplicationReady>("appReady")!;
                 var exit = context.Get<ApplicationExit>("appExit")!;
@@ -23,6 +30,15 @@ public sealed class Module : IClrPluginModule
                 }
                 catch (NotSupportedException)
                 {
+                }
+
+                if (args.Contains("--signal-during-startup"))
+                {
+                    context.Effect(() => ready.OnReady(() => Console.WriteLine("APP_READY")));
+                    Console.WriteLine("APP_STARTUP_PENDING");
+                    if (await Task.Run(Console.ReadLine) != "complete activation")
+                        throw new InvalidOperationException("Missing startup release");
+                    return;
                 }
 
                 using (ready.OnReady(() => throw new InvalidOperationException("Withdrawn listener ran")))
@@ -40,7 +56,8 @@ public sealed class Module : IClrPluginModule
                 {
                     Console.WriteLine("APP_READY");
                     using var late = ready.OnReady(() => Console.WriteLine("APP_LATE_READY"));
-                    exit(0);
+                    if (!args.Contains("--wait-for-signal"))
+                        exit(0);
                     if (args.Contains("--fail-ready"))
                         throw new InvalidOperationException("Application readiness failed");
                 }));

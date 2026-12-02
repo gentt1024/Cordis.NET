@@ -442,6 +442,7 @@ public sealed class TypertRemoteAccessTests
     public async Task Owner_gateway_list_checks_use_the_real_current_invocation()
     {
         await using var root = new Context();
+        await using var peer = await RemoteTestPeer.CreateAsync(root, TypertPrincipal.Owner);
         var access = new TypertRemoteAccess(root);
         var registry = new TypertRegistry(root);
         var gateway = new TypertGateway(root, registry);
@@ -466,7 +467,7 @@ public sealed class TypertRemoteAccessTests
             return Task.CompletedTask;
         });
         using var document = JsonDocument.Parse("{}");
-        var result = await gateway.InvokeAsync("notes/read", document.RootElement);
+        var result = await gateway.InvokeAsync("notes/read", document.RootElement, peer);
         Assert.True(result.Ok, result.Error?.Message);
         Assert.Equal(1, result.Value!.Value.GetInt32());
         Assert.Null(TypertInvocation.Current);

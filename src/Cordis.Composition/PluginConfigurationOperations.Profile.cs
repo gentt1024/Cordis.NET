@@ -92,19 +92,40 @@ public sealed partial class PluginConfigurationOperations
     public async Task<ProfileCandidate> CaptureSavedProfileAsync(PackageManifest expectedManifest) =>
         (await CaptureSavedAsync(expectedManifest)).Candidate;
 
-    private async Task<(ProfileInputs Inputs, ProfileCandidate Candidate)> CaptureSavedAsync(
-        PackageManifest expectedManifest)
+    /// <summary>Capture the saved profile against the route adapter's prepared directories before publication.
+    /// When required, perform normal application admission on that exact composition.</summary>
+    public async Task<ProfileCandidate> PrepareSavedProfileAsync(
+        PackageManifest manifest,
+        IReadOnlyDictionary<string, string> localBundles,
+        bool admit)
     {
-        var inputs = await CaptureProfileAsync();
+        var (inputs, candidate) = await CaptureSavedAsync(
+            manifest,
+            launch with
+            {
+                LocalBundles = localBundles
+            });
+        if (admit)
+            await AdmitCandidateAsync(inputs, candidate);
+        return candidate;
+    }
+
+    private async Task<(ProfileInputs Inputs, ProfileCandidate Candidate)> CaptureSavedAsync(
+        PackageManifest expectedManifest,
+        ProfileLaunch? selected = null)
+    {
+        var inputs = await CaptureProfileAsync(selected: selected);
         var saved = ParseManifest(await inputs.ReadAsync(ManifestPath));
         if (ConfigurationFile.Write(saved.Raw, true) != ConfigurationFile.Write(expectedManifest.Raw, true))
             throw new Refusal("profile-conflict");
         return (inputs, await CreateCandidateAsync(inputs, saved));
     }
 
-    private async Task<ProfileInputs> CaptureProfileAsync(Action<PackageManifest>? inspectManifest = null)
+    private async Task<ProfileInputs> CaptureProfileAsync(
+        Action<PackageManifest>? inspectManifest = null,
+        ProfileLaunch? selected = null)
     {
-        var inputs = new ProfileInputs(launch);
+        var inputs = new ProfileInputs(selected ?? launch);
         var manifest = ParseManifest(await inputs.ReadAsync(ManifestPath));
         inspectManifest?.Invoke(manifest);
         await inputs.ReadAsync(include.Filename);

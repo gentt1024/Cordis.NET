@@ -64,6 +64,34 @@ public sealed class ClrIdentityTests
     }
 
     [Fact]
+    public async Task Retirement_that_registers_the_old_export_again_keeps_the_old_clr_route()
+    {
+        await using var resolver = new ClrModuleResolver();
+        await using var context = new Context();
+        var trace = new List<string>();
+        var loader = await Mount(context, resolver, trace);
+        var row = loader.Resolve("one");
+        var original = row.Module!;
+        Fiber? reentered = null;
+        await context.RunAsync(ctx =>
+        {
+            row.Fiber!.Context.Effect(() => (Action)(() => reentered = ctx.Plugin(original.Plugin, "reentered")));
+            return Task.CompletedTask;
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            resolver.ReplaceAsync(Definitions("v2"), async pairs => await loader.ReplacePluginsAsync(pairs)).AsTask());
+        var failure = PluginReplacementFailure.FromException(error)!;
+        Assert.Equal(PluginReplacementPhase.Retirement, failure.Phase);
+        Assert.Equal(PluginRecoveryState.NotAttempted, failure.Recovery);
+        Assert.Contains(error, failure.CleanupErrors);
+        Assert.Same(original, await resolver.ResolveAsync("one", Basis));
+        await reentered!.WaitAsync();
+        Assert.Equal(FiberState.Active, reentered.State);
+        Assert.DoesNotContain(trace, item => item.StartsWith("start:v2:", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Shared_export_splits_by_loaded_request_and_repeated_replacements_do_not_multiply_fibers()
     {
         await using var resolver = new ClrModuleResolver();

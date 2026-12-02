@@ -4583,15 +4583,11 @@
       "title": "profile reconciliation settlement / reports an activation failure that settles while its entry is being removed",
       "parameter": null,
       "keyAssertions": [],
-      "dotnet": [
-        "tests/Cordis.Composition.Tests/ReconciliationOriginalTests.cs::InFlightFailureDuringRemovalIsReported"
-      ],
-      "status": "adapted-passed",
+      "dotnet": [],
+      "status": "partial",
       "platform": "JIT and static AOT data path; explicit CLR module/bundle mappings replace Node resolution",
-      "evidence": [
-        "dotnet test tests/Cordis.Composition.Tests/Cordis.Composition.Tests.csproj -c Release --filter FullyQualifiedName~ReconciliationOriginalTests"
-      ],
-      "note": "Original operations and key assertions adapted to explicit static plugin mappings; diagnostics use configurable bin label and platform newline normalization. No timed sleeps."
+      "evidence": [],
+      "note": "The origin expected reconciliation to reject. DSH candidate 9c2670d instead logs the superseded activation failure and completes removal. The native SupersededActivationIsReportedWithoutFailingRemoval test covers the candidate behavior."
     },
     {
       "id": "U-a7fd6e5db8b39613",
@@ -5542,7 +5538,7 @@
   ],
   "probes": [
     "Entry inject readiness and raw expression retention",
-    "Exact patch inserted reference aliasing",
+    "Detached patch insertions (DSH candidate 9c2670d); the earlier U0 reference-alias assertion belongs to the historical implementation",
     "Group versus Include patch boundary",
     "Custom tree carrier marker",
     "Loader await intercept",

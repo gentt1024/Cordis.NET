@@ -235,8 +235,16 @@ public sealed class TypertRegistry(Context context)
             throw new ArgumentException(
                 "Typert resource kind 'global' is reserved for the built-in global resource.",
                 nameof(kind));
-        ValidateWire(declaration.Field, "resource field");
-        return RegisterProvider(owner, resources, "resource", kind, new(declaration.Field));
+        TypertResourceDeclaration provider;
+        if (declaration.Resolve is { } resolve)
+            provider = TypertResourceDeclaration.FromResolver(resolve);
+        else
+        {
+            ValidateWire(declaration.Field!, "resource field");
+            provider = new(declaration.Field);
+        }
+
+        return RegisterProvider(owner, resources, "resource", kind, provider);
     }
 
     /// <summary>Get a live resource declaration.</summary>
@@ -250,7 +258,12 @@ public sealed class TypertRegistry(Context context)
     public IReadOnlyList<TypertResourceEntry> ListResources()
     {
         EnsureAccess();
-        return resources.Select(entry => new TypertResourceEntry(entry.Key, entry.Value.Provider.Field)).ToArray();
+        return resources
+            .Select(entry => new TypertResourceEntry(entry.Key, entry.Value.Provider.Field)
+            {
+                Resolve = entry.Value.Provider.Resolve
+            })
+            .ToArray();
     }
 
     /// <summary>Register an object lookup provider while retaining its stable declaration across unload.</summary>

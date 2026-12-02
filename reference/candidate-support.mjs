@@ -6,8 +6,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from './candidate-tools/node_modules/typescript/lib/typescript.js';
 export const manifest = JSON.parse(readFileSync(new URL('./candidate-manifest.json', import.meta.url), 'utf8'));
-if (manifest.dsh !== 'fba488001a6c2d37787d800beeab54a770c826a1' ||
-    manifest.origin !== '56b3d4f725681cf4556c1a8695a709cc3b6eed74') throw new Error('Unreviewed candidate identity');
+if (manifest.dsh !== 'f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6' ||
+    manifest.origin !== '0b96d9fd517b998e44e2209560c9e5f0671ce933') throw new Error('Unreviewed candidate identity');
 const lock = JSON.parse(readFileSync(new URL('../upstream.lock.json', import.meta.url), 'utf8'));
 if (manifest.upstreamDsh !== lock.harness.commit ||
     lock.harness.sourceAdaptation !== 'reference/' + manifest.sourceAdaptation) throw new Error('Source manifest differs from formal lock');

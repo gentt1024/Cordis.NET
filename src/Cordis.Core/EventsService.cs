@@ -89,7 +89,7 @@ public sealed class EventsService(Context context)
         if (intercepted is EffectHandle replacement)
             return replacement;
         bool localUpdate = name == "internal/update" && !options.Global;
-        var effect = context.Effect(
+        return context.Effect(
             () =>
             {
                 var hook = new EventHook(context, listener, options);
@@ -103,9 +103,6 @@ public sealed class EventsService(Context context)
                 return (Action)(() => hooks.Remove(hook));
             },
             $"ctx.on({Logger.FormatData(name)})");
-        if (localUpdate)
-            context.Fiber.RemoveEffect(effect);
-        return effect;
     }
 
     /// <summary>
@@ -215,7 +212,7 @@ public sealed class EventsService(Context context)
     /// </summary>
     public async Task ParallelWithAsync(object? receiver, string name, params object?[] args)
     {
-        var tasks = Dispatch("emit", receiver, name, args)
+        var tasks = Dispatch("parallel", receiver, name, args)
             .Select(async hook =>
             {
                 try
@@ -286,9 +283,17 @@ public sealed class EventsService(Context context)
     public object? WaterfallWith(object? receiver, string name, Func<object?> next, params object?[] args)
     {
         var hooks = Dispatch("waterfall", receiver, name, args);
-        int index = 0;
-        object? Invoke() => index == hooks.Length ? next() : InvokeHook(hooks[index++], receiver, args, Invoke);
-        return Invoke();
+        int last = -1;
+
+        object? Invoke(int index)
+        {
+            if (index <= last)
+                throw new InvalidOperationException("Waterfall continuation already invoked.");
+            last = index;
+            return index == hooks.Length ? next() : InvokeHook(hooks[index], receiver, args, () => Invoke(index + 1));
+        }
+
+        return Invoke(0);
     }
 
     private static object? Invoke(EventHook hook, object? receiver, object?[] args) =>
@@ -300,7 +305,7 @@ public sealed class EventsService(Context context)
         return hook.Handler(new(reflect.Trace(receiver), next), args.Select(reflect.Trace).ToArray());
     }
 
-    private static async Task<object?> AwaitResult(object? value)
+    internal static async Task<object?> AwaitResult(object? value)
     {
         if (value is Task<object?> result)
             return await result;

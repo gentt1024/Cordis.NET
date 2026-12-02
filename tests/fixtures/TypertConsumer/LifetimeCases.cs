@@ -14,6 +14,7 @@ internal static class LifetimeCases
         await using var root = new Context();
         var registry = new TypertRegistry(root);
         var gateway = new TypertGateway(root, registry);
+        TypertPeer peer = null!;
         var service = new ContextualEchoService();
         Fiber provider = null!;
         EffectHandle serviceRegistration = null!;
@@ -26,6 +27,7 @@ internal static class LifetimeCases
         var definitions = new Dictionary<string, TypertInvocationDescriptor>();
         await root.RunAsync(async ctx =>
         {
+            peer = new(ctx, new(TypertPrincipal.Owner));
             registry.Register(ctx, AuthorModule.Contribution());
             foreach (var method in new[] { "Hold", "Lookup", "Scoped", "BlockedStream" })
                 definitions.Add(method, registry.GetLocal("sample/" + method)!);
@@ -65,7 +67,7 @@ internal static class LifetimeCases
             oldService = service;
             var oldProvider = provider;
             var reentered = false;
-            var unary = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"old\"}"));
+            var unary = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"old\"}"), peer);
             await oldService.Entered.Task.WaitAsync(Limit);
             try
             {
@@ -142,15 +144,16 @@ internal static class LifetimeCases
             }
 
             var completed = await unary.WaitAsync(Limit);
-            if (mutation == "notify")
-                Require(
-                    completed.Ok && completed.Value!.Value.GetString() == "old",
-                    "Notification retired a live registration.");
-            else
-                Error(completed, "gateway/service-unavailable");
+            Require(
+                completed.Ok && completed.Value!.Value.GetString() == "old",
+                "The admitted method lost its result.");
             if (mutation is "contextual-read" or "contextual-set")
-                Require(reentered, "The result check did not exercise contextual service reentry.");
-            var current = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"fresh\"}"));
+            {
+                Require(!reentered, "Encoding an admitted result reentered contextual service lookup.");
+                oldService.ReadAction = null;
+            }
+
+            var current = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"fresh\"}"), peer);
             Require(current.Ok && current.Value!.Value.GetString() == "fresh", "The current service is unavailable.");
             Console.WriteLine("PASS unary registration: " + mutation);
         }
@@ -169,7 +172,7 @@ internal static class LifetimeCases
             };
             return Task.CompletedTask;
         });
-        var admitting = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"not admitted\"}"));
+        var admitting = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"not admitted\"}"), peer);
         try
         {
             var settled = await Task.WhenAny(admitting, oldService.Entered.Task).WaitAsync(Limit);
@@ -192,7 +195,7 @@ internal static class LifetimeCases
         });
         Console.WriteLine("PASS unary admission: contextual Set rejects the old view before business entry.");
 
-        var fresh = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"fresh\"}"));
+        var fresh = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"fresh\"}"), peer);
         Require(fresh.Ok && fresh.Value!.Value.GetString() == "fresh", "The replacement service is unavailable.");
 
         var lookupEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -215,7 +218,7 @@ internal static class LifetimeCases
                     }));
             return Task.CompletedTask;
         });
-        var resolving = gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc\"}"));
+        var resolving = gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc\"}"), peer);
         await lookupEntered.Task.WaitAsync(Limit);
         try
         {
@@ -242,7 +245,7 @@ internal static class LifetimeCases
 
         Error(await resolving.WaitAsync(Limit), "gateway/lookup-unavailable");
         Require(service.LookupCalls == 0, "A withdrawn lookup result entered the business method.");
-        var document = await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc\"}"));
+        var document = await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc\"}"), peer);
         Require(
             document.Ok && document.Value!.Value.GetString() == "fresh document" && service.LookupCalls == 1,
             "The replacement lookup did not enter the current service.");
@@ -268,7 +271,10 @@ internal static class LifetimeCases
                     }));
             return Task.CompletedTask;
         });
-        var selecting = gateway.InvokeAsync("sample/Scoped", Json("{\"contextId\":\"scope\",\"text\":\"value\"}"));
+        var selecting = gateway.InvokeAsync(
+            "sample/Scoped",
+            Json("{\"contextId\":\"scope\",\"text\":\"value\"}"),
+            peer);
         await contextEntered.Task.WaitAsync(Limit);
         try
         {
@@ -292,13 +298,16 @@ internal static class LifetimeCases
 
         Error(await selecting.WaitAsync(Limit), "gateway/context-unavailable");
         Require(service.ScopedCalls == 0, "A withdrawn Context entered the business method.");
-        var scoped = await gateway.InvokeAsync("sample/Scoped", Json("{\"contextId\":\"scope\",\"text\":\"value\"}"));
+        var scoped = await gateway.InvokeAsync(
+            "sample/Scoped",
+            Json("{\"contextId\":\"scope\",\"text\":\"value\"}"),
+            peer);
         Require(
             scoped.Ok && scoped.Value!.Value.GetString() == "fresh:value" && service.ScopedCalls == 1,
             "The replacement Context did not select the current receiver.");
 
         oldService = service;
-        await using var stream = gateway.StreamAsync("sample/BlockedStream", Json("{}")).GetAsyncEnumerator();
+        await using var stream = gateway.StreamAsync("sample/BlockedStream", Json("{}"), peer).GetAsyncEnumerator();
         var reading = stream.MoveNextAsync().AsTask();
         await oldService.StreamEntered.Task.WaitAsync(Limit);
         try
@@ -311,13 +320,13 @@ internal static class LifetimeCases
             oldService.StreamRelease.TrySetResult();
         }
 
-        Require(await reading.WaitAsync(Limit), "The old stream did not report its generation failure.");
-        Error(stream.Current, "gateway/service-unavailable");
+        Require(await reading.WaitAsync(Limit), "The admitted stream lost its final item.");
+        Require(stream.Current.Ok && stream.Current.Value!.Value.GetString() == "late", "Unexpected stream item.");
+        Require(!await stream.MoveNextAsync().AsTask().WaitAsync(Limit), "The old stream produced another item.");
         Require(
             oldService.StreamDisposed == 1 && oldService.StreamDisposalContext == "sample/BlockedStream",
             "The old stream did not finish disposal in its original invocation Context.");
-        Require(!await stream.MoveNextAsync().AsTask().WaitAsync(Limit), "The old stream produced another item.");
-        fresh = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"fresh stream service\"}"));
+        fresh = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"fresh stream service\"}"), peer);
         Require(
             fresh.Ok && fresh.Value!.Value.GetString() == "fresh stream service",
             "The stream replacement is unavailable.");
@@ -327,7 +336,7 @@ internal static class LifetimeCases
             return Task.CompletedTask;
         });
         Console.WriteLine(
-            "PASS stable definitions: withdrawn unary Service, pending lookup, pending Context and pending downlink read reject old success; replacements remain callable.");
+            "PASS stable definitions: stale preparations reject dispatch; admitted methods and streams finish with their original Service.");
     }
 
     private static async Task VerifyPreparationAsync()
@@ -335,6 +344,7 @@ internal static class LifetimeCases
         await using var root = new Context();
         var registry = new TypertRegistry(root);
         var gateway = new TypertGateway(root, registry);
+        TypertPeer peer = null!;
         var service = new EchoService();
         var leftStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var rightStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -343,6 +353,7 @@ internal static class LifetimeCases
         var rightResult = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
         await root.RunAsync(ctx =>
         {
+            peer = new(ctx, new(TypertPrincipal.Owner));
             registry.Register(ctx, AuthorModule.Contribution());
             registry.RegisterLookup(
                 ctx,
@@ -381,7 +392,7 @@ internal static class LifetimeCases
         });
         var arguments = Json("{\"leftId\":\"one\",\"rightId\":\"two\"}");
         Error(
-            await gateway.InvokeAsync("sample/LookupPair", arguments).WaitAsync(Limit),
+            await gateway.InvokeAsync("sample/LookupPair", arguments, peer).WaitAsync(Limit),
             "gateway/service-unavailable");
         Require(
             !leftStarted.Task.IsCompleted && !rightStarted.Task.IsCompleted,
@@ -391,7 +402,7 @@ internal static class LifetimeCases
             ctx.Provide("sample:remote", service);
             return Task.CompletedTask;
         });
-        var call = gateway.InvokeAsync("sample/LookupPair", arguments);
+        var call = gateway.InvokeAsync("sample/LookupPair", arguments, peer);
         try
         {
             await leftStarted.Task.WaitAsync(Limit);
@@ -427,11 +438,13 @@ internal static class LifetimeCases
         var caller = root.Extend();
         var registry = new TypertRegistry(root);
         var gateway = new TypertGateway(caller, registry);
+        TypertPeer peer = null!;
         var state = new CallerViewState(caller);
         CallerViewService provider = null!;
         var definitions = new Dictionary<string, TypertInvocationDescriptor>();
         await root.RunAsync(ctx =>
         {
+            peer = new(ctx, new(TypertPrincipal.Owner));
             registry.Register(ctx, CallerViewServiceTypert.Contribution("IndependentCallerView"));
             provider = new CallerViewService(ctx, state);
             Require(
@@ -462,14 +475,14 @@ internal static class LifetimeCases
 
         for (var index = 0;index < 2;index++)
         {
-            var result = await gateway.InvokeAsync("callerView/Ping", Json("{}"));
+            var result = await gateway.InvokeAsync("callerView/Ping", Json("{}"), peer);
             Require(
                 result.Ok && result.Value!.Value.GetString() == "caller-view" && state.Calls == index + 1,
                 $"An unchanged provider with a fresh caller view was rejected before its business method: ok={result.Ok}; error={result.Error?.Code}; calls={state.Calls}.");
         }
 
         var items = new List<int>();
-        await foreach (var item in gateway.StreamAsync("callerView/Count", Json("{\"count\":3}")))
+        await foreach (var item in gateway.StreamAsync("callerView/Count", Json("{\"count\":3}"), peer))
         {
             Require(item.Ok, "An unchanged provider with fresh caller views rejected a downlink read.");
             items.Add(item.Value!.Value.GetInt32());
@@ -493,7 +506,7 @@ internal static class LifetimeCases
             });
             var admittedProvider = provider;
             var admittedState = state;
-            var pending = gateway.InvokeAsync("callerView/Hold", Json("{\"text\":\"held\"}"));
+            var pending = gateway.InvokeAsync("callerView/Hold", Json("{\"text\":\"held\"}"), peer);
             await admittedState.Entered.Task.WaitAsync(Limit);
             try
             {
@@ -524,16 +537,13 @@ internal static class LifetimeCases
             }
 
             var completed = await pending.WaitAsync(Limit);
-            if (mutation == "same-value-set-notify")
-                Require(
-                    completed.Ok && completed.Value!.Value.GetString() == "held",
-                    "Same-value Set/Notify retired an unchanged caller-view provider.");
-            else
-                Error(completed, "gateway/service-unavailable");
+            Require(
+                completed.Ok && completed.Value!.Value.GetString() == "held",
+                "The admitted caller view lost its result.");
             Require(
                 admittedState.Calls == 1,
                 "The pending caller view did not use its provider's shared State exactly once.");
-            var fresh = await gateway.InvokeAsync("callerView/Ping", Json("{}"));
+            var fresh = await gateway.InvokeAsync("callerView/Ping", Json("{}"), peer);
             Require(
                 fresh.Ok && fresh.Value!.Value.GetString() == "caller-view" &&
                 state.Calls == (mutation == "same-value-set-notify" ? 2 : 1),

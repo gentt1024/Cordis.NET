@@ -586,11 +586,49 @@ public sealed class ConfigurationEditTests
                 ["count"] = 1
             });
         var saved = await File.ReadAllTextAsync(fixture.Patch);
+        var reconciliations = 0;
+        var hookCalls = 0;
+        fixture.Operations.ReconcileAsync = _ =>
+        {
+            reconciliations++;
+            return Task.FromResult<IReadOnlyList<EntryDiagnostic>>([]);
+        };
+        await fixture.Loader.Context.RunAsync(ctx =>
+        {
+            ctx.On(
+                "internal/config",
+                (e, _) =>
+                {
+                    hookCalls++;
+                    return e.Next();
+                },
+                new(Global: true));
+            return Task.CompletedTask;
+        });
         var view = Assert.Single((await fixture.Forms.DescribeAsync()).Value.Namespaces);
+        Assert.Equal(0, reconciliations);
+        Assert.Equal(0, hookCalls);
         Assert.Equal(102, view.Value.GetProperty("count").GetInt32());
         Assert.Equal(101, view.Base!.Value.GetProperty("count").GetInt32());
         Assert.Equal(2, view.User!.Value.GetProperty("count").GetInt32());
         Assert.Equal(saved, await File.ReadAllTextAsync(fixture.Patch));
+    }
+
+    [Fact]
+    public async Task Settings_keeps_the_mounted_value_when_the_inherited_entry_has_disappeared_from_disk()
+    {
+        await using var fixture = await Fixture.StartAsync();
+        var before = Assert.Single((await fixture.Forms.DescribeAsync()).Value.Namespaces);
+        await File.WriteAllTextAsync(fixture.Include.Filename, "[]");
+
+        var mounted = Assert.Single((await fixture.Forms.DescribeAsync()).Value.Namespaces);
+        Assert.Equal(1, mounted.Value.GetProperty("limit").GetInt32());
+        Assert.Empty(mounted.Base!.Value.EnumerateObject());
+        Assert.Empty(mounted.User!.Value.EnumerateObject());
+        Assert.Equal(before.Revision, mounted.Revision);
+
+        await fixture.Include.RefreshAsync();
+        Assert.Empty((await fixture.Forms.DescribeAsync()).Value.Namespaces);
     }
 
     [Fact]
@@ -1604,7 +1642,11 @@ public sealed class ConfigurationEditTests
                                     },
                                 }
                             }));
-                fixture.Include = await ApplicationBoot.MountAsync(fixture.Loader, basePath);
+                var refresh = await ProfileComposition.RefreshAsync(launch);
+                fixture.Include = await ApplicationBoot.MountAsync(
+                    fixture.Loader,
+                    basePath,
+                    ProfileComposition.Flatten(refresh.Layers));
                 await fixture.Loader.WaitAsync();
             });
             fixture.Operations = new(launch, fixture.Include)

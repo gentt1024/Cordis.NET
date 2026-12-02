@@ -11,7 +11,6 @@ public sealed partial class PluginConfigurationOperations
         await ConfigurationTransactionAsync(
             async () =>
             {
-                await ReloadAsync(null);
                 var inputs = await CaptureProfileAsync();
                 var refresh = await ProfileComposition.RefreshAsync(
                     inputs.Launch,
@@ -56,7 +55,8 @@ public sealed partial class PluginConfigurationOperations
                     inherited,
                     entry.Fiber!.Context,
                     include.Loader.ExpressionEvaluator);
-                var effective = entry.Fiber.ValidateConfiguration(interpolated);
+                // The inherited layer uses the declaration alone. Active hooks belong to the mounted configuration.
+                var effective = entry.Fiber.Definition!.ResolveConfig(interpolated);
                 var bindings = entry.Fiber.ProjectConfigurationValues(effective);
                 resolvedBase = SettingsJsonValue(CaptureSettings(entry, policy, bindings).Value);
             }
@@ -157,8 +157,8 @@ public sealed partial class PluginConfigurationOperations
                 : layer)
             .ToArray();
         return Flatten(EntryPatches.Apply(baseRows, ProfileComposition.Flatten(inherited)))
-            .Single(row => row.Id == entry.Options.Id)
-            .Config;
+            .FirstOrDefault(row => row.Id == entry.Options.Id)
+            ?.Config ?? new EntryOptions();
     }
 
     private object? SettingsUser(Entry entry, IReadOnlyList<ConfigurationLayer> layers)

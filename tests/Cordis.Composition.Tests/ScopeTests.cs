@@ -16,6 +16,8 @@ public sealed class ScopeTests
             await using var outer = Scope.Create(ctx, outerKey);
             await using var inner = Scope.Create(outer.Context, innerKey);
             await using var other = Scope.Create(ctx, otherKey);
+            Assert.NotSame(outer.Context.Fiber, other.Context.Fiber);
+            Assert.Same(outer.Context.Fiber.Registration, other.Context.Fiber.Registration);
             Assert.Null(Scope.Of(ctx));
             Assert.Same(innerKey, Scope.Of(inner.Context.Extend()));
             Assert.Null(Scope.ParentOf(innerKey));

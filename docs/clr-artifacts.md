@@ -4,13 +4,38 @@ English | [中文](clr-artifacts.zh.md)
 
 Load complete stable artifacts directly, preserve their shared contracts, and retire them through their owners. Starting another process or collectible AssemblyLoadContext does not require another bundle copy. Dynamic CLR loading requires an ordinary .NET runtime.
 
+## Choose a development Host runtime
+
+Use .NET 11 for a development Host that replaces CLR plugins in process. Reference the same Cordis.NET `net10.0` packages from a `net10.0` or `net11.0` Host. Choose plugins and shared contracts compatible with the Host. Build source plugins with the supported authoring SDK.
+
+On .NET 11, TypeDescriptor can release cached metadata for collectible types. A retained delegate, Type, task or event subscription can still keep a generation alive. After its owners stop, observe the unload request, the weak context and physical shadow deletion separately. A Windows file handle can prevent deletion even after the weak context dies.
+
+For a long-lived development Host, bound the number and total bytes of pending shadows before preparing a replacement. When the budget is exhausted, keep serving the current implementation and report the oldest pending directory and its unload state. Retry cleanup after releasing known owners. An explicitly requested GC during an idle development window can help diagnose retention and incurs process-wide pauses. Physical cleanup has no guaranteed deadline.
+
 ## Run a plugin from its source tree
 
 Use the development version of Cordis.NET.Clr. Place `cordis.plugin.json` next to the entry project. A root containing several projects declares its relative entry `project` in that file. An entry project below the root sets `CordisLocalPluginRoot` to the root. Select one target framework for the entry project.
 
 Run `dotnet build -c Debug` or select the same configuration in your IDE. The completion target collects the SDK runtime files, any external PDB produced by the SDK, the deps file, private dependencies, model and declared Web output. Include other assets with `CordisLocalFile` and a relative `TargetPath`. List required producer targets in `CordisLocalOutputDependsOn` so a failed producer prevents publication. A pure CLR project needs only the .NET SDK.
 
+An unchanged build hashes the SDK-selected inputs and verifies the retained bundle before reusing it. It leaves the completion pointer in place and copies files only for a new content identity. If the retained directory is damaged, stop all consumers of that directory, remove the damaged generation, and rebuild the same configuration to recreate it. The .NET SDK runs completion inside MSBuild. Desktop Visual Studio MSBuild invokes the same completion tool through `dotnet`.
+
 Use `ClrLocalProject.QueryAsync(root, configuration)` to obtain the package ID, entry project and framework without building. Its `ResolveOutput()` verifies the last completed output for that configuration. MSBuild callers can query `CordisGetLocalOutput`. Missing or damaged output produces a diagnostic. Module completion has project scope. A launcher must check the exit status of its entire build before starting. A custom target scheduled after module completion can still fail after the module pointer has advanced.
+
+## Adopt a completed build in a running profile
+
+Give the launch its local route table and the preparation callback:
+
+```csharp
+var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
+{
+    PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync
+};
+```
+
+After a successful `dotnet build` of the same linked project and configuration, call `await session.RefreshAsync()`. Read the result for pending modules and inspect the active entries. A Fiber retains its original `Registration` even after Registry removal, so the session can associate a cleanup error with the implementation that owned it. The refresh checks the selected output and current authorization, stops the affected managed instances, publishes the route, then applies the new composition. If an owned cleanup failed, or publishing routes failed after retirement began, the session reports the error and requires a restart. Once route publication succeeds, an activation error belongs to the new generation. Fix the project, build and refresh again. A foreign live instance or a different source root can require a Host restart. File watching of the profile does not watch every local build output.
+
+Use `ClrModuleResolver.ReplaceAsync` with `Loader.ReplacePluginsAsync` when replacing code explicitly within one CLR bundle. That operation prepares the export group and attempts to restore the prior implementation and raw configuration on activation failure. Arbitrary HMR callbacks for separate bundles have independent results.
 
 ## Register a local source through a running Host
 
@@ -51,13 +76,15 @@ Receipts detect changes at verification points. They are not publisher authentic
 
 An installed profile-owned upgrade prepares and saves the new exact version, then reports `restart-required`. The current process retains its old code route and normal configuration edits still target that implementation. Watched selection can enable or disable it before restart. Restart reads the saved version; a failed startup does not automatically restore the previous version. Same-version repeat installation and replacement of installation-owned packages remain refused.
 
-RemovePackageAsync deselects the package, settles owned Fibers, and removes its profile dependency and resolver reference. Removal queries GetLoadedModulesAsync before changing selection. Direct or foreign Fibers produce `restart-required` with `unmanaged-plugin`. Toolchain wrappers must forward this query and GetRetainedDirectories. If persistence fails after withdrawal, removal can be retried to finish the dependency edit.
+RemovePackageAsync deselects the package, settles owned Fibers, and removes its profile dependency and resolver reference. Before changing selection, GetLoadedModulesAsync uses the registered export names to read the resolver’s loaded imports. A missing or damaged manifest cannot hide an active import. Withdrawal still checks the registered artifact and its receipt. Direct or foreign Fibers produce `restart-required` with `unmanaged-plugin`. Toolchain wrappers must forward this query and GetRetainedDirectories. If persistence fails after withdrawal, removal can be retried to finish the dependency edit.
 
 Reinstallation after removal can load a new dependency closure in the same session. Same-version reuse requires a valid receipt and identical complete prepared content; another valid tree is `package-moved`, and corruption remains a failure. Retained files alone do not permit re-enable. Do not alter an installed tree to force equality.
 
 Logical removal preserves bytes for retained references, delayed loads, Workers and other processes. PackageChange.Residuals reports retained versions, including an old live version and a version waiting for restart. It does not report physical deletion.
 
 ## Delete retained files offline
+
+For local project builds, the workspace owner can remove superseded content directories after all consumers and builds using that output root have stopped. Read the selected configuration’s `current` pointer and keep that generation. A profile withdrawal or an ALC unload observation from one Host cannot establish that a shared directory is idle. The following command applies to installed profile-owned artifacts.
 
 Stop every Host, Worker and other consumer first. Then call `DotnetPluginToolchain.DeleteRetainedArtifactAsync(profileDirectory, name, version)` or use the CLI:
 
@@ -105,3 +132,37 @@ await artifacts.ResumeAsync(affectedRequests);
 CheckApplicationContract is application policy. Read an invocation's result codec ResultSchema for output, with its normal lazy projection/diagnostic behavior. Copy JSON Schema and strings for long-term retention instead of keeping plugins, codecs, delegates or Types.
 
 Admission failure or pre-switch cancellation retires the candidate and keeps old mappings. A switching failure requires checking the existing recovery result: resume affected contracts only after confirmed commit or successful recovery, and retain the original failure. The snippet does not implement that application failure branch. The view closes when admission ends; already captured CLR objects remain valid objects. Factories and schema preparation execute trusted author code and their side effects are outside rollback. Installed-package upgrades still use restart, not this development replacement path.
+
+## Run the CLR replacement example
+
+The [CLR console host](../examples/Probes.Clr/Program.cs) references only the shared contracts and `Cordis.Clr` (with Composition transitively available). It loads the same provider source from two prepared fixture bundles with no static reference to `Probes.Plugin`:
+
+```console
+dotnet build tests/fixtures/ProbeV1/ProbeV1.csproj -c Release
+dotnet build tests/fixtures/ProbeV2/ProbeV2.csproj -c Release
+dotnet run --project examples/Probes.Clr/Probes.Clr.csproj -c Release -- tests/fixtures/ProbeV1/bin/Release/net10.0 tests/fixtures/ProbeV2/bin/Release/net10.0
+```
+
+The host passes its exact contract assembly to `ClrModuleResolver`, loads V1, activates two consumers, replaces V1 with V2, and verifies both consumers reacquire caller-bound views. Exit code zero confirms contribution checks, lifecycle cleanup, and unload requests; collection may remain pending.
+
+## Multiple CLR entries in one author package
+
+Keep the single-entry `assembly` and `entryType` fields in `cordis.plugin.json`. An optional `exports` object declares additional explicit subpaths in that assembly, as in the [independent multi-entry fixture](../tests/fixtures/ClrMultiEntry/Plugin.cs):
+
+```json
+{
+  "assembly": "IndependentMultiEntry.dll",
+  "entryType": "IndependentMultiEntry.First",
+  "exports": {
+    "./second": "IndependentMultiEntry.Second"
+  }
+}
+```
+
+`DotnetPluginToolchain` registers the package root as `nuget:independentmultientry` and the additional entry as `nuget:independentmultientry/second`. Single-entry authors need no empty export table. Module selection and Cordis service `Provide` remain separate operations.
+
+`ClrModuleResolver` loads exports with the same normalized bundle directory in one collectible `AssemblyLoadContext`. `StableDirectory` loads retained files in place; explicit `ShadowCopy` shares one development copy. All entries of a loaded bundle must use the same mode. Aliases of the same assembly/entry type reuse the plugin instance; different entry types retain separate plugins. Removing one resolver lease preserves other exports; the final lease requests bundle unload. Stop the relevant Fibers before removing their resolver mappings.
+
+The resolver shares Core, Clr, and Composition contract assemblies with the host by default. Pass other exact host contract assemblies through `sharedContracts`; private plugin dependencies stay in the bundle. Explicit resolver registrations can also select different main assemblies under one bundle directory: each contributes its dependency resolver, byte-identical copies reuse one dependency, and conflicting binaries for the same dependency name are refused before factory execution (see the [multi-assembly fixture](../tests/fixtures/ClrMultiAssembly/Consumer.cs)).
+
+Replace a bundle containing distinct exports with the dictionary overload of `ClrModuleResolver.ReplaceAsync`, supplying every registered request (including unloaded exports and aliases). Callbacks receive `IReadOnlyList<ModuleReplacement>` (`Previous` and `Replacement`), allowing different imports that shared an old plugin to split into distinct successors. `Entry.Module` tracks the import backing each entry; changing a name mapping does not rewrite it until replacement or re-enablement. Holding a `ResolvedModule` retains its exported plugin, so release caller-owned references before expecting collectible unload.

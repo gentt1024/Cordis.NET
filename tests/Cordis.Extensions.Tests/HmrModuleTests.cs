@@ -752,6 +752,63 @@ public sealed class HmrModuleTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Failed_candidate_recovery_preserves_prior_owners_and_rejects_reentrant_ones(bool reenter)
+    {
+        await using var root = new Context();
+        var starts = 0;
+        var previous = new Plugin<string>
+        {
+            Apply = (_, _) => starts++
+        };
+        var loader = await MountAsync(root, previous, "entry");
+        var primary = new InvalidOperationException("candidate rejected its configuration");
+        Fiber? reentered = null;
+        Plugin<string> candidate = null!;
+        candidate = new()
+        {
+            Apply = (ctx, value) =>
+            {
+                if (value != "entry")
+                    return;
+                if (reenter)
+                    ctx.Effect(() => (Action)(() => reentered = root.Plugin(candidate, "reentered")));
+                throw primary;
+            }
+        };
+
+        Fiber independent = null!;
+        await root.RunAsync(ctx =>
+        {
+            independent = ctx.Plugin(candidate, "independent");
+            return Task.CompletedTask;
+        });
+        await independent.WaitAsync();
+        Assert.Same(
+            primary,
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                loader.ReplacePluginAsync(previous, candidate)));
+        var failure = PluginReplacementFailure.FromException(primary)!;
+        Assert.Equal(PluginReplacementPhase.Activation, failure.Phase);
+        Assert.Equal(FiberState.Active, independent.State);
+        if (reenter)
+        {
+            Assert.Equal(PluginRecoveryState.NotAttempted, failure.Recovery);
+            Assert.Single(failure.CleanupErrors);
+            await reentered!.WaitAsync();
+            Assert.Equal(FiberState.Active, reentered.State);
+            Assert.Equal(1, starts);
+        }
+        else
+        {
+            Assert.Equal(PluginRecoveryState.Succeeded, failure.Recovery);
+            Assert.Empty(failure.CleanupErrors);
+            Assert.Equal(2, starts);
+        }
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

@@ -9,7 +9,7 @@ Validate configuration, run an ordinary CLR application and manage plugins throu
 Use the .NET 10 SDK and matching .NET and ASP.NET Core runtimes. Install the published preview:
 
 ```console
-dotnet tool install --global Cordis.NET.Tool --version 0.2.1-alpha.4
+dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.1
 ```
 
 For source development, run `dotnet run --project tools/Cordis.Cli -- <command-and-arguments>` from the repository root with its pinned SDK. See [release and source status](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.md#current-support-and-release-status) for unpublished fixes.
@@ -57,6 +57,8 @@ cordis run artifacts/cli-profile --source artifacts/managed-feed --url http://12
 ```
 
 Keep this Host running. A second process cannot own the same profile. Offline package edits use the profile manifest writer lock. Physical deletion of retained files requires all consumers to stop. This route loads CLR code on an ordinary runtime; static AOT applications use the libraries and republish code changes.
+
+When the application requests exit, the CLI keeps the first code and waits for the active profile to dispose. On platforms with POSIX signals, an initial SIGINT selects 130 and SIGTERM selects 0, including during startup. A second process interrupt during cleanup exits immediately. The five-second grace starts at the first exit request. A plugin whose Apply waits for its own cleanup cannot finish cooperatively; the deadline then terminates the process. Embedding applications own their Host process lifetime.
 
 ## Inspect, install and remove plugins
 

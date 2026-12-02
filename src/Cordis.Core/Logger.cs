@@ -16,15 +16,11 @@ public enum LogLevel
     /// </summary>
     Error = 0,
 
-    /// <summary>
-    /// Gets the info value.
-    /// </summary>
-    Info = 1,
+    /// <summary>Warnings and errors.</summary>
+    Warn = 1,
 
-    /// <summary>
-    /// Gets the warn value.
-    /// </summary>
-    Warn = 2,
+    /// <summary>Informational messages, warnings and errors.</summary>
+    Info = 2,
 
     /// <summary>
     /// Gets the debug value.
@@ -54,14 +50,7 @@ public sealed record LogMessage(
 /// </summary>
 public interface ILogExporter
 {
-    /// <summary>
-    /// Gets the level value.
-    /// </summary>
-    int Level => (int)LogLevel.Info;
-
-    /// <summary>
-    /// Gets the levels value.
-    /// </summary>
+    /// <summary>Maximum severities by logger name, with an optional "default" for other names.</summary>
     IReadOnlyDictionary<string, int>? Levels => null;
 
     /// <summary>
@@ -70,17 +59,22 @@ public interface ILogExporter
     void Export(LogMessage message);
 }
 
-/// <summary>
-/// Represents the delegate log exporter component.
-/// </summary>
-/// <param name="export">The export value.</param>
-/// <param name="level">The level value.</param>
-public sealed class DelegateLogExporter(Action<LogMessage> export, int level = 1) : ILogExporter
+/// <summary>Forward structured messages to a delegate.</summary>
+/// <param name="export">Receives messages allowed by the logger threshold.</param>
+public sealed class DelegateLogExporter(Action<LogMessage> export) : ILogExporter
 {
-    /// <summary>
-    /// Gets the level value.
-    /// </summary>
-    public int Level => level;
+    /// <summary>Forward messages up to the supplied exporter threshold.</summary>
+    public DelegateLogExporter(Action<LogMessage> export, int level) : this(export) =>
+        Levels = new Dictionary<string, int>
+        {
+            ["default"] = level
+        };
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, int>? Levels
+    {
+        get;
+    }
 
     /// <summary>
     /// Performs the export operation.
@@ -241,20 +235,21 @@ public sealed class Logger(Context context, string name, int? level = null)
             severity,
             args,
             new((context.ShadowProvider ?? context).Fiber));
-        if ((level ?? 1) >= (int)severity)
+        if ((level ?? (int)LogLevel.Info) >= (int)severity)
         {
             runtime.LogBuffer.Add(message);
-            if (runtime.LogBuffer.Count > runtime.BufferSize)
-                runtime.LogBuffer.RemoveAt(0);
+            int overflow = runtime.LogBuffer.Count - Math.Max(0, runtime.BufferSize);
+            if (overflow > 0)
+                runtime.LogBuffer.RemoveRange(0, overflow);
         }
 
-        foreach (var exporter in runtime.Exporters.Values.ToArray())
+        foreach (var exporter in runtime.RegisteredExporters())
         {
             int threshold = exporter.Levels is { } levels && levels.TryGetValue(Name, out var namedLevel)
                 ? namedLevel
                 : exporter.Levels is { } defaults && defaults.TryGetValue("default", out var defaultLevel)
                     ? defaultLevel
-                    : level ?? exporter.Level;
+                    : level ?? (int)LogLevel.Info;
             if (threshold >= (int)severity)
                 exporter.Export(message);
         }

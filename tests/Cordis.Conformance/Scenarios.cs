@@ -433,16 +433,16 @@ public static partial class Scenarios
             await fiber.WaitAsync();
             Throws<ConfigurationValidationException>(() => fiber.Update("bad"));
             Equal("good", (string)fiber.Config!);
-            Equal("bad", (string)fiber.RawConfig!);
+            Equal("good", (string)fiber.RawConfig!);
             Equal(FiberState.Active, fiber.State);
             log.Add("invalid-update-preserves-active-config");
-            await ThrowsAsync<ConfigurationValidationException>(fiber.RestartAsync);
-            Equal(FiberState.Failed, fiber.State);
-            log.Add("restart-uses-raw-config");
+            await fiber.RestartAsync();
+            Equal(FiberState.Active, fiber.State);
+            log.Add("restart-uses-last-accepted-raw-config");
             fiber.Update("good");
             await fiber.WaitAsync();
             Equal(FiberState.Active, fiber.State);
-            log.Add("recovered");
+            log.Add("updated");
         });
 
     private static Task<string[]> MultipleDependencies() =>

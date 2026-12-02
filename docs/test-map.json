@@ -12,10 +12,10 @@
   },
   "countsByDisposition": {
     "adapted-assertions-verified": 31,
-    "adapted-passed": 135,
-    "adapted-test-passed": 156,
+    "adapted-passed": 134,
+    "adapted-test-passed": 155,
     "application-specific": 170,
-    "partial": 2,
+    "partial": 4,
     "partial-platform-adaptation": 47,
     "platform-adaptation-verified": 2,
     "platform-boundary": 8,
@@ -23,8 +23,8 @@
     "platform-specific": 76
   },
   "countsByAssertionReview": {
-    "not-complete": 309,
-    "not-recorded": 287,
+    "not-complete": 311,
+    "not-recorded": 285,
     "reviewed-complete": 35
   },
   "meaning": "Scope dispositions and assertion correspondence are separate. A null dotnetOriginalAssertionSetClaim means the adaptation may pass but no complete source setup/helper/assertion review is recorded; it is not a negative equivalence finding.",
@@ -974,24 +974,17 @@
         "expect(fiber.state).to.equal(FiberState.LOADING)",
         "expect(fiber.state).to.equal(FiberState.ACTIVE)"
       ],
-      "dotnet": [
-        "Cordis.Core.Tests.UpstreamTests.InertiaSerializesLoadAndUnload(scenario: 2)"
-      ],
+      "dotnet": [],
       "platform": "Windows x64 .NET 10; same portable code used by JIT/AOT",
-      "status": "adapted-test-passed",
-      "evidence": [
-        "verification/publication-readiness/windows/test-map-evidence.json",
-        "verification/publication-readiness/linux/test-map-evidence.json"
-      ],
+      "status": "partial",
+      "evidence": [],
       "sourceFile": "packages/core/tests/fiber.spec.ts",
       "sourceTitle": "Fiber / inertia lock 2",
-      "adaptation": "Context.RunAsync models one synchronous execution turn; controlled TaskCompletionSource signals replace fake timers. Explicit delegates replace JS function/class syntax. EffectHandle.Ready replaces the awaitable disposer, and DisposeAsync replaces invoking it; structural owner joining remains separately tested. The test releases its load and cleanup barriers in finally if an assertion fails, while preserving their normal release points.",
+      "adaptation": "The historical source asserts ACTIVE at the first load's completion. With binding identity from DSH candidate 9c2670d the old activation unloads before its replacement becomes active. The separate native test Reprovision_during_load_retires_the_candidate_binding_before_reactivation exercises this candidate behavior. Its result supplies no pass for the historical assertion.",
       "mappingSource": "tests/Cordis.Core.Tests/upstream-map.json",
-      "componentEvidence": [
-        "tests/Cordis.Core.Tests/TestResults/core-tests.trx"
-      ],
-      "assertionReviewStatus": "not-recorded",
-      "dotnetOriginalAssertionSetClaim": null
+      "componentEvidence": [],
+      "assertionReviewStatus": "not-complete",
+      "dotnetOriginalAssertionSetClaim": false
     },
     {
       "id": "U-c318bd003f44b1fa",
@@ -10036,7 +10029,7 @@
         "commit": "687f282e8625c6b8d11ff58211a90524be2e4317",
         "source": "packages/boot/app-boot/tests/profile-resolution.spec.ts",
         "scope": "S4 Profile successor publication",
-        "evidence": "docs/validation.md#candidate-profile-and-package-reinstall-2026-10-22"
+        "evidence": "docs/archive/2026-10-validation-log.md#candidate-profile-and-package-reinstall-2026-10-22"
       },
       "mappingSource": "tests/Cordis.Composition.Tests/deployment-upstream-map.json",
       "componentEvidence": [
@@ -13135,22 +13128,15 @@
       "line": 379,
       "kind": "original-test",
       "keyAssertions": [],
-      "dotnet": [
-        "tests/Cordis.Composition.Tests/ReconciliationOriginalTests.cs::InFlightFailureDuringRemovalIsReported"
-      ],
+      "dotnet": [],
       "platform": "JIT and static AOT data path; explicit CLR module/bundle mappings replace Node resolution",
-      "status": "adapted-passed",
-      "evidence": [
-        "verification/publication-readiness/windows/test-map-evidence.json",
-        "verification/publication-readiness/linux/test-map-evidence.json"
-      ],
-      "note": "Original operations and key assertions adapted to explicit static plugin mappings; diagnostics use configurable bin label and platform newline normalization. No timed sleeps.",
+      "status": "partial",
+      "evidence": [],
+      "note": "The origin expected reconciliation to reject. DSH candidate 9c2670d instead logs the superseded activation failure and completes removal. The native SupersededActivationIsReportedWithoutFailingRemoval test covers the candidate behavior.",
       "mappingSource": "tests/Cordis.Composition.Tests/upstream-map.json",
-      "componentEvidence": [
-        "dotnet test tests/Cordis.Composition.Tests/Cordis.Composition.Tests.csproj -c Release --filter FullyQualifiedName~ReconciliationOriginalTests"
-      ],
-      "assertionReviewStatus": "not-recorded",
-      "dotnetOriginalAssertionSetClaim": null
+      "componentEvidence": [],
+      "assertionReviewStatus": "not-complete",
+      "dotnetOriginalAssertionSetClaim": false
     },
     {
       "id": "U-a7fd6e5db8b39613",

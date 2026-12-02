@@ -61,6 +61,8 @@ export interface ClientModulesOptions {
   readonly staticModules?: ClientModuleCreateOptions['staticModules']
   /** Fetch and register a classic factory script before resolving. Uses the upstream script transport when omitted. */
   readonly loadBundle?: ClientModuleCreateOptions['loadBundle']
+  /** Map document-relative package image references for a carrier mounted at a different base path. */
+  readonly resolveAsset?: ClientModuleCreateOptions['resolveAsset']
   /** Install application-owned services through the same Context before entries activate. */
   readonly configure?: (context: cordis.Context) => void | Promise<void>
 }
@@ -72,18 +74,17 @@ function graphOf(wire: unknown, baseUrl?: string): WebBootGraph {
     id: row.id, url: row.url, rev: row.rev, inject: row.inject, external: row.external,
     immediately: manifest.plugins.find(plugin => plugin.id === row.id)?.immediately ?? false,
   }))
-  for (const row of entries) {
-    const base = new URL(baseUrl ?? location.href)
-    const url = new URL(row.url, base)
+  // parseBootManifest verified the batch descriptors and every entry's membership.
+  const batches = (wire as Pick<WebBootGraph, 'batches'>).batches.map(row => ({ ...row, entries: [...row.entries] }))
+  const base = new URL(baseUrl ?? location.href)
+  for (const resource of [...entries, ...batches]) {
+    const url = new URL(resource.url, base)
     if (url.origin !== (globalThis.location?.origin ?? base.origin) || !['http:', 'https:'].includes(url.protocol)
-      || url.searchParams.get('rev') !== row.rev) {
-      throw new Error(`client-modules: ${row.id} requires a same-origin revisioned script`)
+      || url.searchParams.get('rev') !== resource.rev) {
+      throw new Error('client-modules: expected a same-origin revisioned script: ' + resource.url)
     }
   }
-  // One-resource initial batches keep the consumer independent of Host batching choices.
-  return { rev: manifest.rev, ...(manifest.release === undefined ? {} : { release: manifest.release }), entries, batches: entries.map(row => ({
-    phase: 'application', url: row.url, rev: row.rev, entries: [row.id],
-  })) }
+  return { rev: manifest.rev, ...(manifest.release === undefined ? {} : { release: manifest.release }), entries, batches }
 }
 
 function changedClosure(previous: WebBootGraph, next: WebBootGraph): Set<string> {
@@ -98,7 +99,7 @@ function changedClosure(previous: WebBootGraph, next: WebBootGraph): Set<string>
     changed = false
     for (const row of previous.entries) {
       if (affected.has(row.id)) continue
-      if ([...row.inject ?? [], ...row.external ?? []].some(request => affected.has(stripClientSuffix(request)))) {
+      if ((row.external ?? []).some(request => affected.has(stripClientSuffix(request)))) {
         affected.add(row.id)
         changed = true
       }
@@ -122,7 +123,7 @@ function registrationFacade(): ClientModuleLoaderTarget {
   }
 }
 
-function moduleSystem(graph: WebBootGraph, facade: ClientModuleLoaderTarget, options: Pick<ClientModulesOptions, 'staticModules' | 'loadBundle'>) {
+function moduleSystem(graph: WebBootGraph, facade: ClientModuleLoaderTarget, options: Pick<ClientModulesOptions, 'staticModules' | 'loadBundle' | 'resolveAsset'>) {
   return new ClientModuleSystem({
     manifest: parseBootManifest(graph), registrationTarget: facade,
     bootstrapModule: { id: '@cordis-net/client-modules', exports: {
@@ -134,11 +135,12 @@ function moduleSystem(graph: WebBootGraph, facade: ClientModuleLoaderTarget, opt
       ...options.staticModules,
     },
     ...(options.loadBundle === undefined ? {} : { loadBundle: options.loadBundle }),
+    ...(options.resolveAsset === undefined ? {} : { resolveAsset: options.resolveAsset }),
   })
 }
 
 /** Inspect one trusted factory or shell module using the same SDK modules and graph as client boot. */
-export interface ClientModuleInspectionOptions<Native = never> extends Pick<ClientModulesOptions, 'graph' | 'staticModules'> {
+export interface ClientModuleInspectionOptions<Native = never> extends Pick<ClientModulesOptions, 'graph' | 'staticModules' | 'resolveAsset'> {
   /** Optional declaration tooling for upstream native Schemastery Config exports. */
   readonly nativeConfigProjection?: ClientNativeConfigProjection<Native>
   readonly specifier: string
@@ -160,6 +162,7 @@ export async function inspectClientModule<Native = never>(options: ClientModuleI
   const facade = registrationFacade()
   const modules = moduleSystem(graph, facade, {
     staticModules: options.staticModules,
+    resolveAsset: options.resolveAsset,
     loadBundle: url => options.loadBundle(new URL(url, options.baseUrl).href, facade.load),
   })
   const exports = await modules.import(options.specifier)

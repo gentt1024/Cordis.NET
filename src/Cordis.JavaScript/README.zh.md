@@ -6,15 +6,17 @@
 
 ## 安装
 
-使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。
+使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装预览版（`0.2.2-alpha.1`）：
 
 ```console
-dotnet add package Cordis.NET.JavaScript --version 0.2.1-alpha.4
+dotnet add package Cordis.NET.JavaScript --version 0.2.2-alpha.1
 ```
+
+本版采用 DSH `0.2.2-rc.5` / Cordis `4.1.0`。升级请参阅[版本迁移说明](../../docs/compatibility.zh.md)。
 
 ## 按任务使用
 
-向 Loader、ApplicationBoot 或 ProfileSession 传入 `new JintExpressionEvaluator()`。没有 evaluator 时，原始 `!!js` 表达式会明确失败。接线见[配置表达式说明（英文）](https://github.com/gentt1024/Cordis.NET/blob/main/docs/usage.md)。
+向 `Loader`、`ApplicationBoot` 或 `ProfileSession` 传入 `new JintExpressionEvaluator()`。没有 evaluator 时，原始 `!!js` 表达式会明确失败。`ApplicationBoot.BootAsync` 会提供 DSH Home 路径服务，`BootGenericAsync` 不会；`ProfileSession` 使用其启动配置中的 Home。详见[启动与配置应用](https://github.com/gentt1024/Cordis.NET/blob/main/docs/plugin-authoring.zh.md#启动与配置应用)。
 
 求值器通过当前 Context 提供 CLR 视图与函数，不提供 Node 模块或 Node 全局对象，求值不需要安装 Node。
 

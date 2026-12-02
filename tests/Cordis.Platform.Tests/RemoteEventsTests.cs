@@ -123,7 +123,7 @@ public sealed class RemoteEventsTests
                     ctx,
                     [ApprovalEventTypert.Forward(agent => new(agent.Context, agent.Id))]),
                 new("test-home"));
-            connection = new(ctx, gateway);
+            connection = new(ctx, gateway, new(TypertPrincipal.Owner));
             return Task.CompletedTask;
         });
         var replyStarted = Signal();

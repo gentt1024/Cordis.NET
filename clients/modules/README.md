@@ -9,12 +9,22 @@ Load browser plugin factories, reconcile entries and manage their Cordis effects
 Install the published archive for package imports and declarations:
 
 ```console
-npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.1-alpha.4/cordis-net-client-modules-0.2.1-alpha.4.tgz
+npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.1/cordis-net-client-modules-0.2.2-alpha.1.tgz
 ```
 
-For direct browser loading, serve the complete built runtime directory at a same-origin path such as `/client-runtime`. Keep its modules, declarations and `LICENSES.txt` together. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) shows native Host artifact mapping. Runtime and author-tool archives have separate roles and are both on the [matching release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4).
+For direct browser loading, serve the complete built runtime directory at a same-origin path such as `/client-runtime`. Keep its modules, declarations and `LICENSES.txt` together. [ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md) shows native Host artifact mapping. Runtime and author-tool archives for the preview (`0.2.2-alpha.1`) are on the [matching release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1).
 
-The SDK build resolves public Core, Cosmokit, Loader, Slots and Connection packages from its npm lock. Serve the entire runtime directory, including the shared `shared-*.mjs` chunks. The shell module table gives plugins the same Context, Service and Slots objects as the host page. The retained modules sources record the Git baseline and file hashes for two fixes, explicit recovery after failed activation and stable release admission during reentrant notification.
+In Cordis.NET `0.2.2-alpha.1`, the SDK uses the DSH `0.2.2-rc.5` client packages with Cordis `4.1.0`, Loader `1.1.0`, and Cosmokit `1.9.0` (including `ClientModuleRegistry`, `MapClientModuleAssets`, and `require.asset` below). Serve the entire runtime directory, including its shared `shared-*.mjs` chunks. Plugins receive the same Context, Service and Slots objects as the host page. Browser boot supplies its module resolver before importing entries. Node filesystem resolution is available only in a Node host.
+
+The npm lock identifies the published packages. The source record lists the Git revision and hashes for each file retained from upstream. Five match the upstream source exactly. The two adapted files preserve recovery after failed activation and the release decision when a subscriber reenters during notification. [Source provenance](vendor/provenance.json)
+
+## Select modules and serve package images
+
+A Host can construct `ClientModuleRegistry` in its owning Cordis Context with its existing Loader and deployment resolver. Pass `_ => Task.FromResult(registry.Current)` to the `clientModules` argument of `CordisManagement`. In the owning Context, subscribe to `registry.Changed` and emit `client-modules/changed` so connected pages read the published graph. Loader entry changes reconcile the selected sources. When a producer finishes writing a selected package's browser artifact, call `RebuiltAsync(packageName)`. An identical rebuild sends no notification. [Runnable Host and browser](https://github.com/gentt1024/Cordis.NET/tree/main/tests/fixtures/ClientReleaseBrowser)
+
+Entries in included trees retain their own source base. Several entries selecting the same source contribute one row. A healthy sibling can update if another source fails. An ordering failure preserves the last complete graph and its captured scripts. Withdrawing a source revokes its live image route even if graph ordering fails. Hosts with an explicit browser roster can continue to use `ClientModuleCatalog.CaptureAsync`.
+
+`CordisManagement.MapClientModuleAssets(endpoints)` opts a Host into authorized GET and HEAD requests at `/plugins/<package>/assets/<path>`. A package must export `"./assets/*": "./lib/assets/*"` and ship its referenced files with content revisions in their names. PNG, JPEG, WebP and SVG are supported. The SDK preserves declared initial batches and exposes the upstream factory's `require.asset(reference)`. Its default returns the document-relative reference. A carrier under a different base path can supply `resolveAsset` to `bootClientModules` or `inspectClientModule`. The bundled author tool continues to inline its SVG, PNG and WebP imports.
 
 ## Build a plugin for the Loader
 
@@ -43,7 +53,7 @@ management.subscribe(event => renderProgress(event))
 
 Use the generated `/management` module for plugin/package operations. Installation sends the inspection's `contentHash` as `inspectedHash` and a caller-owned `requestId`. After losing a response, query that generation's active `waitForInstall`; null means unknown. The fetch carrier supplies authentication and `If-Cordis-Generation`. Raw configuration mutations require the connected generation and are never replayed. `ManagementHttpError` is a known HTTP refusal; `ManagementOutcomeUnknown` means the mutation outcome is unknown.
 
-Use the generated Settings module for live forms with numeric revisions, optional expected revisions and secret-presence sidecars. Full configuration retains its separate hash fence. See [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.md) and the [management contract](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management-remote-migration.md).
+Use the generated Settings module for live forms with numeric revisions, optional expected revisions and secret-presence sidecars. Full configuration retains its separate hash fence. See [Settings](https://github.com/gentt1024/Cordis.NET/blob/main/docs/settings.md) and the [management contract](https://github.com/gentt1024/Cordis.NET/blob/main/docs/management.md).
 
 ## Supply modules and UI contributions
 

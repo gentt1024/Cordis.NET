@@ -20,7 +20,7 @@ public sealed class ProfileSession : IAsyncDisposable
     private readonly string[] profilePaths;
     private string? successfulProfileInputs;
     private string? appliedRootJson;
-    private Exception? retirementFailure;
+    private Exception? transitionFailure;
     private bool disposed;
 
     private static StringComparer PathComparer =>
@@ -51,7 +51,11 @@ public sealed class ProfileSession : IAsyncDisposable
         acceptedLocal = new(launch.LocalBundles ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         packages = (resolver as DeploymentModuleResolver)?.Packages;
         this.refreshDeployment = refreshDeployment;
-        if (refreshDeployment is not null && packages is null)
+        if (launch.PreparePackageRoutesAsync is not null && launch.RefreshPackageRoutesAsync is not null)
+            throw new ArgumentException("Select one package route adapter.", nameof(launch));
+        if (launch.CreateDeploymentGenerationAsync is not null && refreshDeployment is not null)
+            throw new ArgumentException("Select one deployment generation factory.", nameof(launch));
+        if ((refreshDeployment is not null || launch.CreateDeploymentGenerationAsync is not null) && packages is null)
             throw new ArgumentException(
                 "A deployment refresh requires a DeploymentModuleResolver.",
                 nameof(refreshDeployment));
@@ -200,9 +204,25 @@ public sealed class ProfileSession : IAsyncDisposable
         {
             var inputs = await session.ProfileInputSnapshotAsync();
             var manifest = PackageManifest.Read(Path.Combine(session.launch.Profile.Directory, "package.json"));
-            if (session.launch.RefreshPackageRoutesAsync is { } prepareRoutes)
+            if (session.launch.PreparePackageRoutesAsync is not null ||
+                session.launch.RefreshPackageRoutesAsync is not null)
             {
-                await prepareRoutes(manifest);
+                if (session.launch.PreparePackageRoutesAsync is { } prepareRoutes)
+                {
+                    var routes = await prepareRoutes(manifest);
+                    if (routes.Any(route => route.Loaded.Count != 0))
+                        throw new InvalidOperationException(
+                            "A new profile session cannot retire modules loaded by another owner.");
+                    foreach (var route in routes)
+                    {
+                        if (route.VerifyAsync is { } verify)
+                            await verify();
+                        await route.PublishAsync();
+                    }
+                }
+                else
+                    await session.launch.RefreshPackageRoutesAsync!(manifest);
+
                 session.acceptedLocal = new(
                     launch.LocalBundles ?? new Dictionary<string, string>(),
                     StringComparer.Ordinal);
@@ -292,6 +312,7 @@ public sealed class ProfileSession : IAsyncDisposable
     /// <summary>Serialize an explicit refresh with automatic configuration and code reloads.</summary>
     public async Task<ProfileReloadResult> RefreshAsync()
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         var result = new ProfileReloadResult([], []);
         await queue.RunExclusiveAsync(async () => result = await RefreshCoreAsync());
         return result;
@@ -302,13 +323,12 @@ public sealed class ProfileSession : IAsyncDisposable
         ProfileCandidate? candidate = null,
         string? watchPath = null)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
         try
         {
-            if (retirementFailure is not null)
+            if (transitionFailure is not null)
                 throw new InvalidOperationException(
-                    "A previous profile retirement did not complete; a host restart is required before retrying.",
-                    retirementFailure);
+                    "A previous profile transition did not complete; a host restart is required before retrying.",
+                    transitionFailure);
             var priorEntries = new Dictionary<string, EntrySnapshot>(StringComparer.Ordinal);
             await Context.RunAsync(_ =>
             {
@@ -327,33 +347,73 @@ public sealed class ProfileSession : IAsyncDisposable
             var inputs = await ProfileInputSnapshotAsync();
             var manifest = PackageManifest.Read(Path.Combine(launch.Profile.Directory, "package.json"));
             var selectionChanged = !manifest.Bundles.SequenceEqual(SelectedBundles);
-            if (launch.RefreshPackageRoutesAsync is { } prepareRoutes &&
-                (watchPath is null || !PathComparer.Equals(watchPath, HmrCoordinator.CanonicalPath(profilePaths[0])) ||
-                    selectionChanged))
+            IReadOnlyList<ProfilePackageRouteChange> changes = [];
+            List<PendingProfileModule> pending = [];
+            var staleEntries = new HashSet<Entry>();
+            var inspectRoutes = watchPath is null ||
+                !PathComparer.Equals(watchPath, HmrCoordinator.CanonicalPath(profilePaths[0])) || selectionChanged;
+            if (inspectRoutes)
             {
-                var candidateMappings = candidate is null ? null : MappingSnapshot();
                 try
                 {
-                    await prepareRoutes(manifest);
+                    if (launch.PreparePackageRoutesAsync is { } prepare)
+                    {
+                        var planned = await prepare(manifest);
+                        changes = await OwnedRouteChangesAsync(planned, staleEntries, pending);
+                    }
+                    else if (launch.RefreshPackageRoutesAsync is { } legacy)
+                    {
+                        var before = candidate is null ? null : MappingSnapshot();
+                        await legacy(manifest);
+                        if (before is not null && before != MappingSnapshot())
+                            return await RequestRestartAsync("package-moved");
+                    }
                 }
                 catch (DeploymentRestartRequiredException error)
                 {
                     return await RequestRestartAsync(error.Reason);
                 }
-
-                if (candidateMappings is not null && candidateMappings != MappingSnapshot())
-                    return await RequestRestartAsync("package-moved");
             }
 
-            if (candidate is null && selectionChanged && ConfigurationOperations.AdmitProfileAsync is not null)
-                candidate = await ConfigurationOperations.AdmitSavedProfileAsync(manifest);
+            var selected = new Dictionary<string, string>(
+                launch.LocalBundles ?? new Dictionary<string, string>(),
+                StringComparer.Ordinal);
+            foreach (var change in changes)
+                selected[change.Name] = change.Directory;
+            var admit = selectionChanged && ConfigurationOperations.AdmitProfileAsync is not null;
             var captured = candidate;
-            if (captured is null && launch.PrepareApplyAsync is not null)
+            if (changes.Count > 0)
+            {
+                var prepared = await ConfigurationOperations.PrepareSavedProfileAsync(
+                    manifest,
+                    selected,
+                    candidate is null && ConfigurationOperations.AdmitProfileAsync is not null);
+                if (candidate is not null)
+                {
+                    var approved = candidate.Composition;
+                    var proposed = prepared.Composition;
+                    if (candidate.ConfigurationJson != prepared.ConfigurationJson ||
+                        !approved
+                            .Layers.Select(layer => layer.Source)
+                            .SequenceEqual(proposed.Layers.Select(layer => layer.Source)) ||
+                        !approved.CurrentBundles.SequenceEqual(proposed.CurrentBundles) ||
+                        !approved.SelectedBundles.SequenceEqual(proposed.SelectedBundles) ||
+                        !approved.SkippedBundles.SequenceEqual(proposed.SkippedBundles))
+                        throw new InvalidOperationException(
+                            "The package routes changed after profile admission. Refresh the saved profile.");
+                }
+
+                captured = candidate ?? prepared;
+            }
+            else if (captured is null && admit)
+                captured = await ConfigurationOperations.AdmitSavedProfileAsync(manifest);
+            else if (captured is null && launch.PrepareApplyAsync is not null)
                 captured = await ConfigurationOperations.CaptureSavedProfileAsync(manifest);
-            var mappings = MappingSnapshot();
+
+            var mappings = MappingSnapshot(selected);
             var refresh = captured?.Composition ?? await ProfileComposition.RefreshAsync(launch, manifest);
             var patches = ProfileComposition.Flatten(refresh.Layers);
-            var configurationChanged = candidate is not null ||
+            var configurationChanged = changes.Count > 0 || candidate is not null ||
                 captured is not null && appliedRootJson != captured.ConfigurationJson ||
                 inputs != successfulProfileInputs ||
                 mappings != successfulMappings ||
@@ -363,14 +423,20 @@ public sealed class ProfileSession : IAsyncDisposable
                 requiredEntries.UnionWith(editedEntries);
             requiredEntries.UnionWith(NewBundleRequiredIds(refresh));
             DeploymentGeneration? successor = null;
-            var deploymentChanged = false;
-            if (refreshDeployment is not null)
+            var deploymentChanged = changes.Count > 0;
+            if (refreshDeployment is not null || launch.CreateDeploymentGenerationAsync is not null)
             {
                 try
                 {
-                    successor = await refreshDeployment();
-                    packages!.ValidateReplacement(successor);
-                    deploymentChanged = !SameGeneration(packages.Generation, successor);
+                    successor = launch.CreateDeploymentGenerationAsync is { } create
+                        ? await create(selected)
+                        : await refreshDeployment!();
+                    if (changes.Any(change => successor.LocalPackages.TryGetValue(change.Name, out var target)
+                            ? !PathComparer.Equals(target, change.Directory)
+                            : packages!.Generation.LocalPackages.ContainsKey(change.Name)))
+                        return await RequestRestartAsync("package-moved");
+                    packages!.ValidateReplacement(successor, changes);
+                    deploymentChanged |= !SameGeneration(packages.Generation, successor);
                     configurationChanged |= deploymentChanged;
                 }
                 catch (DeploymentRestartRequiredException error)
@@ -382,7 +448,8 @@ public sealed class ProfileSession : IAsyncDisposable
                 return await RequestRestartAsync(reason);
 
             if (captured is not null && launch.PrepareApplyAsync is not null && watchPath is not null &&
-                !configurationChanged && priorFailures.Count == 0 && !RequiresRestart && LastError is null)
+                !configurationChanged && priorFailures.Count == 0 && pending.Count == 0 && !RequiresRestart &&
+                LastError is null)
             {
                 var changedInclude = false;
                 foreach (var include in await IncludesAsync())
@@ -405,7 +472,19 @@ public sealed class ProfileSession : IAsyncDisposable
                 launch.PrepareApplyAsync,
                 new(ProfileApplyKind.Configuration, captured, watchPath is null ? [] : [watchPath]),
                 Report);
-            if (successor is not null)
+            if (changes.Count > 0)
+            {
+                foreach (var change in changes)
+                    if (change.VerifyAsync is { } verify)
+                        await verify();
+                // A prepare hook may have imported an old export or registered it outside the Loader.
+                staleEntries.Clear();
+                if ((await OwnedRouteChangesAsync(changes, staleEntries, pending)).Count != changes.Count)
+                    throw new InvalidOperationException(
+                        "Module ownership changed during profile preparation. Refresh the saved profile.");
+            }
+
+            if (successor is not null || changes.Count > 0)
             {
                 var basis = captured is null
                     ? ConfigurationFile.ParseEntries(
@@ -415,17 +494,53 @@ public sealed class ProfileSession : IAsyncDisposable
                 var rows = captured is null ? EntryPatches.Apply(basis, patches) : basis;
                 var stopped = new List<StoppedRow>();
                 var cleanupFailed = false;
+                var cannotRestoreOldRoutes = false;
                 try
                 {
+                    if (changes.Count > 0)
+                        await RetireProfileModulesAsync(changes, () => cannotRestoreOldRoutes = true);
                     await StopDroppedRowsAsync(rows, stopped, () => cleanupFailed = true);
-                    packages!.Replace(successor);
+                    if (changes.Count > 0)
+                    {
+                        // Cleanup can register the old callback again under a new owner.
+                        // Leave that registration intact and keep the old route for restart.
+                        await Context.RunAsync(ctx =>
+                        {
+                            foreach (var change in changes)
+                                if (change.Loaded.Any(module => ctx.Registry.Has(module.Plugin)))
+                                {
+                                    cannotRestoreOldRoutes = true;
+                                    throw new InvalidOperationException(
+                                        $"An implementation of {change.Name} was registered again during retirement.");
+                                }
+
+                            return Task.CompletedTask;
+                        });
+                        if (successor is not null)
+                            packages!.ValidateReplacement(successor, changes);
+                    }
+
+                    foreach (var change in changes)
+                    {
+                        // Publication belongs to the adapter and can fail after changing some exports.
+                        cannotRestoreOldRoutes = true;
+                        await change.PublishAsync();
+                        acceptedLocal[change.Name] = change.Directory;
+                    }
+
+                    if (successor is not null)
+                        packages!.Replace(successor, changes);
                 }
                 catch (Exception error)
                 {
-                    if (cleanupFailed)
-                        retirementFailure = error;
-                    else
-                        await RestoreRowsAsync(stopped);
+                    if (cleanupFailed || cannotRestoreOldRoutes)
+                    {
+                        RequiresRestart = true;
+                        transitionFailure = error;
+                        throw;
+                    }
+
+                    await RestoreRowsAsync(stopped);
                     if (error is DeploymentRestartRequiredException restart)
                         return await RequestRestartAsync(restart.Reason, scope);
                     throw;
@@ -436,7 +551,7 @@ public sealed class ProfileSession : IAsyncDisposable
             {
                 _ = captured is null
                     ? await ApplicationBoot.ReconcileAsync(Include, patches, requiredEntries)
-                    : await ApplicationBoot.ReconcileAsync(Include, captured, requiredEntries);
+                    : await ApplicationBoot.ReconcileAsync(Include, captured, requiredEntries, staleEntries);
                 await AcceptBundlesAsync(refresh);
                 successfulProfileInputs = candidate is null || scope is not null ? inputs : null;
                 successfulMappings = mappings;
@@ -463,7 +578,7 @@ public sealed class ProfileSession : IAsyncDisposable
             await JudgeRefreshAsync(priorEntries, priorFailures, warnings, deploymentChanged);
             await WarnInactiveAsync(warnings);
             await SynchronizeWatchesAsync();
-            RequiresRestart = false;
+            RequiresRestart = pending.Count != 0;
             LastError = null;
             LastSuccessfulRefresh = DateTimeOffset.UtcNow;
             appliedRootJson = captured?.ConfigurationJson;
@@ -479,7 +594,7 @@ public sealed class ProfileSession : IAsyncDisposable
                     });
                 Refreshed?.Invoke();
             }
-            catch (Exception error) when (scope is not null)
+            catch (Exception error) when (scope is not null || changes.Count > 0)
             {
                 Report(
                     new InvalidOperationException(
@@ -487,14 +602,113 @@ public sealed class ProfileSession : IAsyncDisposable
                         error));
             }
 
-            return new(warnings, []);
+            return new(warnings, pending.AsReadOnly());
         }
         catch (Exception error)
         {
             // The watcher queue reports failures; direct callers also receive the exception.
-            LastError = error;
+            LastError = transitionFailure ?? error;
             throw;
         }
+    }
+
+    private Task RetireProfileModulesAsync(
+        IReadOnlyList<ProfilePackageRouteChange> changes,
+        Action requireRestartOnFailure) =>
+        Context.RunAsync(async ctx =>
+        {
+            // Every stale runtime releases its contributions against the old routes.
+            // Source HMR keeps a recovery snapshot; profile reconciliation relinquishes the old code.
+            var plugins = changes
+                .SelectMany(change => change.Loaded)
+                .Select(module => module.Plugin)
+                .DistinctBy(plugin => plugin.Identity, ReferenceEqualityComparer.Instance)
+                .ToArray();
+            // Registry no longer lists fibers that began self-disposal. Loader entries may still own
+            // their wrappers and cleanup diagnostics, including errors from an earlier disposal.
+            var identities = plugins.Select(plugin => plugin.Identity).ToHashSet(ReferenceEqualityComparer.Instance);
+            var retiring = plugins
+                .SelectMany(plugin => ctx.Registry.Get(plugin)?.Fibers ?? [])
+                .Concat(
+                    Loader
+                        .Entries()
+                        .Select(entry => entry.Fiber)
+                        .OfType<Fiber>()
+                        .Where(fiber =>
+                            fiber.Registration is { } registration && identities.Contains(registration.Identity)))
+                .Distinct()
+                .ToArray();
+            if (retiring.Length == 0)
+                return;
+            requireRestartOnFailure();
+
+            void RequireCleanRetirement()
+            {
+                var errors = retiring
+                    .SelectMany(fiber => fiber.CleanupErrors)
+                    .Distinct<Exception>(ReferenceEqualityComparer.Instance)
+                    .ToArray();
+                if (errors.Length != 0)
+                    throw new AggregateException("Linked module retirement did not complete.", errors);
+            }
+
+            RequireCleanRetirement();
+            await Task.WhenAll(plugins.Select(plugin => ctx.Registry.DeleteAsync(plugin)));
+            foreach (var fiber in retiring)
+                try
+                {
+                    // A repeated public disposer can return while an earlier owner is still releasing the fiber.
+                    await fiber.WaitAsync();
+                }
+                catch (Exception error) when (fiber.State == FiberState.Disposed && ReferenceEquals(error, fiber.Error))
+                {
+                    // Wait also rethrows a settled activation error. The corrected build may replace a failed plugin.
+                }
+
+            RequireCleanRetirement();
+        });
+
+    private async Task<IReadOnlyList<ProfilePackageRouteChange>> OwnedRouteChangesAsync(
+        IReadOnlyList<ProfilePackageRouteChange> changes,
+        HashSet<Entry> stale,
+        List<PendingProfileModule> pending)
+    {
+        if (changes.Count == 0)
+            return changes;
+        var ready = new List<ProfilePackageRouteChange>();
+        await Context.RunAsync(ctx =>
+        {
+            var entries = Loader
+                .Entries()
+                .Where(entry => entry.Fiber?.Uid is not null)
+                .ToDictionary(entry => entry.Fiber!);
+            foreach (var change in changes)
+            {
+                var running = change
+                    .Loaded.SelectMany(module => ctx.Registry.Get(module.Plugin)?.Fibers ?? [])
+                    .ToHashSet();
+
+                Entry? Owner(Fiber fiber)
+                {
+                    for (var current = fiber;current.Uid != 0;current = current.Parent.Fiber)
+                        if (running.Contains(current) && entries.TryGetValue(current, out var owner))
+                            return owner;
+                    return null;
+                }
+
+                var owners = running.Select(Owner).ToArray();
+                if (owners.Any(owner => owner is null))
+                    pending.Add(new(change.PreviousDirectory ?? change.Directory, "unmanaged-plugin"));
+                else
+                {
+                    stale.UnionWith(owners.OfType<Entry>());
+                    ready.Add(change);
+                }
+            }
+
+            return Task.CompletedTask;
+        });
+        return ready;
     }
 
     private sealed record StoppedRow(EntryGroup Group, EntryOptions Options, int Index);
@@ -766,16 +980,16 @@ public sealed class ProfileSession : IAsyncDisposable
         return ConfigurationFile.Write(values, true);
     }
 
-    private string MappingSnapshot() =>
+    private string MappingSnapshot(IReadOnlyDictionary<string, string>? selected = null) =>
         ConfigurationFile.Write(
             new object?[]
             {
                 launch
                     .InstallationBundles.OrderBy(pair => pair.Key, StringComparer.Ordinal)
                     .ToDictionary(pair => pair.Key, pair => (object?)pair.Value),
-                launch
-                    .LocalBundles?.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                    .ToDictionary(pair => pair.Key, pair => (object?)pair.Value)
+                (selected ?? launch.LocalBundles)
+                ?.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .ToDictionary(pair => pair.Key, pair => (object?)pair.Value)
             },
             true);
 
@@ -812,7 +1026,7 @@ public sealed class ProfileSession : IAsyncDisposable
 
     private void Report(Exception error)
     {
-        LastError = error;
+        LastError = transitionFailure ?? error;
         try
         {
             diagnostic?.Invoke(error);

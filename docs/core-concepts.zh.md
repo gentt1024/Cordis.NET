@@ -50,4 +50,4 @@ Core 可以直接注册插件，[第一个插件](getting-started.zh.md)就是�
 
 插件在构建时已确定时，使用 `StaticModuleResolver`，包括 Native AOT 应用。普通 .NET 运行时上动态加载 DLL 时，使用 `ClrModuleResolver`。[Composition 示例](../examples/Composition/Program.cs)展示静态模块和实时更新；独立插件交付见 [CLR 制品流程](clr-artifacts.zh.md)。
 
-Remote 是选定服务的可选边界，复用应用的 Context 和 Registry，由 Host 管理授权与连接生命周期。需要生成 .NET 或 Web 消费者时，继续阅读[作者指南](authoring.zh.md)。
+Remote 是选定服务的可选边界，复用应用的 Context 和 Registry，由 Host 管理授权与连接生命周期。进程内进阶开发见[编写进程内插件与应用](plugin-authoring.zh.md)，需要生成 .NET 或 Web 消费者时见[编写与暴露 Remote 服务](remote-authoring.zh.md)。

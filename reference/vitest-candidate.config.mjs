@@ -20,7 +20,7 @@ const routing = { name: 'candidate-origin-source-routing', enforce: 'pre', resol
   if (filename) return filename;
   if (suite !== 'core' || !importer || !id.startsWith('.')) return;
   const requested = resolve(dirname(importer), id);
-  if (requested === loader) return '\0cordis-candidate-loader-export-shim';
+  if (requested === loader) return selection?.originLoader ? resolve(loader, 'index.ts') : '\0cordis-candidate-loader-export-shim';
   if (requested === core || normalize(requested).startsWith(normalize(core) + '/')) {
     const suffix = relative(core, requested);
     return resolve(dsh, 'vendor/cordis/src', suffix ? suffix.replace(/\.ts$/, '') + '.ts' : 'index.ts');
@@ -41,7 +41,11 @@ export default defineConfig({ root,
   test: { environment: 'node',
     execArgv: ['--experimental-transform-types', ...(process.allowedNodeEnvironmentFlags.has('--webstorage') ? ['--no-webstorage'] : [])],
     setupFiles: suite === 'browser' ? [] : [fileURLToPath(new URL('./candidate-native-specifier-hooks.mjs', import.meta.url))],
-    server: { deps: { external: suite === 'browser' ? [] : [/vendor[/\\]/] } },
+    // Loader and its resolver need the same mocked filesystem as the original tests.
+    // HMR decorators must pass through the upstream source transform.
+    server: { deps: { external: suite === 'browser' ? [] : [
+      suite === 'composition' ? /vendor[/\\](?!(?:loader|hmr)[/\\])/ : /vendor[/\\]/,
+    ] } },
     include: selection?.include ?? spec.include,
     exclude: manifest.excludedSourceTests.filter(item => (item.repository ?? 'dsh') === spec.repository).map(item => item.file),
     testNamePattern: selection?.testNamePattern ? new RegExp(selection.testNamePattern) : undefined,

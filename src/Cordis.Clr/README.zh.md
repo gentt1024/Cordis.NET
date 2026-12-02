@@ -6,17 +6,19 @@
 
 ## 安装
 
-使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。
+使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装预览版（`0.2.2-alpha.1`）：
 
 ```console
-dotnet add package Cordis.NET.Clr --version 0.2.1-alpha.4
+dotnet add package Cordis.NET.Clr --version 0.2.2-alpha.1
 ```
+
+本版采用 DSH `0.2.2-rc.5` / Cordis `4.1.0`。升级请参阅[版本迁移说明](../../docs/compatibility.zh.md)。
 
 ## 按任务使用
 
-稳定制品交付遵循[Prepare → Publish → Validate → LoadDirectory](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md)。完整本地源安装见[独立插件](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedPlugin/README.md)及[应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md)。准备插件源码需要选定的 .NET SDK 与显式源，启动已准备制品不重新构建。
+本地源码构建、`Prepare → Publish → Validate → LoadDirectory` 稳定制品交付、多入口 bundle 与代码替换均见 [CLR 制品指南](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md)。完整本地源安装见[独立插件](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedPlugin/README.zh.md)及[应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md)。准备插件源码需要选定的 .NET SDK 与显式源，启动已准备制品不重新构建。
 
-注册 `ClrModuleDefinition`，通过 `sharedContracts` 传入 Host 的精确附加合同程序集。托管安装使用 `session.ConfigurationOperations`，Host 将构建执行与安装分别授权。代码替换见[CLR 作者指南](https://github.com/gentt1024/Cordis.NET/blob/main/docs/authoring.zh.md#交付-clr-插件)。
+注册 `ClrModuleDefinition`，通过 `sharedContracts` 传入 Host 的精确附加合同程序集。托管安装使用 `session.ConfigurationOperations`，Host 将构建执行与安装分别授权。
 
 ## 生命周期与支持范围
 

@@ -780,7 +780,11 @@ public sealed class ClrTests
         var source = Path.Combine(AppContext.BaseDirectory, "fixtures", "v1");
         var shadow = Path.Combine(Path.GetTempPath(), "cordis-unused-shadow-" + Guid.NewGuid().ToString("N"));
         await using var resolver = new ClrModuleResolver(shadow);
-        resolver.Register("stable", new(source, "VersionedPlugin.dll", "VersionedPlugin.ImmutableEntry"));
+        await using var other = new ClrModuleResolver(shadow);
+        var definition = new ClrModuleDefinition(source, "VersionedPlugin.dll", "VersionedPlugin.ImmutableEntry");
+        resolver.Register("stable", definition);
+        other.Register("also-stable", definition);
+        var otherImport = await other.ResolveAsync("also-stable", new Uri("file:///"));
         await using (var context = new Context())
         {
             await context.RunAsync(async ctx =>
@@ -801,6 +805,14 @@ public sealed class ClrTests
         Assert.Null(observation.ShadowDirectory);
         Assert.True(observation.TryDeleteShadow());
         Assert.True(File.Exists(Path.Combine(source, "VersionedPlugin.dll")));
+        await using var survivor = new Context();
+        await survivor.RunAsync(async ctx =>
+        {
+            await ctx.Plugin(otherImport.Plugin, "second owner").WaitAsync();
+            Assert.Equal(source, ctx.Get<string>("bundle-path"));
+            Assert.Equal("shadow-copied-resource", ctx.Get<string>("bundle-resource"));
+            Assert.Equal("private-bundle-dependency", ctx.Get<string>("bundle-dependency"));
+        });
         Assert.False(Directory.Exists(shadow));
     }
 

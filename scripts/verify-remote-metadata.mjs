@@ -190,6 +190,15 @@ const generatedClient = createRemote(connection)
 const generatedTask = generatedClient['metadata/echo'](closed)
 assert.deepEqual(await generatedTask, {ok:true, value:closed.value})
 assert.equal(calls[0][1], closed)
+const reply = connection.call
+connection.call = async () => ({ok:true, value:{name:42, nested:{label:'child'}}})
+const invalidReply = await generatedClient['metadata/echo'](closed)
+assert.equal(invalidReply.ok, false)
+assert.equal(invalidReply.error.code, 'gateway/internal')
+const remoteFailure = {ok:false, error:{code:'business/failure', message:'example', details:{}}}
+connection.call = async () => remoteFailure
+assert.equal(await generatedClient['metadata/echo'](closed), remoteFailure)
+connection.call = reply
 await generatedClient.dispose()
 const values = new Map()
 let cleanup

@@ -2,7 +2,7 @@
 
 English | [中文](getting-started.zh.md)
 
-This tutorial creates a console application, registers a plugin, calls its service and stops it. It targets the `0.2.1-alpha.4` package. You need the .NET 10 SDK and access to nuget.org; no repository checkout or Node installation is required.
+This tutorial creates a console application, registers a plugin, calls its service and stops it. It uses the preview (`0.2.2-alpha.1`). You need the .NET 10 SDK and access to nuget.org; no repository checkout or Node installation is required.
 
 ## Create the application
 
@@ -10,7 +10,7 @@ Run these commands in the directory where you want to create the project:
 
 ```console
 dotnet new console -n MyApp -f net10.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.1-alpha.4 --source https://api.nuget.org/v3/index.json
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1 --source https://api.nuget.org/v3/index.json
 ```
 
 `Cordis.NET.Core` supplies the plugin runtime. The other packages are optional for this program. When working from a Cordis.NET source checkout, use the SDK pinned in its `global.json`.
@@ -64,10 +64,11 @@ The call to `answer()` is an ordinary C# call. A network server or Remote contra
 | Next task | Guide |
 |---|---|
 | Understand dependencies, service visibility and plugin cleanup | [Core concepts](core-concepts.md). |
+| Write in-process services, typed events and application boot | [Plugin and application authoring](plugin-authoring.md). |
 | Load static modules from configuration and update them | Add `Cordis.NET.Composition` at the same version; follow the [Composition example](../examples/Composition/Program.cs). |
-| Expose selected services to .NET or Web clients | [Declare and generate Remote contracts](authoring.md#declare-and-generate-native-remote-contracts), then [register, call and withdraw](authoring.md#register-call-and-withdraw-contracts). |
-| Generate a provider-independent .NET client | [Model and client project settings](authoring.md#generate-an-independent-net-client) and [backend support](development.md#generation-backend-support). |
+| Expose selected services to .NET or Web clients | [Remote authoring](remote-authoring.md). |
+| Generate a provider-independent .NET or Web client | [Typert models and independent clients](typert-models.md) and [backend support](development.md#generation-backend-support). |
 | Install independently deployed CLR plugins | [Managed plugin](../examples/ManagedPlugin/README.md), [managed application](../examples/ManagedApplication/README.md) and [CLR artifacts](clr-artifacts.md). |
 | Validate or preview configuration from the command line | Install the matching `Cordis.NET.Tool` version; see the [CLI guide](../tools/Cordis.Cli/README.md). |
 
-Use matching versions of Cordis.NET packages and tools, and rebuild generated providers and clients when changing versions. Browser archives are on the [matching release page](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.1-alpha.4). For capabilities added after that release, check [current source status](development.md#current-support-and-release-status) before following a guide from main.
+Use matching package and tool versions. Rebuild generated providers and clients after upgrading. See the [0.2.2-alpha.1 release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1) for browser archives and the [changelog](../CHANGELOG.md) for migration notes.

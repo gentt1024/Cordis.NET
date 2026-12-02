@@ -11,6 +11,7 @@ var service = new EchoService();
 var contribution = AuthorModule.Contribution();
 var registry = new TypertRegistry(root);
 var gateway = new TypertGateway(root, registry);
+TypertPeer peer = null!;
 Fiber provider = null!;
 EffectHandle lookup = null!;
 EffectHandle scope = null!;
@@ -20,6 +21,7 @@ var artifactResolver = new StaticTypertArtifactResolver();
 artifactResolver.Register("author", AuthorModule.Contribution);
 await root.RunAsync(async ctx =>
 {
+    peer = new(ctx, new(TypertPrincipal.Owner));
     ctx.Provide("typert", registry);
     ctx.Metadata["prefix"] = "caller";
     var receiver = ctx.Extend();
@@ -126,7 +128,7 @@ if (args.Contains("--serve"))
     TypertHostConnection remoteConnection = null!;
     await root.RunAsync(owner =>
     {
-        remoteConnection = new(owner, gateway);
+        remoteConnection = new(owner, gateway, new(TypertPrincipal.Owner));
         owner.Provide("connection", remoteConnection);
         return Task.CompletedTask;
     });
@@ -159,14 +161,14 @@ static void Error(TypertRemoteResult result, string code) => Require(
     "Expected " + code + ", got " + result.Error?.Code);
 
 await LifetimeCases.VerifyAsync();
-var tuple = await gateway.InvokeAsync("sample/Tuple", Json("{\"value\":[\"tuple\",4]}"));
+var tuple = await gateway.InvokeAsync("sample/Tuple", Json("{\"value\":[\"tuple\",4]}"), peer);
 Require(tuple.Ok && tuple.Value!.Value[1].GetInt32() == 4, "Typed tuple call failed.");
 foreach (var value in new[] { "[4,\"tuple\"]", "[\"tuple\"]", "[\"tuple\",4,true]" })
-    Error(await gateway.InvokeAsync("sample/Tuple", Json("{\"value\":" + value + "}")), "gateway/input-invalid");
+    Error(await gateway.InvokeAsync("sample/Tuple", Json("{\"value\":" + value + "}"), peer), "gateway/input-invalid");
 
-var echo = await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"hello\",\"Count\":3}}"));
+var echo = await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"hello\",\"Count\":3}}"), peer);
 Require(echo.Ok && echo.Value!.Value.GetProperty("Text").GetString() == "hello", "Typed echo failed.");
-var nullable = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":null}"));
+var nullable = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":null}"), peer);
 Require(nullable.Ok && nullable.Value!.Value.ValueKind == JsonValueKind.Null, "Nullable argument was rejected.");
 var explicitNullable = TypertCodec.CreateNullable(
     RemoteJson.Default.String,
@@ -183,59 +185,76 @@ catch (NotSupportedException)
 {
 }
 
-var nullableText = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"present\"}"));
+var nullableText = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":\"present\"}"), peer);
 Require(
     nullableText.Ok && nullableText.Value!.Value.GetString() == "present",
     "Nullable codec lost its non-null branch.");
 using (var alreadyCancelled = new CancellationTokenSource())
 {
     alreadyCancelled.Cancel();
-    var completed = await gateway.InvokeAsync("sample/NullableEcho", Json("{\"text\":null}"), alreadyCancelled.Token);
+    var completed = await gateway.InvokeAsync(
+        "sample/NullableEcho",
+        Json("{\"text\":null}"),
+        peer,
+        alreadyCancelled.Token);
     Require(completed.Ok, "An aborted carrier signal rewrote successful unary business execution.");
     Error(
-        await gateway.InvokeAsync("sample/Failure", Json("{\"text\":\"cancelled failure\"}"), alreadyCancelled.Token),
+        await gateway.InvokeAsync(
+            "sample/Failure",
+            Json("{\"text\":\"cancelled failure\"}"),
+            peer,
+            alreadyCancelled.Token),
         "gateway/cancelled");
 }
 
-Error(await gateway.InvokeAsync("sample/UnrequestedCancellation", Json("{}")), "gateway/internal");
-var nullResult = await gateway.InvokeAsync("sample/ReturnsNull", Json("{}"));
+Error(await gateway.InvokeAsync("sample/UnrequestedCancellation", Json("{}"), peer), "gateway/internal");
+var nullResult = await gateway.InvokeAsync("sample/ReturnsNull", Json("{}"), peer);
 Require(nullResult.Ok && nullResult.Value!.Value.ValueKind == JsonValueKind.Null, "Nullable result was lost.");
-var nullTree = await gateway.InvokeAsync("sample/NullableTree", Json("{\"tree\":null}"));
+var nullTree = await gateway.InvokeAsync("sample/NullableTree", Json("{\"tree\":null}"), peer);
 Require(nullTree.Ok && nullTree.Value!.Value.ValueKind == JsonValueKind.Null, "Nullable recursive root was rejected.");
 var tree = await gateway.InvokeAsync(
     "sample/NullableTree",
-    Json("{\"tree\":{\"Value\":\"root\",\"Children\":[{\"Value\":\"leaf\",\"Children\":[]}]}}"));
+    Json("{\"tree\":{\"Value\":\"root\",\"Children\":[{\"Value\":\"leaf\",\"Children\":[]}]}}"),
+    peer);
 Require(
     tree.Ok && tree.Value!.Value.GetProperty("Children")[0].GetProperty("Value").GetString() == "leaf",
     "Nullable schema lost its recursive reference.");
 Error(
-    await gateway.InvokeAsync("sample/NullableTree", Json("{\"tree\":{\"Value\":\"root\",\"Children\":[null]}}")),
-    "gateway/input-invalid");
-Error(await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"missing\"}}")), "gateway/input-invalid");
-Error(
-    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"wrong\",\"Count\":\"three\"}}")),
+    await gateway.InvokeAsync("sample/NullableTree", Json("{\"tree\":{\"Value\":\"root\",\"Children\":[null]}}"), peer),
     "gateway/input-invalid");
 Error(
-    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"x\",\"Count\":1},\"extra\":1}")),
+    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"missing\"}}"), peer),
+    "gateway/input-invalid");
+Error(
+    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"wrong\",\"Count\":\"three\"}}"), peer),
+    "gateway/input-invalid");
+Error(
+    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"x\",\"Count\":1},\"extra\":1}"), peer),
     "gateway/arguments-invalid");
-Error(await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{},\"request\":{}}")), "gateway/arguments-invalid");
-var refusal = await gateway.InvokeAsync("sample/Failure", Json("{\"text\":\"refused\"}"));
+Error(
+    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{},\"request\":{}}"), peer),
+    "gateway/arguments-invalid");
+var refusal = await gateway.InvokeAsync("sample/Failure", Json("{\"text\":\"refused\"}"), peer);
 Error(refusal, "sample/refused");
 Require(refusal.Error!.Details!.Value.GetProperty("reason").GetString() == "example", "Owner error details were lost.");
-var scoped = await gateway.InvokeAsync("sample/Scoped", Json("{\"text\":\"value\",\"contextId\":\"scope-1\"}"));
+var scoped = await gateway.InvokeAsync("sample/Scoped", Json("{\"text\":\"value\",\"contextId\":\"scope-1\"}"), peer);
 Require(scoped.Ok && scoped.Value!.Value.GetString() == "selected:value", "Scoped receiver failed.");
-var loaded = await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc-1\"}"));
+var loaded = await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc-1\"}"), peer);
 Require(loaded.Ok && loaded.Value!.Value.GetString() == "loaded", "Object lookup failed.");
-Error(await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"absent\"}")), "gateway/lookup-not-found");
+Error(
+    await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"absent\"}"), peer),
+    "gateway/lookup-not-found");
 await root.RunAsync(async _ => await lookup.DisposeAsync());
-Error(await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc-1\"}")), "gateway/lookup-unavailable");
+Error(
+    await gateway.InvokeAsync("sample/Lookup", Json("{\"documentId\":\"doc-1\"}"), peer),
+    "gateway/lookup-unavailable");
 await root.RunAsync(async _ => await scope.DisposeAsync());
 Error(
-    await gateway.InvokeAsync("sample/Scoped", Json("{\"text\":\"value\",\"contextId\":\"scope-1\"}")),
+    await gateway.InvokeAsync("sample/Scoped", Json("{\"text\":\"value\",\"contextId\":\"scope-1\"}"), peer),
     "gateway/context-unavailable");
-Error(await gateway.InvokeAsync("sample/Count", Json("{\"count\":2}")), "gateway/signature-invalid");
+Error(await gateway.InvokeAsync("sample/Count", Json("{\"count\":2}"), peer), "gateway/signature-invalid");
 var count = new List<int>();
-await foreach (var item in gateway.StreamAsync("sample/Count", Json("{\"count\":5}")))
+await foreach (var item in gateway.StreamAsync("sample/Count", Json("{\"count\":5}"), peer))
 {
     Require(item.Ok, "Stream failed.");
     count.Add(item.Value!.Value.GetInt32());
@@ -248,7 +267,8 @@ Require(
     "Stream cleanup lost its invocation or did not run.");
 using (var cancellation = new CancellationTokenSource())
 {
-    var blocked = gateway.StreamAsync("sample/BlockedStream", Json("{}"), cancellation.Token).GetAsyncEnumerator();
+    var blocked =
+        gateway.StreamAsync("sample/BlockedStream", Json("{}"), peer, cancellation.Token).GetAsyncEnumerator();
     var reading = blocked.MoveNextAsync().AsTask();
     await service.StreamEntered.Task;
     await cancellation.CancelAsync();
@@ -262,7 +282,7 @@ using (var cancellation = new CancellationTokenSource())
     await blocked.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
 }
 
-var binary = await gateway.InvokeAsync("sample/Binary", Json("{\"text\":\"bytes\"}"));
+var binary = await gateway.InvokeAsync("sample/Binary", Json("{\"text\":\"bytes\"}"), peer);
 Require(
     binary.Ok && binary.Value!.Value.ValueKind == JsonValueKind.Null && binary.Attachments.Count == 1 &&
     binary.Attachments[0].Path.Count == 0 &&
@@ -270,7 +290,7 @@ Require(
     "Native binary projection failed.");
 using (var cancellation = new CancellationTokenSource())
 {
-    var call = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"cancelled\"}"), cancellation.Token);
+    var call = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"cancelled\"}"), peer, cancellation.Token);
     await service.Entered.Task;
     await cancellation.CancelAsync();
     Error(await call, "gateway/cancelled");
@@ -282,7 +302,7 @@ await root.RunAsync(async _ =>
     await contracts.WaitForIdleAsync();
     Require(registry.GetLocal("sample/Echo") is not null, "One live entry lost its package contract.");
 });
-var pending = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"old\"}"));
+var pending = gateway.InvokeAsync("sample/Hold", Json("{\"text\":\"old\"}"), peer);
 await root.RunAsync(async _ =>
 {
     await loader.RemoveAsync("two");
@@ -290,9 +310,10 @@ await root.RunAsync(async _ =>
     Require(registry.GetLocal("sample/Echo") is null, "Final entry did not withdraw its contract.");
     service.Release.TrySetResult();
 });
-Error(await pending, "gateway/definition-unavailable");
+var admitted = await pending;
+Require(admitted.Ok && admitted.Value!.Value.GetString() == "old", "The admitted call lost its original result.");
 Error(
-    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"old\",\"Count\":1}}")),
+    await gateway.InvokeAsync("sample/Echo", Json("{\"request\":{\"Text\":\"old\",\"Count\":1}}"), peer),
     "gateway/definition-unavailable");
 Console.WriteLine(
     "PASS independent generated package: typed calls, strict input, errors, scope, lookup, cancellation, stream disposal, binary projection, last-entry withdrawal and old callback.");

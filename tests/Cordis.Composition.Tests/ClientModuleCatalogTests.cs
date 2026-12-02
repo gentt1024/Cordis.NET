@@ -198,6 +198,238 @@ public sealed class ClientModuleCatalogTests
         }
     }
 
+    [Fact]
+    public async Task Loader_sources_recheck_metadata_and_retract_only_after_the_last_entry()
+    {
+        var root = Directory.CreateTempSubdirectory("cordis-browser-sources-").FullName;
+        try
+        {
+            await PackageAsync(root, "client", "[]", "[]");
+            await PackageAsync(root, "installed-only", "[]", "[]");
+            var file = Path.Combine(root, "client", "package.json");
+            var original = await File.ReadAllTextAsync(file);
+            await File.WriteAllTextAsync(file, """{"name":"client"}""");
+            await using var context = new Context();
+            Loader loader = null!;
+            ClientModuleRegistry registry = null!;
+            var changes = new List<string>();
+            await context.RunAsync(_ =>
+            {
+                loader = new Loader(
+                    context,
+                    new StaticModuleResolver().Register(
+                        "client",
+                        new Plugin<object?>
+                        {
+                            Apply = (_, _) =>
+                            {
+                            }
+                        }),
+                    new Uri(root + Path.DirectorySeparatorChar));
+                registry = new(
+                    context,
+                    loader,
+                    DeploymentPackageResolver.Native((name, _) => Path.Combine(root, name)));
+                registry.Changed += _ => throw new InvalidOperationException("subscriber failure");
+                registry.Changed += catalog => changes.Add(catalog.Graph.Revision);
+                return Task.CompletedTask;
+            });
+            await loader.CreateAsync(
+                new()
+                {
+                    Id = "one",
+                    Name = "client",
+                    ["inject"] = new[] { "missing" }
+                });
+            await loader.WaitAsync();
+            await registry.WaitAsync();
+            Assert.Empty(registry.Current.Graph.Entries);
+            await File.WriteAllTextAsync(file, original);
+            await loader.CreateAsync(
+                new()
+                {
+                    Id = "two",
+                    Name = "client"
+                });
+            await loader.WaitAsync();
+            await registry.WaitAsync();
+            Assert.Equal("client", Assert.Single(registry.Current.Graph.Entries).Id);
+            Assert.Single(changes);
+            await loader.RemoveAsync("two");
+            await registry.WaitAsync();
+            Assert.Equal(FiberState.Pending, loader.Resolve("one").Fiber!.State);
+            Assert.Single(registry.Current.Graph.Entries);
+            Assert.Single(changes);
+            var published = registry.Current;
+            await registry.RebuiltAsync("client");
+            Assert.Same(published, registry.Current);
+            Assert.Single(changes);
+            await File.WriteAllTextAsync(file, original.Replace("\"inject\":[]", "\"immediately\":true,\"inject\":[]"));
+            await loader.CreateAsync(
+                new()
+                {
+                    Id = "refresh",
+                    Name = "client"
+                });
+            await loader.WaitAsync();
+            await registry.WaitAsync();
+            Assert.True(Assert.Single(registry.Current.Graph.Entries).Immediately);
+            Assert.Equal(2, changes.Count);
+            await loader.RemoveAsync("refresh");
+            await loader.RemoveAsync("one");
+            await registry.WaitAsync();
+            Assert.Empty(registry.Current.Graph.Entries);
+            Assert.Equal(3, changes.Count);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task Failed_graph_preserves_scripts_and_withdraws_the_removed_packages_live_assets()
+    {
+        var root = Directory.CreateTempSubdirectory("cordis-browser-assets-").FullName;
+        try
+        {
+            await PackageAsync(root, "provider", "[]", "[]");
+            await PackageAsync(root, "consumer", "[]", """["provider/client"]""");
+            var file = Path.Combine(root, "provider", "package.json");
+            var original = await File.ReadAllTextAsync(file);
+            await File.WriteAllTextAsync(
+                file,
+                original.Replace("\"./client\":", "\"./assets/*\":\"./lib/assets/*\",\"./client\":"));
+            var images = Directory.CreateDirectory(Path.Combine(root, "provider", "lib", "assets")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(images, "icon.svg"), "<svg/>");
+            await using var context = new Context();
+            await context.RunAsync(async _ =>
+            {
+                var modules = new StaticModuleResolver();
+                foreach (var name in new[] { "consumer", "provider" })
+                    modules.Register(
+                        name,
+                        new Plugin<object?>
+                        {
+                            Apply = (_, _) =>
+                            {
+                            }
+                        });
+                var loader = new Loader(context, modules, new Uri(root + Path.DirectorySeparatorChar));
+                await loader.CreateAsync(
+                    new()
+                    {
+                        Id = "provider",
+                        Name = "provider"
+                    });
+                await loader.CreateAsync(
+                    new()
+                    {
+                        Id = "consumer",
+                        Name = "consumer"
+                    });
+                await loader.WaitAsync();
+                var registry = new ClientModuleRegistry(
+                    context,
+                    loader,
+                    DeploymentPackageResolver.Native((name, _) => Path.Combine(root, name)));
+                var before = registry.Current;
+                Assert.NotNull(before.FindPackageAsset("provider", "icon.svg"));
+                await loader.RemoveAsync("provider");
+                await registry.WaitAsync();
+                Assert.Same(before.Graph, registry.Current.Graph);
+                Assert.Null(registry.Current.FindPackageAsset("provider", "icon.svg"));
+                await loader.RemoveAsync("consumer");
+                await registry.WaitAsync();
+                Assert.Empty(registry.Current.Graph.Entries);
+            });
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task Conflicting_sources_preserve_the_prior_row_until_one_is_withdrawn()
+    {
+        var root = Directory.CreateTempSubdirectory("cordis-browser-alias-").FullName;
+        try
+        {
+            await PackageAsync(Path.Combine(root, "a"), "shared", "[]", "[]");
+            await PackageAsync(Path.Combine(root, "b"), "shared", "[]", "[]");
+            await using var context = new Context();
+            await context.RunAsync(async _ =>
+            {
+                var loader = new Loader(context, new FileModules(root), new Uri(root + Path.DirectorySeparatorChar));
+                var registry = new ClientModuleRegistry(
+                    context,
+                    loader,
+                    DeploymentPackageResolver.Native((_, _) => null));
+                var changes = new List<ClientModuleCatalog>();
+                registry.Changed += changes.Add;
+                await loader.CreateAsync(
+                    new()
+                    {
+                        Id = "first",
+                        Name = "./a"
+                    });
+                await loader.WaitAsync();
+                await registry.WaitAsync();
+                var first = Assert.Single(changes);
+                Assert.Equal("shared", Assert.Single(first.Graph.Entries).Id);
+                await loader.CreateAsync(
+                    new()
+                    {
+                        Id = "second",
+                        Name = "./b"
+                    });
+                await loader.WaitAsync();
+                await registry.WaitAsync();
+                Assert.Same(first, registry.Current);
+                await loader.RemoveAsync("first");
+                await registry.WaitAsync();
+                Assert.Equal(2, changes.Count);
+                Assert.Same(changes[1], registry.Current);
+                Assert.Equal(first.Graph.Revision, registry.Current.Graph.Revision);
+                await File.AppendAllTextAsync(Path.Combine(root, "b", "shared", "client.js"), "// rebuilt");
+                await registry.RebuiltAsync("shared");
+                Assert.NotEqual(first.Graph.Revision, registry.Current.Graph.Revision);
+                Assert.Equal(3, changes.Count);
+            });
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    private sealed class FileModules(string root) : IModuleResolver
+    {
+        private readonly Dictionary<string, ResolvedModule> modules = [];
+
+        public ValueTask<ResolvedModule> ResolveAsync(
+            string specifier,
+            Uri baseUri,
+            CancellationToken cancellationToken = default)
+        {
+            if (!modules.TryGetValue(specifier, out var module))
+            {
+                var file = Path.Combine(root, specifier, "shared", "host.dll");
+                modules[specifier] = module = new(
+                    new Plugin<object?>
+                    {
+                        Apply = (_, _) =>
+                        {
+                        }
+                    },
+                    file);
+            }
+
+            return ValueTask.FromResult(module);
+        }
+    }
+
     private static async Task PackageAsync(string root, string name, string inject, string external)
     {
         var directory = Directory.CreateDirectory(Path.Combine(root, name)).FullName;

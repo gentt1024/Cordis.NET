@@ -4,6 +4,331 @@ namespace Cordis.Core.Tests;
 
 public sealed class ConfigurationTests
 {
+    [Fact]
+    public async Task RetainedUpdatePublishesOnlyAfterTheCurrentListenerSucceeds()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            var old = new TaskCompletionSource();
+            var failure = new TaskCompletionSource();
+            var commits = new List<(object? Previous, object? Next)>();
+            int applies = 0;
+            var fiber = ctx.Plugin(
+                new Plugin<int>
+                {
+                    Config = value => value is int n && n >= 0
+                        ? ConfigResult<int>.Success(n)
+                        : ConfigResult<int>.Failure("negative"),
+                    Apply = (owner, _) =>
+                    {
+                        applies++;
+                        owner.On(
+                            "internal/update",
+                            (_, args) => args[0] switch
+                            {
+                                1 => old.Task,
+                                3 => failure.Task,
+                                _ => null
+                            });
+                    }
+                },
+                0);
+            await fiber.WaitAsync();
+            ctx.On(
+                "internal/commit",
+                (_, args) =>
+                {
+                    Assert.Same(fiber, args[0]);
+                    commits.Add((fiber.RawConfig, args[1]));
+                    return null;
+                });
+            var first = fiber.UpdateAsync(1);
+            Assert.Equal(0, fiber.EffectiveConfig);
+            await fiber.UpdateAsync(2, noSave: true);
+            old.SetResult();
+            await first;
+            Assert.Equal(2, fiber.EffectiveConfig);
+            var third = fiber.UpdateAsync(3);
+            var error = new InvalidOperationException("update rejected");
+            failure.SetException(error);
+            Assert.Same(error, await Assert.ThrowsAsync<InvalidOperationException>(() => third));
+            await Assert.ThrowsAsync<ConfigurationValidationException>(() => fiber.UpdateAsync(-1));
+            Assert.Equal(3, fiber.RawConfig);
+            Assert.Equal(2, fiber.EffectiveConfig);
+            Assert.Equal(1, applies);
+            Assert.Equal(new (object?, object?)[] { (0, 1), (2, 3) }, commits);
+        });
+    }
+
+    [Theory]
+    [InlineData("raw")]
+    [InlineData("restart")]
+    [InlineData("dispose")]
+    [InlineData("binding")]
+    public async Task LateUpdateCannotPublishAfterTheActivationOrRawInputChanges(string action)
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            var old = new TaskCompletionSource();
+            var applied = new List<object?>();
+            var provider = ctx.Provide("source", 1);
+            var fiber = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Inject = ["source"],
+                    Config = _ => ConfigResult<object?>.Success(new object()),
+                    Apply = (owner, config) =>
+                    {
+                        applied.Add(config);
+                        owner.On("internal/update", (_, _) => old.Task);
+                    }
+                },
+                new object());
+            await fiber.WaitAsync();
+            var updating = fiber.UpdateAsync(new object());
+            switch (action)
+            {
+                case "raw":
+                    fiber.RetainRawConfiguration(new object());
+                    break;
+                case "restart":
+                    await fiber.RestartAsync();
+                    break;
+                case "dispose":
+                    await fiber.DisposeAsync();
+                    break;
+                case "binding":
+                    await provider.DisposeAsync();
+                    ctx.Provide("source", 2);
+                    await fiber.WaitAsync();
+                    break;
+            }
+
+            old.SetResult();
+            await updating;
+            Assert.Same(applied[^1], fiber.EffectiveConfig);
+        });
+    }
+
+    [Fact]
+    public async Task PendingUpdateRetainsRawUntilTheValidatorCanUseItsInjection()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            object initial = new(), raw = new();
+            var seen = new List<object?>();
+            ctx.On(
+                "internal/config",
+                (evt, args) =>
+                {
+                    var fiber = Assert.IsType<Fiber>(args[0]);
+                    Assert.Null(evt.Receiver);
+                    Assert.Equal(3, fiber.Context.Get<int>("dependency"));
+                    seen.Add(evt.Next());
+                    return seen[^1];
+                });
+            var pending = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Inject = ["dependency"],
+                    Apply = (_, config) => Assert.Same(raw, config)
+                },
+                initial);
+            await pending.UpdateAsync(raw);
+            Assert.Same(raw, pending.RawConfig);
+            Assert.Same(Undefined.Value, pending.EffectiveConfig);
+            Assert.Empty(seen);
+            ctx.Provide("dependency", 3);
+            await pending.WaitAsync();
+            Assert.Same(raw, pending.EffectiveConfig);
+            Assert.Same(raw, Assert.Single(seen));
+        });
+    }
+
+    [Fact]
+    public async Task DataDeclarationOwnsReferencesInCandidateAndActivationAtDistinctStructuralPaths()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            static Dictionary<string, object?> Input(int value) => new()
+            {
+                ["/a/b"] = value,
+                ["a"] = new Dictionary<string, object?>
+                {
+                    ["b"] = value + 1
+                },
+                ["a~b"] = value + 2
+            };
+
+            var live = ConfigDescriptor.Number().Volatile();
+            var schema = ConfigSchema.Data(
+                ConfigDescriptor.Object(
+                    ("/a/b", live),
+                    ("a", ConfigDescriptor.Object(("b", live))),
+                    ("a~b", live),
+                    ("absent", live.Optional())),
+                ConfigResult<object?>.Success);
+            object? applied = null;
+            var raw = Input(1);
+            var fiber = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Configuration = schema,
+                    Apply = (_, config) => applied = config
+                },
+                raw);
+            await fiber.WaitAsync();
+            var value = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(applied);
+            var literal = Assert.IsType<ConfigReference<object?>>(value["/a/b"]);
+            var nested = fiber.GetConfigReference<object?>(["a", "b"]);
+            Assert.Same(literal, fiber.GetConfigReference<object?>(["/a/b"]));
+            Assert.NotSame(literal, nested);
+            Assert.Same(Undefined.Value, Assert.IsType<ConfigReference<object?>>(value["absent"]).Value);
+            var candidate =
+                Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(fiber.ResolveConfig(Input(4)));
+            Assert.Equal(4, Assert.IsType<ConfigReference<object?>>(candidate["/a/b"]).Value);
+            Assert.Equal(1, literal.Value);
+            Assert.Same(raw, fiber.RawConfig);
+            Assert.True(fiber.TryPrepareConfigurationUpdate(Input(4), out var update));
+            Assert.Collection(
+                update!.ChangedKeyPaths,
+                path => Assert.Equal(["/a/b"], path),
+                path => Assert.Equal(["a", "b"], path),
+                path => Assert.Equal(["a~b"], path));
+            Assert.True(update.Commit());
+            Assert.Same(applied, fiber.EffectiveConfig);
+            Assert.Equal(4, literal.Value);
+            Assert.Equal(5, nested.Value);
+            Assert.True(fiber.TryPrepareConfigurationUpdate(Input(8), out var obsolete));
+            fiber.RetainRawConfiguration(Input(9));
+            Assert.False(obsolete!.Commit());
+            await fiber.RestartAsync();
+            Assert.Equal(4, literal.Value);
+            Assert.NotSame(literal, fiber.GetConfigReference<object?>(["/a/b"]));
+            Assert.Equal(9, fiber.GetConfigReference<object?>(["/a/b"]).Value);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdatesDuringLoadingAwaitLatestRestartAndSkipSupersededConfiguration(bool inject)
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            ctx.Provide("dependency", 1);
+            var started = new TaskCompletionSource();
+            var release = new TaskCompletionSource();
+            var applied = new List<int>();
+            var disposed = new List<int>();
+            var fiber = ctx.Plugin(
+                new Plugin<int>
+                {
+                    Inject = inject ? ["dependency"] : [],
+                    ApplyAsync = async (owner, value) =>
+                    {
+                        applied.Add(value);
+                        if (value == 1)
+                        {
+                            started.SetResult();
+                            await release.Task;
+                        }
+
+                        owner.Effect(() => (Action)(() => disposed.Add(value)));
+                    }
+                },
+                0);
+            await fiber.WaitAsync();
+            var first = fiber.UpdateAsync(1);
+            await started.Task;
+            var second = fiber.UpdateAsync(2);
+            var third = fiber.UpdateAsync(3);
+            release.SetResult();
+            await Task.WhenAll(first, second, third);
+            Assert.Equal([0, 1, 3], applied);
+            Assert.Equal([0, 1], disposed);
+            Assert.Equal(3, fiber.EffectiveConfig);
+            Assert.Equal(FiberState.Active, fiber.State);
+            await fiber.DisposeAsync();
+            Assert.Equal([0, 1, 3], disposed);
+        });
+    }
+
+    [Fact]
+    public async Task RootDataReferenceIsOwnedByTheReturnedValueAndSimplificationUsesDeclaredBranch()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            var descriptor = ConfigDescriptor
+                .Union(
+                    value => value is int ? 0 : 1,
+                    ConfigDescriptor.Number().Default(2),
+                    ConfigDescriptor.String())
+                .Volatile();
+            var fiber = ctx.Plugin(
+                new Plugin<object?>
+                {
+                    Configuration = ConfigSchema.Data(descriptor, ConfigResult<object?>.Success),
+                    Apply = (_, _) =>
+                    {
+                    }
+                },
+                1);
+            await fiber.WaitAsync();
+            var applied = Assert.IsType<ConfigReference<object?>>(fiber.EffectiveConfig);
+            Assert.Same(applied, fiber.GetConfigReference<object?>());
+            Assert.True(fiber.TryPrepareConfigurationUpdate(2, out var candidate));
+            Assert.Empty(Assert.Single(candidate!.ChangedKeyPaths));
+            Assert.Equal("", Assert.Single(candidate.ChangedPaths));
+            Assert.True(candidate.Commit());
+            Assert.Equal(2, applied.Value);
+            Assert.Null(fiber.SimplifyConfiguration(applied));
+            Assert.Null(fiber.SimplifyRawConfiguration(2));
+            Assert.Equal("two", fiber.SimplifyRawConfiguration("two"));
+        });
+    }
+
+    [Fact]
+    public async Task DeclarationIsCapturedByTheRegistrationWhileEachApplicationKeepsItsOwnDependencies()
+    {
+        await using var root = new Context();
+        await root.RunAsync(async ctx =>
+        {
+            var values = new List<int>();
+            Action<Context, int> apply = (_, n) => values.Add(n);
+            var first = ctx.Plugin(
+                new Plugin<int>
+                {
+                    Apply = apply,
+                    Config = _ => ConfigResult<int>.Success(2)
+                },
+                0);
+            // This declaration would be rejected on capture. The registered callback already owns its declaration.
+            var different = new Plugin<int>
+            {
+                Apply = apply,
+                Inject = ["late"],
+                Configuration = new(_ => ConfigResult<int>.Success(3), ConfigDescriptor.Number().Volatile())
+            };
+            var second = ctx.Plugin((IPlugin)different, 1);
+            await Task.WhenAll(first.WaitAsync(), second.WaitAsync());
+            Assert.Equal([2], values);
+            Assert.Equal(FiberState.Pending, second.State);
+            ctx.Provide("late", true);
+            await second.WaitAsync();
+            Assert.Equal([2, 2], values);
+            await first.DisposeAsync();
+            await second.DisposeAsync();
+            Assert.Throws<ConfigurationValidationException>(() => ctx.Plugin(different, 0));
+        });
+    }
+
     private sealed record LazySettings(object? Nested);
 
     [Fact]
@@ -385,7 +710,10 @@ public sealed class ConfigurationTests
                         ["b"] = 6
                     },
                     out var current));
-            Assert.Equal(["a", "b"], current!.ChangedPaths);
+            Assert.Collection(
+                current!.ChangedKeyPaths,
+                first => Assert.Equal(["a"], first),
+                second => Assert.Equal(["b"], second));
             Assert.Equal(1, a.Value);
             Assert.Equal(2, b.Value);
             Assert.True(current.Commit());
@@ -760,7 +1088,7 @@ public sealed class ConfigurationTests
             await fiber.WaitAsync();
             var old = fiber.GetConfigReference<int>();
             Assert.True(fiber.TryPrepareConfigurationUpdate(2, out var candidate));
-            Assert.Equal([""], candidate!.ChangedPaths);
+            Assert.Empty(Assert.Single(candidate!.ChangedKeyPaths));
             Assert.True(candidate.Commit());
             Assert.Equal(2, old.Value);
             fiber.Update(3);
@@ -824,7 +1152,7 @@ public sealed class ConfigurationTests
             Assert.Equal(2, validations);
             Assert.Same(originalSnapshot, map.Value);
             Assert.Equal(1, number.Value);
-            Assert.Equal(["number"], candidate!.ChangedPaths);
+            Assert.Equal(["number"], Assert.Single(candidate!.ChangedKeyPaths));
             Assert.True(candidate.Commit());
             Assert.Equal(2, number.Value);
             Assert.Same(originalSnapshot, map.Value);

@@ -21,11 +21,20 @@ public sealed class Fiber : IAsyncDisposable
     private long _uid;
     private int _state;
     private string _epoch;
+    private long _revision;
+    private long _configRevision;
+    private readonly Dictionary<string, ServiceEntry> _checked = new(StringComparer.Ordinal);
+
+    internal List<ServiceEntry> Provisions
+    {
+        get;
+    } = [];
+
     private Task? _inertia;
     private Exception? _error;
     private string? _failurePhase;
     private object? _rawConfig;
-    private object? _config;
+    private object? _config = Undefined.Value;
     private ConfigurationCell? _configurationCell;
     private readonly Dictionary<string, object> _configurationReferences = new(StringComparer.Ordinal);
 
@@ -43,14 +52,14 @@ public sealed class Fiber : IAsyncDisposable
     internal Fiber(
         Runtime runtime,
         Context parent,
-        PluginDefinition definition,
+        PluginRuntime registration,
         IReadOnlyDictionary<string, object?> inject,
         long uid,
         object? rawConfig)
     {
         _runtime = runtime;
         _parent = parent;
-        Definition = definition;
+        Registration = registration;
         Inject = new Dictionary<string, object?>(inject);
         _uid = uid;
         _epoch = Inactive;
@@ -61,10 +70,13 @@ public sealed class Fiber : IAsyncDisposable
                 Context.AddIntercept(pair.Key, pair.Value);
     }
 
-    internal PluginDefinition? Definition
+    /// <summary>The plugin registration that owns this fiber, retained after disposal. The root has no registration.</summary>
+    public PluginRuntime? Registration
     {
         get;
     }
+
+    internal PluginDefinition? Definition => Registration?.Definition;
 
     /// <summary>
     /// Gets the inject value.
@@ -79,9 +91,10 @@ public sealed class Fiber : IAsyncDisposable
         get;
     } = [];
 
-    internal Dictionary<string, ServiceEntry> Store
+    internal Dictionary<string, ServiceEntry> Committed
     {
         get;
+        private set;
     } = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -139,13 +152,16 @@ public sealed class Fiber : IAsyncDisposable
     /// <summary>
     /// Gets the config value.
     /// </summary>
-    public object? Config => Volatile.Read(ref _config);
+    public object? Config => EffectiveConfig;
+
+    /// <summary>The last configuration passed to activation or accepted by a retained instance.</summary>
+    public object? EffectiveConfig => Volatile.Read(ref _config);
 
     /// <summary>The optional captured description of the Fiber's captured validator.</summary>
     public ConfigDescriptor? ConfigDescription => Definition?.Configuration?.Descriptor;
 
     /// <summary>Whether this activation has captured live configuration projections.</summary>
-    public bool HasConfigReferences => Definition?.Configuration?.Bindings.Count > 0;
+    public bool HasConfigReferences => _configurationCell?.State.Values.Count > 0;
 
     /// <summary>Read one immutable published reference snapshot without retaining the effective configuration.</summary>
     public IReadOnlyDictionary<string, object?> ConfigurationValues =>
@@ -156,8 +172,8 @@ public sealed class Fiber : IAsyncDisposable
     public IReadOnlyDictionary<string, object?> ProjectConfigurationValues(object? effective)
     {
         Context.VerifyAccess();
-        if (State != FiberState.Active || Definition?.Configuration is not { } schema)
-            throw new InvalidOperationException("Configuration projection requires an active declared plugin.");
+        if (Definition?.Configuration is not { } schema)
+            throw new InvalidOperationException("Configuration projection requires a declared plugin.");
         if (!schema.TryProject(effective, out var values))
             throw new ConfigurationValidationException(
                 ["The effective configuration cannot be projected as declared live values."]);
@@ -186,6 +202,8 @@ public sealed class Fiber : IAsyncDisposable
         if (_configurationCell is null || !_configurationCell.State.Values.ContainsKey(path))
             throw new InvalidOperationException(
                 $"The configuration field '{path}' cannot be snapshotted as its declared type.");
+        if (Definition!.Configuration!.DataReferences)
+            return (ConfigReference<T>)(object)binding.ReadReference(EffectiveConfig)!;
         if (!_configurationReferences.TryGetValue(path, out var reference))
             _configurationReferences.Add(path, reference = binding.CreateReference(_configurationCell));
         return (ConfigReference<T>)reference;
@@ -206,6 +224,7 @@ public sealed class Fiber : IAsyncDisposable
     {
         Context.VerifyAccess();
         _rawConfig = raw;
+        _configRevision++;
     }
 
     /// <summary>Convert an opted-in effective value to detached raw persistence data; legacy plugins retain their existing value.</summary>
@@ -219,6 +238,17 @@ public sealed class Fiber : IAsyncDisposable
             : ConfigSnapshots.Create(schema.Simplify(effective));
     }
 
+    /// <summary>Simplify the original input of a persistence notification. Typed projections apply to typed inputs.</summary>
+    public object? SimplifyRawConfiguration(object? raw)
+    {
+        Context.VerifyAccess();
+        if (Definition?.Configuration is not { } schema)
+            return raw;
+        return schema.Simplify is not null && schema.IsTypedValue(raw)
+            ? ConfigSnapshots.Create(schema.Simplify(raw))
+            : schema.Descriptor.Simplify(raw);
+    }
+
     /// <summary>Validate once and detach all volatile field candidates without publishing raw, effective, or reference values.</summary>
     /// <remarks>False requests an ordinary lifecycle update. Validation exceptions propagate; no effective state changes.</remarks>
     public bool TryPrepareConfigurationUpdate(object? raw, out ConfigurationUpdate? candidate)
@@ -228,19 +258,26 @@ public sealed class Fiber : IAsyncDisposable
         if (State != FiberState.Active || _uid < 0 || Definition?.Configuration is not { } schema ||
             _configurationCell is not { } cell)
             return false;
+        var revision = _configRevision;
         var previous = cell.State;
         var resolved = ResolveConfig(raw);
-        if (schema.Bindings.Count == 0 || schema.Descriptor.HasBlockedVolatilePlacement() ||
-            !schema.TryProject(resolved, out var values) || values.Count != previous.Values.Count ||
+        if (!HasConfigReferences || schema.Descriptor.HasBlockedVolatilePlacement() ||
+            !schema.TryProject(resolved, out var values) ||
+            !values.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(previous.Values.Keys) ||
             !(schema.OrdinaryEquality?.Invoke(Config, resolved) ?? schema.Descriptor.EffectiveEquals(Config, resolved)))
             return false;
-        candidate = new ConfigurationUpdate(this, cell, previous, values, resolved, raw);
+        candidate = new ConfigurationUpdate(this, revision, cell, previous, values, resolved, raw, schema);
         return true;
     }
 
-    internal bool CommitConfiguration(ConfigurationCell cell, ConfigurationState previous, ConfigurationState next)
+    internal bool CommitConfiguration(
+        long revision,
+        ConfigurationCell cell,
+        ConfigurationState previous,
+        ConfigurationState next)
     {
-        if (State != FiberState.Active || _uid < 0 || !ReferenceEquals(cell, _configurationCell) ||
+        if (State != FiberState.Active || _uid < 0 || revision != _configRevision ||
+            !ReferenceEquals(cell, _configurationCell) ||
             !ReferenceEquals(previous, cell.State))
             return false;
         // One publication switches every field snapshot together. Effective config
@@ -257,10 +294,13 @@ public sealed class Fiber : IAsyncDisposable
                 throw new ConfigurationValidationException(
                     ["Volatile fields require a fixed object path without an enclosing volatile field."]);
             schema.Descriptor.ValidateBindings(schema.Bindings);
-            if (!schema.TryProject(resolved, out var values))
+            if (schema.DataReferences)
+                _configurationCell = schema.DataCell(resolved);
+            else if (schema.TryProject(resolved, out var values))
+                _configurationCell = new(new(values));
+            else
                 throw new ConfigurationValidationException(
                     ["Volatile fields must project to their declared readonly snapshot types."]);
-            _configurationCell = new(new(values));
             _configurationReferences.Clear();
         }
 
@@ -308,36 +348,46 @@ public sealed class Fiber : IAsyncDisposable
             _parent.Fiber.RecordCleanupError(error);
     }
 
+    internal void CheckImpl(string name)
+    {
+        ServiceEntry? entry = _runtime.Resolve(Context, name, strict: true);
+        try
+        {
+            if (entry?.Check?.Invoke(Context) == false)
+                entry = null;
+        }
+        catch (Exception error)
+        {
+            Report(error);
+            entry = null;
+        }
+
+        if (entry is null)
+            _checked.Remove(name);
+        else
+            _checked[name] = entry;
+    }
+
     internal void Refresh()
     {
-        var owners = new List<string>();
-        foreach (string dependency in Inject.Keys)
+        if (_uid < 0)
+            return;
+        var bindings = new List<string>
         {
-            ServiceEntry? entry = _runtime.Resolve(Context, dependency, strict: true);
-            if (entry is not null && entry.Check is not null)
-            {
-                try
-                {
-                    if (!entry.Check(Context))
-                        entry = null;
-                }
-                catch (Exception error)
-                {
-                    Report(error);
-                    entry = null;
-                }
-            }
-
-            if (entry is null)
+            _revision.ToString(CultureInfo.InvariantCulture)
+        };
+        foreach (string name in Inject.Keys)
+        {
+            if (!_checked.TryGetValue(name, out var entry))
             {
                 SetEpoch(Inactive);
                 return;
             }
 
-            owners.Add(entry.Owner.Uid!.Value.ToString(CultureInfo.InvariantCulture));
+            bindings.Add(entry.Id.ToString(CultureInfo.InvariantCulture));
         }
 
-        SetEpoch(owners.Count == 0 ? "" : ":" + string.Join(":", owners));
+        SetEpoch(string.Join(":", bindings));
     }
 
     private void SetEpoch(string epoch)
@@ -379,9 +429,14 @@ public sealed class Fiber : IAsyncDisposable
     {
         string epoch = _epoch;
         var phase = "configuration";
-        foreach (var name in Inject.Keys)
-            if (_runtime.Resolve(Context, name, true) is { } entry)
-                Store[name] = entry;
+        Committed = new(StringComparer.Ordinal);
+        foreach (var (name, entry) in _checked)
+        {
+            Committed.Add(name, entry);
+            if (!ReferenceEquals(entry.Owner, this))
+                entry.Dependents.Add(this);
+        }
+
         try
         {
             await Task.Yield();
@@ -397,9 +452,13 @@ public sealed class Fiber : IAsyncDisposable
         }
         catch (Exception error)
         {
-            _error = error;
-            _failurePhase = phase;
-            _epoch = Inactive;
+            if (_epoch == epoch)
+            {
+                _error = error;
+                _failurePhase = phase;
+                _epoch = Inactive;
+            }
+
             Report(error);
         }
 
@@ -422,8 +481,11 @@ public sealed class Fiber : IAsyncDisposable
         await Task.Yield();
         // One failed sibling must not starve others. Launch each in reverse registration order,
         // but do not add a false global serial-cleanup guarantee across asynchronous groups.
+        await Task.WhenAll(Provisions.Select(entry => entry.WhenReleased()));
         await Task.WhenAll(effects.Select(DisposeAndReportAsync));
-        Store.Clear();
+        foreach (var entry in Committed.Values)
+            entry.Release(this);
+        Committed.Clear();
         if (_epoch == Inactive)
         {
             _inertia = null;
@@ -472,53 +534,92 @@ public sealed class Fiber : IAsyncDisposable
         ObjectDisposedException.ThrowIf(Context.Root.IsClosed, Context.Root);
         if (_uid < 0)
             throw new CordisException("INACTIVE_EFFECT", "The fiber was disposed.");
-        SetEpoch(Inactive);
+        _revision++;
         Refresh();
     }
 
-    /// <summary>
-    /// Start an update; await WaitAsync separately. For an Active fiber, schema rejection leaves
-    /// Config/activation untouched but retains the new RawConfig, matching the pinned baseline.
-    /// Update and config hooks preserve their waterfall veto/continuation contract.
-    /// </summary>
+    /// <summary>Start an update in this execution domain. Use UpdateAsync to observe asynchronous listeners and failures.</summary>
     public void Update(object? configuration, bool noSave = false)
     {
         Context.VerifyAccess();
+        // Preserve synchronous candidate validation for existing callers of Update.
+        var task = UpdateCore(configuration, noSave);
+        if (!task.IsCompletedSuccessfully)
+            _ = ObserveUpdateAsync(task);
+
+        async Task ObserveUpdateAsync(Task pending)
+        {
+            try
+            {
+                await pending;
+            }
+            catch (Exception error)
+            {
+                // Lifecycle failures have already reached the runtime's error sink.
+                if (!ReferenceEquals(error, _error))
+                    Report(error);
+            }
+        }
+    }
+
+    /// <summary>Resolve a candidate, announce its original input unless noSave, and await the update waterfall or restart.</summary>
+    public Task UpdateAsync(object? configuration, bool noSave = false) =>
+        Execution.RunAsync(() => UpdateCore(configuration, noSave));
+
+    private Task UpdateCore(object? configuration, bool noSave)
+    {
         if (_uid < 0)
             throw new CordisException("INACTIVE_EFFECT", "The fiber was disposed.");
-        _rawConfig = configuration;
-        if (State != FiberState.Active)
+        bool loaded = _epoch != Inactive;
+        var resolved = loaded ? ResolveConfig(configuration) : null;
+        if (!noSave)
+            _parent.Events.Emit("internal/commit", this, configuration);
+        RetainRawConfiguration(configuration);
+        _error = null;
+        _failurePhase = null;
+        var revision = _configRevision;
+        var epoch = _epoch;
+        var committed = Committed;
+        bool restarted = false;
+
+        Task Restart()
         {
-            _error = null;
-            _failurePhase = null;
+            restarted = true;
             BeginRestart();
-            return;
+            return WaitCoreAsync();
         }
 
-        var resolved = ResolveConfig(configuration);
-        Context.Events.WaterfallWith(
-            this,
-            "internal/update",
-            () =>
-            {
+        void Publish()
+        {
+            if (!restarted && _uid >= 0 && revision == _configRevision && epoch == _epoch &&
+                ReferenceEquals(committed, Committed))
                 PublishConfiguration(resolved);
-                _error = null;
-                _failurePhase = null;
-                BeginRestart();
-                return Undefined.Value;
-            },
-            resolved,
-            noSave);
+        }
+
+        if (!loaded)
+            return Restart();
+        var result = _parent.Events.WaterfallWith(this, "internal/update", () => Restart(), resolved);
+        if (result is Task or ValueTask or ValueTask<object?>)
+            return CompleteAsync(result);
+        Publish();
+        return Task.CompletedTask;
+
+        async Task CompleteAsync(object pending)
+        {
+            await EventsService.AwaitResult(pending);
+            Publish();
+        }
     }
 
-    private object? ResolveConfig(object? raw)
+    /// <summary>Evaluate one raw candidate through the canonical config hooks without publishing it.</summary>
+    public object? ResolveConfig(object? raw)
     {
-        var input = Context.Events.WaterfallWith(this, "internal/config", () => raw, raw);
-        var resolved = Definition is null ? input : Definition.ResolveConfig(input);
-        if (Definition?.Configuration is { } schema)
-            schema.Descriptor.ResolveLazy(schema.DescriptionData is null ? input : schema.DescriptionData(resolved));
-        return resolved;
+        Context.VerifyAccess();
+        return _parent.Events.Waterfall("internal/config", () => raw, this);
     }
+
+    internal object? ResolveDeclaredConfig(object? input) =>
+        Definition is null ? input : Definition.ResolveConfig(input);
 
     /// <summary>
     /// Dispose a non-root fiber. The root fiber follows upstream's restart/cleanup semantics;
@@ -537,6 +638,7 @@ public sealed class Fiber : IAsyncDisposable
     private async Task DisposeOwnedAsync()
     {
         _uid = -1;
+        _checked.Clear();
         Context.Events.EmitContained("internal/plugin", this);
         _runtime.Remove(this);
         SetEpoch(Inactive);

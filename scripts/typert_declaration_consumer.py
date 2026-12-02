@@ -73,7 +73,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
     run("declaration-author-pack", [dotnet, "pack", author_project, "-c", "Release", "-o", feed])
     response = author / "obj/Release/net10.0/cordis-typert"
     model = response / "IndependentDeclarations.Provider.cordis.model.json"
-    owned = [model] + [response / name for name in ("model-roots.rsp", "model-sources.rsp", "model-references.rsp")]
+    owned = [model] + [response / name for name in ("model-roots.rsp", "model-sources.rsp", "model-references.rsp", "model-reference-documents.rsp")]
     authored = json.loads(model.read_text(encoding="utf-8"))
     assert authored["declarations"], "Author produced no declaration facts"
     config_facts = next(value for value in authored["declarations"] if value["metadataName"] == "IndependentDeclarations.Config")
@@ -134,7 +134,8 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
         output_kind = {"DynamicallyLinkedLibrary": "Library", "ConsoleApplication": "Exe", "WindowsApplication": "WinExe"}
         return run(label, [dotnet, compiler, "--roslyn-directory", roslyn, "extract-model",
             "--project-directory", author, "--sources", response / "model-sources.rsp",
-            "--references", response / "model-references.rsp", "--assembly-name", compilation["assemblyName"],
+            "--references", response / "model-references.rsp", "--reference-documents", response / "model-reference-documents.rsp",
+            "--assembly-name", compilation["assemblyName"],
             "--language-version", "14.0", "--nullable", compilation["nullable"],
             "--defines", ";".join(compilation["defines"]), "--allow-unsafe", str(compilation["allowUnsafe"]).lower(),
             "--check-overflow", str(compilation["checkOverflow"]).lower(), "--output-kind", output_kind[compilation["outputKind"]],
@@ -216,7 +217,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
     rejected = run("declaration-first-invalid-root-build", [dotnet, "build", invalid_project, "-c", "Release"], True)
     assert b"IndependentDeclarations.Invalid.NotDeclared" in rejected and b"must identify one authored declaration" in rejected, rejected
     invalid_response = invalid / "obj/Release/net10.0/cordis-typert"
-    invalid_owned = [invalid_response / name for name in ("model-roots.rsp", "model-sources.rsp", "model-references.rsp")]
+    invalid_owned = [invalid_response / name for name in ("model-roots.rsp", "model-sources.rsp", "model-references.rsp", "model-reference-documents.rsp")]
     assert all(path.exists() for path in invalid_owned), "Invalid-root failure did not reach model extraction"
     invalid_owned.append(invalid_response / "IndependentDeclarations.InvalidRoot.cordis.model.json")
     assert not invalid_owned[-1].exists(), "Invalid-root build published an artifact"
@@ -726,11 +727,12 @@ def verify_saved_remote_refusals(author, model, composition, compiler, roslyn, d
     refused_source = author / "RefusedClient.Generated.g.cs"
     output_kind = {"DynamicallyLinkedLibrary": "Library", "ConsoleApplication": "Exe", "WindowsApplication": "WinExe"}
 
-    def extract(label, destination, reference_response=None):
+    def extract(label, destination, reference_response=None, documents_response=None):
         return run("saved-remote-extract-" + label,
             [dotnet, compiler, "--roslyn-directory", roslyn, "extract-model",
              "--project-directory", author, "--sources", response / "model-sources.rsp",
-             "--references", reference_response or response / "model-references.rsp", "--assembly-name", compilation["assemblyName"],
+             "--references", reference_response or response / "model-references.rsp",
+             "--reference-documents", documents_response or response / "model-reference-documents.rsp", "--assembly-name", compilation["assemblyName"],
              "--language-version", "14.0", "--nullable", compilation["nullable"],
              "--defines", ";".join(compilation["defines"]), "--allow-unsafe", str(compilation["allowUnsafe"]).lower(),
              "--check-overflow", str(compilation["checkOverflow"]).lower(), "--output-kind", output_kind[compilation["outputKind"]],
@@ -799,10 +801,13 @@ def verify_saved_remote_refusals(author, model, composition, compiler, roslyn, d
     metadata_references = response / "external-metadata-references.rsp"
     metadata_references.write_text((response / "model-references.rsp").read_text(encoding="utf-8-sig") +
         "\n" + str(metadata / "bin/Release/net10.0/ExternalMetadataContext.dll") + "\n", encoding="utf-8")
+    metadata_documents = response / "external-metadata-documents.rsp"
+    metadata_documents.write_text((response / "model-reference-documents.rsp").read_text(encoding="utf-8-sig") +
+        "\n" + str(metadata / "bin/Release/net10.0/ExternalMetadataContext.xml") + "\n", encoding="utf-8")
     try:
         source_file.write_text(original.replace("typeof(SharedRemoteJson)",
             "typeof(IndependentExternalContext.MetadataOnlyJson)", 1), encoding="utf-8")
-        extract("external-metadata-context", model_input, metadata_references)
+        extract("external-metadata-context", model_input, metadata_references, metadata_documents)
     finally:
         source_file.write_text(original, encoding="utf-8")
     metadata_facts = json.loads(model_input.read_text(encoding="utf-8"))

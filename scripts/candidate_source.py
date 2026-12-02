@@ -6,8 +6,8 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM = "687f282e8625c6b8d11ff58211a90524be2e4317"
-COMMIT = "fba488001a6c2d37787d800beeab54a770c826a1"
+UPSTREAM = "9c2670d3bce5275e0d1610272958121af87787bb"
+COMMIT = "f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6"
 RECORD = ROOT / "reference/candidate-adaptation.json"
 
 

@@ -130,7 +130,10 @@ await host.RunAsync(_ => { held = [new(new("reader", "room", ["notes/read"]), ro
 await changed.Task.WaitAsync(limit);
 Check(source.Value, "grant-upsert-reaches-native-client");
 await mounted.DisposeAsync();
-try { await running.WaitAsync(limit); throw new Exception("Expected definition withdrawal."); }
+try { await running.WaitAsync(limit); }
+catch (RemoteStreamCarrierException) { }
+Check(running.IsFaulted, "withdrawn-service-ends-admitted-generation");
+try { await client.RunAsync(timeout.Token).WaitAsync(limit); throw new Exception("Expected definition withdrawal on reopen."); }
 catch (RemoteError error) when (error.Code == "gateway/definition-unavailable") { }
 Check(!source.Value, "service-withdrawal-closes-stale-grants");
 held = [];
@@ -256,7 +259,7 @@ def main():
         if len(reports) != 1:
             raise RuntimeError("Consumer did not emit exactly one access result.")
         result["checks"] = json.loads(reports[0])
-        expected_checks = ['carrier-loss-retains-snapshot', 'client-remount-has-no-stale-grants', 'disposed-client-remains-quiescent', 'duplicate-baseline-fails-closed', 'grant-upsert-reaches-native-client', 'new-generation-rejects-delta-before-baseline', 'registered-guest-follow-baseline', 'service-remount-replaces-stale-grants', 'service-withdrawal-closes-stale-grants', 'stable-initially-closed-source', 'targeted-revocation-reaches-native-client', 'terminal-failure-preserves-owner']
+        expected_checks = ['carrier-loss-retains-snapshot', 'client-remount-has-no-stale-grants', 'disposed-client-remains-quiescent', 'duplicate-baseline-fails-closed', 'grant-upsert-reaches-native-client', 'new-generation-rejects-delta-before-baseline', 'registered-guest-follow-baseline', 'service-remount-replaces-stale-grants', 'service-withdrawal-closes-stale-grants', 'stable-initially-closed-source', 'targeted-revocation-reaches-native-client', 'terminal-failure-preserves-owner', 'withdrawn-service-ends-admitted-generation']
         if sorted(result["checks"]) != expected_checks:
             raise RuntimeError("Consumer did not finish every access check exactly once.")
         result["status"] = "passed"

@@ -73,6 +73,9 @@ async function bundleBrowserRuntime() {
   // The public node condition supplies named ESM exports; the browser condition supplies a DSH registration script.
   alias['@deepseek-ai/dsh-client-connection/client'] = requireTools.resolve('@deepseek-ai/dsh-client-connection/client')
   alias['node:module'] = resolve(source, 'vendor/contracts/node-module-stub.ts')
+  for (const name of ['node:fs', 'node:fs/promises', 'node:path', 'node:url']) {
+    alias[name] = resolve(source, 'src/browser-external.ts')
+  }
   const generatedAccess = { name: 'generated-access-remote', setup(builder) {
     builder.onResolve({ filter: /^\.\.\/\.types\/standard\/access-remote\.js$/ }, () => ({ path: './access-remote.mjs', external: true }))
   } }

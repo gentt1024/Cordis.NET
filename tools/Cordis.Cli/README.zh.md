@@ -9,7 +9,7 @@
 使用 .NET 10 SDK，以及匹配的 .NET 与 ASP.NET Core 运行时，安装已发布的预览版：
 
 ```console
-dotnet tool install --global Cordis.NET.Tool --version 0.2.1-alpha.4
+dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.1
 ```
 
 源码开发时，在仓库根目录使用固定 SDK，运行 `dotnet run --project tools/Cordis.Cli -- <command-and-arguments>`。尚未发布的修正见[发行与源码状态](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#当前支持与发行状态)。
@@ -42,7 +42,7 @@ cordis run dev --configuration Debug
 
 ## 运行 CLR Profile
 
-先按[托管应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.md)构建本地源。下方命令使用其中的 `artifacts/managed-feed` 和包身份。创建单独的 CLI Profile，CLI 不提供该示例的浏览器映射。在两个终端中设置相同授权值：
+先按[托管应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md)构建本地源。下方命令使用其中的 `artifacts/managed-feed` 和包身份。创建单独的 CLI Profile，CLI 不提供该示例的浏览器映射。在两个终端中设置相同授权值：
 
 ```powershell
 $env:CORDIS_MANAGEMENT = 'Bearer local-development-token'
@@ -57,6 +57,8 @@ cordis run artifacts/cli-profile --source artifacts/managed-feed --url http://12
 ```
 
 保持该 Host 运行，另一个进程不能同时拥有同一 Profile。离线修改包声明使用 profile manifest 的写锁。物理删除保留文件前应先停止所有消费者。这条路线在普通运行时加载 CLR 代码，静态 AOT 应用使用库并通过重新发布更新代码。
+
+应用请求退出时，CLI 采用第一个退出码并等待活动 Profile 清理。支持 POSIX 信号的平台上，首次 SIGINT 以 130 退出，首次 SIGTERM 以 0 退出；启动期间收到的信号同样启动清理。清理期间再次收到进程中断会立即退出。五秒宽限期从第一次退出请求开始。若插件在 Apply 中等待自己的清理，启动与退出会互相等待，宽限期结束后进程强制退出。嵌入式 Host 自行决定进程的寿命。
 
 ## 检查、安装与移除插件
 

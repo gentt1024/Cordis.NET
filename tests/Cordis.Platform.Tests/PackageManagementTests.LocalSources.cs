@@ -58,6 +58,105 @@ public sealed partial class PackageManagementTests
         });
 
     [Fact]
+    public async Task A_completed_build_of_the_same_link_replaces_owned_fibers_and_corrects_a_failed_generation()
+    {
+        const string name = "IndependentPlugin";
+        var author = Path.Combine(directory, "author");
+        await PrepareLocalProjectAsync(author);
+        await RunAsync(author, "build", "-c", "Debug");
+        var profile = Path.Combine(directory, "running", "profile");
+        Profiles.Initialize(profile, []);
+        var authorized = true;
+        var policy = new LocalSourcePolicy(
+            directory,
+            (access, _) =>
+                Task.FromResult(access.Stage != LocalSourceStage.Activate || authorized));
+        await using var host = await StartAsync(
+            profileDirectory: profile,
+            localSourcePolicy: policy,
+            reconcileLocalLinks: true,
+            required: new HashSet<string>
+            {
+                "independentplugin"
+            });
+        var manager = await MountLocalManagerAsync(host, _ => "developer");
+        var request = new LocalSourceRequest(author, "Debug");
+        var inspected = await manager.InspectLocalSourceAsync(request);
+        var saved = await manager.RegisterLocalSourceAsync(request, new("select-link", inspected.InspectionId));
+        Assert.Equal("applied", saved.Application);
+        var savedProfile = await File.ReadAllBytesAsync(Path.Combine(profile, "package.json"));
+        await AssertInstalledCodeAsync(host, "v1");
+        var initial = host.Toolchain.Bundles[name];
+        var running = host.Session.Loader.Resolve("root:independentplugin").Fiber;
+        Assert.Empty((await host.Session.RefreshAsync()).Pending);
+        Assert.Same(running, host.Session.Loader.Resolve("root:independentplugin").Fiber);
+        var source = Path.Combine(author, "Plugin.cs");
+        var v1 = await File.ReadAllTextAsync(source);
+
+        async Task BuildAsync(string code)
+        {
+            await File.WriteAllTextAsync(source, code);
+            await RunAsync(author, "build", "-c", "Debug", "--no-restore");
+        }
+
+        await BuildAsync(v1.Replace("v1", "v2"));
+        authorized = false;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Session.RefreshAsync());
+        Assert.Equal(initial, host.Toolchain.Bundles[name]);
+        await AssertInstalledCodeAsync(host, "v1");
+        authorized = true;
+        var resolved = await host.Resolver.ResolveAsync("nuget:independentplugin", new Uri("file:///"));
+        Fiber unmanaged = null!;
+        await host.Session.Context.RunAsync(async context =>
+        {
+            unmanaged = context.Isolate("installed-code").Isolate("installed-limit").Plugin(resolved.Plugin);
+            await unmanaged.WaitAsync();
+        });
+        var pending = await host.Session.RefreshAsync();
+        Assert.Equal("unmanaged-plugin", Assert.Single(pending.Pending).Reason);
+        Assert.Equal(initial, host.Toolchain.Bundles[name]);
+        await unmanaged.DisposeAsync();
+        var observerError = new InvalidOperationException("observer failed");
+        void FailingObserver() => throw observerError;
+        var reported = new List<Exception>();
+        host.Session.Error += reported.Add;
+        host.Session.Refreshed += FailingObserver;
+        Assert.Empty((await host.Session.RefreshAsync()).Pending);
+        host.Session.Refreshed -= FailingObserver;
+        Assert.Contains(reported, error => ReferenceEquals(error.InnerException, observerError));
+        var second = host.Toolchain.Bundles[name];
+        Assert.NotEqual(initial, second);
+        await AssertInstalledCodeAsync(host, "v2");
+
+        await BuildAsync(v1.Replace("if (limit < 0)", "if (limit >= 0)"));
+        await Assert.ThrowsAsync<StartupException>(() => host.Session.RefreshAsync());
+        Assert.NotEqual(second, host.Toolchain.Bundles[name]);
+        await AssertInstalledCodeAsync(host, null);
+        // Rebuilding the last good bytes selects the very same Complete directory.
+        await BuildAsync(v1.Replace("v1", "v2"));
+        Assert.Empty((await host.Session.RefreshAsync()).Pending);
+        Assert.Equal(second, host.Toolchain.Bundles[name]);
+        await AssertInstalledCodeAsync(host, "v2");
+
+        await BuildAsync(v1.Replace("if (limit < 0)", "if (limit >= 0)"));
+        await Assert.ThrowsAsync<StartupException>(() => host.Session.RefreshAsync());
+        await BuildAsync(v1.Replace("v1", "v3"));
+        Assert.Empty((await host.Session.RefreshAsync()).Pending);
+        await AssertInstalledCodeAsync(host, "v3");
+        await File.WriteAllTextAsync(
+            Path.Combine(author, "cordis.plugin.json"),
+            """{"assembly":"IndependentPlugin.dll","entryType":"Entry","patches":[{"insert":[{"id":"independentplugin","name":"nuget:independentplugin","disabled":true}]}]}""");
+        await BuildAsync(v1.Replace("if (limit < 0)", "if (limit >= 0)"));
+        Assert.Empty((await host.Session.RefreshAsync()).Pending);
+        await AssertInstalledCodeAsync(host, null);
+        Assert.True(host.Session.Loader.Resolve("root:independentplugin").Disabled);
+        Assert.Equal(savedProfile, await File.ReadAllBytesAsync(Path.Combine(profile, "package.json")));
+        Assert.Equal(
+            author,
+            Assert.Single(PackageManifest.Read(Path.Combine(profile, "package.json")).LinkedRoots).Directory);
+    }
+
+    [Fact]
     public async Task Mounted_manager_binds_local_registration_to_the_http_subject_and_current_generation()
     {
         var author = Path.Combine(directory, "author");

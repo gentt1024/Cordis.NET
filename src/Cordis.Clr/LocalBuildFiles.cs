@@ -146,8 +146,9 @@ internal static class LocalBuildFiles
     {
         var receipt = BundleFiles.ReceiptPath(directory);
         CheckPath(receipt, Path.GetDirectoryName(directory)!);
-        if (Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(receipt))) != identity)
+        var bytes = File.ReadAllBytes(receipt);
+        if (Convert.ToHexString(SHA256.HashData(bytes)) != identity)
             throw new InvalidDataException("The local CLR completion identity differs from its receipt.");
-        BundleFiles.Verify(directory);
+        BundleFiles.VerifyContents(directory, bytes);
     }
 }

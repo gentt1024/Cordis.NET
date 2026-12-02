@@ -4,6 +4,7 @@ function deferred() { let resolve; const promise = new Promise(done => { resolve
 export function bundleSource(request) {
   const url = new URL(request, 'http://localhost')
   const id = url.pathname.split('/').at(-1).replace('.js', '')
+  if (id === 'initial-pair') return bundleSource('/replacement/stable.js?rev=stable') + bundleSource('/replacement/subject.js?rev=v1')
   const revision = url.searchParams.get('rev')
   return `globalThis.__ModuleLoader__.load({id:${JSON.stringify(id)},factory(require) {
     const id = ${JSON.stringify(id)}, revision = ${JSON.stringify(revision)};
@@ -15,7 +16,7 @@ export function bundleSource(request) {
       const style = document.createElement('style'); style.setAttribute('data-plugin', id);
       document.head.append(style);
     }
-    return {read, inject:id === 'dependent' ? ['subject'] : [], async apply(ctx) {
+    return {read, inject:id === 'dependent' || id === 'injected' ? ['subject'] : [], async apply(ctx) {
       const key = id + ':' + revision;
       probe.starts.push(key);
       ctx.effect(() => () => {probe.stops.push(key)});
@@ -31,16 +32,27 @@ export function bundleSource(request) {
 function graph(revision) {
   const entries = [
     {id:'stable', rev:'stable', external:['@fixture/probe'], inject:[]},
+    {id:'injected', rev:'injected', external:['@fixture/probe'], inject:['subject']},
     {id:'subject', rev:revision, external:['@fixture/probe'], inject:[]},
     {id:'dependent', rev:'dependent', external:['@fixture/probe', 'subject'], inject:['subject']},
   ].map(row => ({...row, url:'/replacement/' + row.id + '.js?rev=' + row.rev}))
-  return {rev:revision, entries, batches:entries.map(row => ({phase:'application', rev:row.rev, url:row.url, entries:[row.id]}))}
+  const batches = entries.filter(row => revision !== 'v1' || !['subject', 'stable'].includes(row.id))
+    .map(row => ({phase:'application', rev:row.rev, url:row.url, entries:[row.id]}))
+  if (revision === 'v1') batches.unshift({phase:'application', rev:'pair-v1', url:'/replacement/initial-pair.js?rev=pair-v1', entries:['stable','subject']})
+  return {rev:revision, entries, batches}
 }
 
 // The installed public bootstrap owns code identity, retry, dependencies and cleanup.
 // The supplied delivery function executes the same neutral factory scripts in Node or a real browser.
 export async function verifyReplacement(bootClientModules, deliver, extended = true) {
   const results = []
+  const invalid = graph('v1')
+  invalid.batches[0].url = 'https://other.example/pair.js?rev=pair-v1'
+  let rejected
+  try {
+    await bootClientModules({graph:invalid, loadBundle:() => { throw new Error('unexpected transport') }})
+  } catch (error) { rejected = error }
+  check(String(rejected).includes('same-origin revisioned script'), 'Unsafe initial batch reached the transport')
   async function fixture() {
     const probe = {loads:[], factories:[], starts:[], stops:[], failure:null, pause:null}
     const client = await bootClientModules({graph:graph('v1'), staticModules:{'@fixture/probe':probe},
@@ -54,6 +66,7 @@ export async function verifyReplacement(bootClientModules, deliver, extended = t
         await deliver(request)
       },
     })
+    check(probe.loads.filter(url => url === '/replacement/initial-pair.js?rev=pair-v1').length === 1, 'Initial shared batch must load once')
     const stable = client.context.get('stable')
     const count = (list, key) => list.filter(value => value === key).length
     function active(revision) {
@@ -61,6 +74,7 @@ export async function verifyReplacement(bootClientModules, deliver, extended = t
       check(client.context.get('dependent')?.read() === revision, 'Dependent retained the wrong code exports')
       check(client.context.get('stable') === stable && count(probe.starts, 'stable:stable') === 1 &&
         count(probe.stops, 'stable:stable') === 0, 'Unrelated owner restarted or was cleaned early')
+      check(count(probe.factories, 'injected:injected') === 1, 'Service injection invalidated unchanged module exports')
       check(client.state.getSnapshot().failures.length === 0, 'Recovered graph still reports failure')
     }
     async function dispose() {

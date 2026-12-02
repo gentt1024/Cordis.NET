@@ -202,7 +202,7 @@ public sealed partial class PluginConfigurationOperations
                                     .Range(0, edit.Path.Count + 1)
                                     .Any(count =>
                                         fiber.ConfigurationValues.ContainsKey(
-                                            DisplayPath(edit.Path.Take(count).ToArray()))));
+                                            Cordis.ConfigBinding.DisplayPath(edit.Path.Take(count).ToArray()))));
                             if (!bound || !fiber.TryPrepareConfigurationUpdate(next, out _))
                                 throw new Refusal("not-live-update");
                         }
@@ -469,19 +469,7 @@ public sealed partial class PluginConfigurationOperations
         return true;
     }
 
-    internal static string DisplayPath(IReadOnlyList<string> keys) =>
-        keys.Count switch
-        {
-            0 => "",
-            1 => keys[0],
-            _ => "/" + string.Join(
-                "/",
-                keys.Select(key =>
-                    key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal))),
-        };
 
-    // Preserve real inserts and unrelated patches as inheritance. Falsey insert values
-    // are ordinary overrides, just as in EntryPatches.Apply.
     private static List<EntryOptions> WithoutConfigurationOverride(IEnumerable<EntryOptions> patches, string id) =>
         patches
             .Select(patch =>

@@ -131,7 +131,9 @@ internal static class UpgradeScenarios
                         "loader/volatile-update",
                         (_, args) =>
                         {
-                            changes = ((IEnumerable<string>)args[0]!).ToArray();
+                            changes = ((IReadOnlyList<IReadOnlyList<string>>)args[0]!)
+                                .Select(path => path.Single())
+                                .ToArray();
                             return null;
                         });
                 }

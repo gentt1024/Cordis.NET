@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace Cordis.Composition;
@@ -17,10 +16,7 @@ internal static class SettingsDocumentOpener
 
         if (OperatingSystem.IsLinux())
         {
-            var wsl = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME")) ||
-                !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WSL_INTEROP")) ||
-                RuntimeInformation.OSDescription.Contains("microsoft", StringComparison.OrdinalIgnoreCase);
-            if (!wsl)
+            if (!BundlePlatform.IsWsl())
             {
                 await RunAsync("xdg-open", [path], cancellationToken);
                 return;

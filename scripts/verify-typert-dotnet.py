@@ -260,7 +260,7 @@ def main():
                 defines = "CORDIS_MODEL_OPTIONAL"
             run(service + "-source-extract", [dotnet, compiler, "--roslyn-directory", roslyn, "extract-model",
                 "--project-directory", projection_author, "--sources", source_response or response / "model-sources.rsp", "--references", response / "model-references.rsp",
-                "--assembly-name", "ProjectionAuthor", "--language-version", "14.0", "--nullable", "enable", "--defines", defines,
+                "--reference-documents", response / "model-reference-documents.rsp", "--assembly-name", "ProjectionAuthor", "--language-version", "14.0", "--nullable", "enable", "--defines", defines,
                 "--service", service, "--output", destination])
 
         if os.name != "nt":

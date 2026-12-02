@@ -25,7 +25,8 @@ await session.Context.RunAsync(ctx =>
     new SettingsForms(ctx, session.ConfigurationOperations);
     new SettingsController(ctx);
     registry.Register(ctx, contribution);
-    connection = new(ctx, new TypertGateway(ctx, registry));
+    connection = new(ctx, new TypertGateway(ctx, registry),
+        new TypertPeerOptions(TypertPrincipal.Owner, TypertPeerInteractions.None));
     ctx.Provide("connection", connection);
     return Task.CompletedTask;
 });
@@ -40,7 +41,7 @@ var clientArtifact = TypertArtifacts.GenerateClient(contribution);
 
 ## 从 C# 读取与写入
 
-按[客户端项目配置](authoring.zh.md#生成独立-net-客户端)，使用 Composition 保存模型，以 service `settingsController`、客户端名 `SettingsClient`、namespace `Example.Settings` 生成独立客户端。本例 Host 地址为 `http://localhost:5000`，应换成实际映射地址，并按需通过 HttpClient 提供授权：
+按[客户端项目配置](typert-models.zh.md#生成独立-net-remote-客户端emit-dotnet)，使用 Composition 保存模型，以 service `settingsController`、客户端名 `SettingsClient`、namespace `Example.Settings` 生成独立客户端。本例 Host 地址为 `http://localhost:5000`，应换成实际映射地址，并按需通过 HttpClient 提供授权：
 
 ```csharp
 using Cordis.Composition;
@@ -107,4 +108,4 @@ try {
 
 陈旧 expected revision 在持久化前以 `settings/conflict` 和数值 `{ns, expected, actual}` 拒绝。省略只跳过旧表单比较，授权、提供路径、完整候选校验、Profile 队列和捕获源码一致性仍生效。省略可选参数才会在 wire 省略；显式 JSON null 不同且被拒绝，不要将 revision 字符串化。
 
-完整配置 API 保留自身文件／源码哈希合同，共用同一 Profile 写入者；完整配置哈希不是 Settings 表单 revision。[文档打开](authoring.zh.md#打开-settings-文档)是另行授权的 Host 操作，打开 Host 文档，不是浏览器下载。
+完整配置 API 保留自身文件／源码哈希合同，共用同一 Profile 写入者；完整配置哈希不是 Settings 表单 revision。[文档打开](plugin-authoring.zh.md#应用配置与-settings-文档打开)是另行授权的 Host 操作，打开 Host 文档，不是浏览器下载。
