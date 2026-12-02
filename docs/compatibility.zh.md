@@ -44,7 +44,7 @@ Registry 删除时先撤销运行时身份，再通知各 Fiber 并启动同组�
 
 ## Profile 中的平台限定
 
-DSH 包可用 `dsh.bundle.platforms` 限定 Host。Profile 在读取 patch 前校验声明；已保存的不兼容 bundle 会列入跳过诊断，用户仍可取消选择。新增选择和包管理操作在保存前使用同一校验。Windows 取 `win32`，WSL 同时匹配 `linux` 和 `wsl`。独立消费者也可以调用 `PackageManifest.AssertBundlePlatform()`。此规则适用于带有 DSH package.json 的安装 bundle，以及在检查时提供该声明的工具链。内置 NuGet 适配器把 cordis.plugin.json 投影为 patch 清单；原生 CLR 作者格式没有 bundle 平台字段。
+DSH 包可用 `dsh.bundle.platforms` 限定 Host。Profile 在读取 patch 前校验声明；已保存的不兼容 bundle 会列入跳过诊断。普通 bundle 仍可取消选择，提供管理条目的 bundle 仍受保护。新增选择和包管理操作在保存前使用同一校验。Windows 取 `win32`，WSL 同时匹配 `linux` 和 `wsl`。独立消费者也可以调用 `PackageManifest.AssertBundlePlatform()`。此规则适用于带有 DSH package.json 的安装 bundle，以及在检查时提供该声明的工具链。内置 NuGet 适配器把 cordis.plugin.json 投影为 patch 清单；原生 CLR 作者格式没有 bundle 平台字段。
 
 ## 开发 SDK 与 Host 运行时
 

@@ -44,7 +44,7 @@ Registry deletion withdraws the runtime identity before notifying its fibers and
 
 ## Platform-specific profile bundles
 
-A DSH package can restrict its Host through `dsh.bundle.platforms`. Profile loading checks the declaration before reading patches. An incompatible saved bundle appears in the skipped diagnostics and can still be deselected. New selections and package admission use the same check before saving. Windows matches `win32`; WSL matches both `linux` and `wsl`. Consumers inspecting a manifest can call `PackageManifest.AssertBundlePlatform()`. This applies to installation bundles with a DSH package.json and toolchains that supply that declaration for inspection. The built-in NuGet adapter projects cordis.plugin.json into a patch manifest. Its native CLR authoring format has no bundle platform field.
+A DSH package can restrict its Host through `dsh.bundle.platforms`. Profile loading checks the declaration before reading patches. An incompatible saved bundle appears in the skipped diagnostics. Ordinary bundles can be deselected. Bundles owning management entries stay protected. New selections and package admission use the same check before saving. Windows matches `win32`; WSL matches both `linux` and `wsl`. Consumers inspecting a manifest can call `PackageManifest.AssertBundlePlatform()`. This applies to installation bundles with a DSH package.json and toolchains that supply that declaration for inspection. The built-in NuGet adapter projects cordis.plugin.json into a patch manifest. Its native CLR authoring format has no bundle platform field.
 
 ## Development SDK and Host runtime
 
