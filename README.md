@@ -6,9 +6,17 @@ Cordis.NET lets you build C# applications from plugins that provide services, de
 
 The project is a faithful, idiomatic .NET port of the DSH-maintained Cordis runtime and its application infrastructure. Ordinary plugins run in process and do not require Node or Remote.
 
+## Choose your .NET runtime
+
+- **Current published packages (`0.2.2-alpha.1`):** Built with SDK `10.0.114` and distributed as `net10.0` packages, consumable from both `.NET 10` and `.NET 11` Hosts.
+- **Dynamic CLR plugins and long-lived in-process hot replacement:** **Run the Host on `.NET 11`.** On `.NET 10`, `TypeDescriptor`'s static cache can retain collectible types and prevent old-generation assembly reclamation ([dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)). `.NET 11` fixes that cache root retention ([dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)). Even on `.NET 11`, retained managed references (delegates, `Type` references, active tasks, event subscriptions) can still keep an `AssemblyLoadContext` alive, and OS file handles can separately block physical deletion of shadow or retained files after collection.
+- **When `.NET 10` works:** Ordinary static/in-process plugin composition (JIT and Native AOT) and partial dynamic loading, replacement, and unloading scenarios work on `.NET 10`, subject to the `TypeDescriptor` limitation above.
+- **Verify the actual executing runtime:** Installing the `.NET 11` SDK or runtime does not automatically run a `net10.0` app on `.NET 11`. Prefer targeting `<TargetFramework>net11.0</TargetFramework>` directly in your Host project. For an existing `net10.0` Host executable, `RollForward=Major` still selects `.NET 10` whenever `.NET 10` is installed (falling back to `.NET 11` only when `.NET 10` is absent), whereas `RollForward=LatestMajor` selects the highest installed major runtime in a controlled environment. Confirm `RuntimeInformation.FrameworkDescription` at startup. See [Choose a Host runtime](docs/clr-artifacts.md#choose-a-host-runtime).
+- **Planned next baseline (not yet shipped):** The next development baseline will migrate Cordis.NET fully to `.NET 11` (SDK `11.0.100`, single `net11.0` public packages, CLI/examples/tests on `.NET 11`, no multi-targeting, C# 14 retained, DSH `0.2.2-rc.5` / Cordis `4.1.0` behavior baseline unchanged).
+
 ## Get started
 
-Install the preview (`0.2.2-alpha.1`) in a .NET 10 application:
+Install the preview (`0.2.2-alpha.1`, `net10.0` packages) in a `.NET 10` or `.NET 11` application (use `-f net11.0` if your Host will load and hot-replace dynamic CLR plugins):
 
 ```console
 dotnet new console -n MyApp -f net10.0

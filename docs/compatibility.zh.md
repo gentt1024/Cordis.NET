@@ -52,7 +52,10 @@ DSH 包可在 `package.json` 中通过 `dsh.bundle.platforms` 限定宿主平台
 
 ## 开发 SDK 与 Host 运行时
 
-仓库使用 SDK `10.0.114`（C# 14、`AnalysisLevel` 10）构建并交付单一 `lib/net10.0` 库批次。Windows 与 Linux 的 portable 消费者在 .NET 10 与 .NET 11 宿主上运行同一份框架依赖型 CLR 部署。采用 SDK 11 编写插件有独立的验收条件（Roslyn 程序集绑定、工具启动与锁定还原）。在 .NET 11 开发宿主上，`TypeDescriptor` 会释放可回收类型的缓存元数据，但残留引用与 Windows 文件句柄仍可能延迟物理影子目录清理（见 [CLR 制品指南](clr-artifacts.zh.md#选择开发-host-的运行时)）。
+已发布的 `0.2.2-alpha.1` 使用 SDK `10.0.114`（C# 14、`AnalysisLevel` 10）构建并交付单一 `lib/net10.0` 库批次。Windows 与 Linux 的 portable 消费者可在 `.NET 10` 与 `.NET 11` 宿主上运行同一份框架依赖型 CLR 部署。
+
+- **动态 CLR 插件下的 `.NET 10` 与 `.NET 11`：**`.NET 10` 支持普通插件组合以及部分动态加载、替换与回收场景，但其 `TypeDescriptor` 静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）。`.NET 11` 修复了该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)），因此进行进程内 CLR 热替换的长驻 Host 明确推荐实际运行于 `.NET 11`——优先在 Host 工程中直接设置 `<TargetFramework>net11.0</TargetFramework>`（对已有 `net10.0` 可执行程序，`RollForward=Major` 在同时安装 `.NET 10` 与 `.NET 11` 时仍优先选择 `.NET 10`，仅在缺失 `.NET 10` 时回退到 `.NET 11`；在受控环境中需用 `RollForward=LatestMajor` 选择最高已安装主版本；请以 `RuntimeInformation.FrameworkDescription` 确认）。在 `.NET 11` 上，残留托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍可阻止 ALC 回收，而操作系统文件句柄则可能单独阻止回收后的影子目录或保留文件物理删除（见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。
+- **下一阶段基线计划（尚未交付）：**Cordis.NET 下一开发阶段已决定全面迁移至 `.NET 11`——固定构建 SDK `11.0.100`、公共 NuGet 制品统一为单一 `net11.0`（不引入多目标编译）、CLI/Host/示例/测试统一采用 `.NET 11`、暂保持 C# 14（C# 15 接纳另行讨论）、DSH `0.2.2-rc.5` / Cordis `4.1.0` 行为基线保持不变。工程迁移及 SDK 11 的 Roslyn 绑定、工具启动与锁定还原验证尚在进行中。
 
 ## HMR 配置监听、本地 CLR 来源与离线 Profile 包
 

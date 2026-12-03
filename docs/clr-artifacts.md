@@ -4,13 +4,21 @@ English | [中文](clr-artifacts.zh.md)
 
 Load complete stable artifacts directly, preserve their shared contracts, and retire them through their owners. Starting another process or collectible AssemblyLoadContext does not require another bundle copy. Dynamic CLR loading requires an ordinary .NET runtime.
 
-## Choose a development Host runtime
+## Choose a Host runtime
 
-Use .NET 11 for a development Host that replaces CLR plugins in process. Reference the same Cordis.NET `net10.0` packages from a `net10.0` or `net11.0` Host. Choose plugins and shared contracts compatible with the Host. Build source plugins with the supported authoring SDK.
+<a id="choose-a-development-host-runtime"></a>
 
-On .NET 11, TypeDescriptor can release cached metadata for collectible types. A retained delegate, Type, task or event subscription can still keep a generation alive. After its owners stop, observe the unload request, the weak context and physical shadow deletion separately. A Windows file handle can prevent deletion even after the weak context dies.
+Published `0.2.2-alpha.1` delivers `net10.0` packages that can be referenced by both `net10.0` and `net11.0` Hosts. For dynamic CLR plugins and long-lived in-process hot replacement, **run the Host actually on `.NET 11`**.
 
-For a long-lived development Host, bound the number and total bytes of pending shadows before preparing a replacement. When the budget is exhausted, keep serving the current implementation and report the oldest pending directory and its unload state. Retry cleanup after releasing known owners. An explicitly requested GC during an idle development window can help diagnose retention and incurs process-wide pauses. Physical cleanup has no guaranteed deadline.
+- **Why `.NET 11` is recommended:** On `.NET 10`, ordinary plugin composition and partial dynamic loading, replacement, and unloading work, but `TypeDescriptor`'s static cache can retain collectible types and block old-generation assembly reclamation ([dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)). `.NET 11` fixes that cache root retention ([dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)).
+- **Unload and deletion boundaries are separate on `.NET 11`:** `.NET 11` does not guarantee that every `AssemblyLoadContext` will collect: retained managed references (delegates, `Type` references, active tasks, or event subscriptions) keep an `AssemblyLoadContext` alive and block GC collection. Separately, OS file handles (such as open Windows handles) can prevent physical deletion of shadow or retained files even after the weak context is collected. Observe the unload request, the weak context, and physical deletion independently.
+- **Select and verify the actual executing runtime:** Installing the `.NET 11` SDK or runtime does not automatically execute a `net10.0` application on `.NET 11`.
+  1. **Recommended:** Target `<TargetFramework>net11.0</TargetFramework>` directly in your Host project (it directly consumes Cordis.NET `0.2.2-alpha.1` `net10.0` packages).
+  2. **Existing `net10.0` Host executable:** Understand how .NET roll-forward selects a runtime: `Major` (`--roll-forward Major` / `DOTNET_ROLL_FORWARD=Major` / `<RollForward>Major</RollForward>`) still prefers `.NET 10` when both `.NET 10` and `.NET 11` are installed, and rolls forward to `.NET 11` only when no compatible `.NET 10` runtime is present. To select `.NET 11` even when `.NET 10` is installed, use `LatestMajor` (`--roll-forward LatestMajor` / `DOTNET_ROLL_FORWARD=LatestMajor` / `<RollForward>LatestMajor</RollForward>`) in a controlled runtime environment (where no newer unwanted major runtime is installed).
+  Confirm the running process with `System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription` (expect `.NET 11.x`) or `Environment.Version`. Note that Cordis.NET's own repository `global.json` pins SDK `10.0.114` for building the framework; external consumer Hosts choose their own SDK and target framework.
+- **Planned next baseline:** The next Cordis.NET development phase is migrating fully to `.NET 11` (`SDK 11.0.100`, single `net11.0` packages, no multi-targeting, C# 14 retained). That migration is not yet shipped; `0.2.2-alpha.1` remains `net10.0`.
+
+Choose plugins and shared contracts compatible with the Host, and build source plugins with a supported SDK. For a long-lived development Host, bound the number and total bytes of pending shadows before preparing a replacement. When the budget is exhausted, keep serving the current implementation and report the oldest pending directory and its unload state. Retry cleanup after releasing known owners. An explicitly requested GC during an idle development window can help diagnose retention and incurs process-wide pauses. Physical cleanup has no guaranteed deadline.
 
 ## Run a plugin from its source tree
 

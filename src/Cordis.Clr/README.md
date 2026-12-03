@@ -6,13 +6,13 @@ Load independently deployed CLR plugins from complete artifact directories, repl
 
 ## Install
 
-Use the .NET 10 SDK and matching Cordis.NET package versions. Install the preview (`0.2.2-alpha.1`):
+Published `0.2.2-alpha.1` ships `net10.0` packages consumable from `.NET 10` or `.NET 11` Hosts. Use matching Cordis.NET package versions:
 
 ```console
 dotnet add package Cordis.NET.Clr --version 0.2.2-alpha.1
 ```
 
-This version uses DSH `0.2.2-rc.5` / Cordis `4.1.0`. See the [migration notes](../../docs/compatibility.md) when upgrading.
+**Runtime recommendation:** For dynamic CLR plugins and long-lived in-process hot replacement, run your Host actually on **`.NET 11`**—prefer targeting `<TargetFramework>net11.0</TargetFramework>` directly in the Host project. For an existing `net10.0` executable, `RollForward=Major` still selects `.NET 10` when `.NET 10` is installed (falling back to `.NET 11` only when `.NET 10` is absent), whereas `RollForward=LatestMajor` selects the highest installed major runtime in a controlled environment; verify `RuntimeInformation.FrameworkDescription` at startup. `.NET 10` supports partial dynamic loading and replacement, but its `TypeDescriptor` static cache can retain collectible types ([dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656), fixed in `.NET 11` via [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)). Even on `.NET 11`, retained managed references (delegates, `Type` references, active tasks, event subscriptions) still prevent ALC collection, and OS file handles can separately block physical file deletion after collection. See [Choose a Host runtime](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.md#choose-a-host-runtime) and [migration notes](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.md). The next development baseline plans to migrate fully to `net11.0` (not yet shipped).
 
 ## Use this package
 

@@ -6,13 +6,13 @@ Integrate one Cordis root with Microsoft Generic Host startup and shutdown. Publ
 
 ## Install
 
-Use the .NET 10 SDK and matching Cordis.NET package versions. Install the preview (`0.2.2-alpha.1`):
+Published `0.2.2-alpha.1` ships `net10.0` packages consumable from `.NET 10` or `.NET 11` Hosts. Use matching Cordis.NET package versions:
 
 ```console
 dotnet add package Cordis.NET.Hosting --version 0.2.2-alpha.1
 ```
 
-This version uses DSH `0.2.2-rc.5` / Cordis `4.1.0`. See the [migration notes](../../docs/compatibility.md) when upgrading.
+This version uses DSH `0.2.2-rc.5` / Cordis `4.1.0`; see [migration notes](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.md). For Hosts loading and hot-replacing dynamic CLR plugins, running actually on `.NET 11` is recommended (see [Choose a Host runtime](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.md#choose-a-host-runtime)); the next development baseline plans to migrate fully to `net11.0` (not yet shipped).
 
 ## Use this package
 
