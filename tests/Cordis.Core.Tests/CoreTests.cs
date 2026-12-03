@@ -233,9 +233,160 @@ public sealed class CoreTests
         });
     }
 
+    [Theory]
+    [InlineData("unrelated notification")]
+    [InlineData("dependency notification")]
+    [InlineData("replacement provider")]
+    [InlineData("restart")]
+    [InlineData("update")]
+    [InlineData("dispose")]
+    public async Task FailedActivationRetainsItsErrorUntilUpdated(string action)
+    {
+        var failure = new InvalidOperationException("failed apply");
+        var reports = new List<Exception>();
+        await using var root = new Context(reports.Add);
+        await root.RunAsync(async ctx =>
+        {
+            var service = new Plugin<string>
+            {
+                Apply = (owner, value) => owner.Provide("dep", value)
+            };
+            var provider = ctx.Plugin(service, "first");
+            await provider.WaitAsync();
+            var attempts = new List<(int Config, string? Dependency)>();
+            int cleanups = 0;
+            var fiber = ctx.Plugin(
+                new Plugin<int>
+                {
+                    Inject = ["dep"],
+                    Apply = (owner, config) =>
+                    {
+                        attempts.Add((config, owner.Get<string>("dep")));
+                        owner.Effect(() => (Action)(() => cleanups++));
+                        if (attempts.Count == 1)
+                            throw failure;
+                    }
+                },
+                1);
+            Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(fiber.WaitAsync));
+            switch (action)
+            {
+                case "unrelated notification":
+                    Assert.Empty(ctx.Reflect.Notify("other"));
+                    break;
+                case "dependency notification":
+                    Assert.Same(fiber, Assert.Single(ctx.Reflect.Notify("dep")));
+                    break;
+                case "replacement provider":
+                    await provider.DisposeAsync();
+                    await ctx.Plugin(service, "second").WaitAsync();
+                    Assert.Equal("second", ctx.Get<string>("dep"));
+                    break;
+                case "restart":
+                    Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(fiber.RestartAsync));
+                    break;
+                case "update":
+                    await fiber.UpdateAsync(2);
+                    break;
+                case "dispose":
+                    await fiber.DisposeAsync();
+                    break;
+            }
+
+            if (action == "update")
+            {
+                await fiber.WaitAsync();
+                Assert.Equal(FiberState.Active, fiber.State);
+                Assert.Null(fiber.Error);
+                Assert.Equal([(1, "first"), (2, "first")], attempts);
+            }
+            else
+            {
+                Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(fiber.WaitAsync));
+                Assert.Same(failure, fiber.Error);
+                Assert.Equal(action == "dispose" ? FiberState.Disposed : FiberState.Failed, fiber.State);
+                Assert.Equal((1, "first"), Assert.Single(attempts));
+            }
+
+            Assert.Equal(1, cleanups);
+            Assert.Same(failure, Assert.Single(reports));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyAnUpdateCanRecoverDuringFailedActivationCleanup(bool update)
+    {
+        var failure = new InvalidOperationException("failed before cleanup");
+        var reports = new List<Exception>();
+        await using var root = new Context(reports.Add);
+        await root.RunAsync(async ctx =>
+        {
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            ctx.Provide("dep", 1);
+            var events = new List<string>();
+            var fiber = ctx.Plugin(
+                new Plugin<int>
+                {
+                    Inject = ["dep"],
+                    Apply = (owner, value) =>
+                    {
+                        events.Add($"apply {value}");
+                        if (events.Count != 1)
+                            return;
+                        owner.Effect(() => new AsyncCleanup(async () =>
+                        {
+                            entered.TrySetResult();
+                            await release.Task;
+                            events.Add("cleaned");
+                        }));
+                        throw failure;
+                    }
+                },
+                1);
+            var settling = fiber.WaitAsync();
+            Task? change = null;
+            try
+            {
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.Same(failure, fiber.Error);
+                if (update)
+                    change = fiber.UpdateAsync(2);
+                else
+                    Assert.Same(fiber, Assert.Single(ctx.Reflect.Notify("dep")));
+                Assert.Equal(["apply 1"], events);
+            }
+            finally
+            {
+                release.TrySetResult();
+            }
+
+            if (change is not null)
+            {
+                await Task.WhenAll(settling, change);
+                await fiber.WaitAsync();
+                Assert.Null(fiber.Error);
+                Assert.Equal(FiberState.Active, fiber.State);
+                Assert.Equal(["apply 1", "cleaned", "apply 2"], events);
+            }
+            else
+            {
+                Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => settling));
+                Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(fiber.WaitAsync));
+                Assert.Equal(FiberState.Failed, fiber.State);
+                Assert.Equal(["apply 1", "cleaned"], events);
+            }
+
+            Assert.Same(failure, Assert.Single(reports));
+        });
+    }
+
     [Fact]
     public async Task SupersededApplyFailureCleansUpWithoutFailingNewTarget()
     {
+        var failure = new InvalidOperationException("obsolete activation");
         var errors = new List<Exception>();
         await using var root = new Context(errors.Add);
         await root.RunAsync(async ctx =>
@@ -253,7 +404,7 @@ public sealed class CoreTests
                         {
                             entered.SetResult();
                             await release.Task;
-                            throw new InvalidOperationException("obsolete activation");
+                            throw failure;
                         }
                     }
                 },
@@ -262,7 +413,7 @@ public sealed class CoreTests
             fiber.Update(2);
             release.SetResult();
             await fiber.WaitAsync();
-            Assert.Contains(errors, error => error.Message == "obsolete activation");
+            Assert.Same(failure, Assert.Single(errors));
             Assert.Null(fiber.Error);
             Assert.Equal(FiberState.Active, fiber.State);
             Assert.Equal(2, fiber.Config);

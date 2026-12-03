@@ -393,7 +393,7 @@ public sealed class Fiber : IAsyncDisposable
     private void SetEpoch(string epoch)
     {
         string previous = _epoch;
-        if (epoch == previous)
+        if (epoch == previous || _error is not null)
             return;
         _epoch = epoch;
         if (_inertia is not null)
@@ -521,7 +521,7 @@ public sealed class Fiber : IAsyncDisposable
             ExceptionDispatchInfo.Capture(_error).Throw();
     }
 
-    /// <summary>Reapply current raw configuration, retaining this registration and Context.</summary>
+    /// <summary>Reapply current raw configuration, retaining this registration and Context. A failed activation rethrows its retained error until updated.</summary>
     public Task RestartAsync() =>
         Execution.RunAsync(() =>
         {

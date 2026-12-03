@@ -42,7 +42,7 @@ Fiber 更新、Loader 提交与 Include 日志遵循锁定的 DSH `9c2670d`。Fi
 
 ## Core 服务绑定寿命
 
-服务通知遵循锁定 DSH `9c2670d` 的按名谓词检查与 `Active` 发布边界。同一提供者重新注册同名服务会产生新绑定；即使消费者仍在加载，旧激活也须先完成清理再使用新绑定，且提供者资源保留到持有该绑定的依赖者清理完成。活动 Fiber 显式撤回服务且无依赖者时可同步完成。Fiber 退出时会给子级清理继承服务的机会。被取代的启动失败仍上报诊断，同时新目标继续启动；显式重启或更换绑定可恢复已失败插件。清理依赖协作，没有固定时限。[Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
+服务通知遵循锁定 DSH `9c2670d` 的按名谓词检查与 `Active` 发布边界。同一提供者重新注册同名服务会产生新绑定；即使消费者仍在加载，旧激活也须先完成清理再使用新绑定，且提供者资源保留到持有该绑定的依赖者清理完成。活动 Fiber 显式撤回服务且无依赖者时可同步完成。Fiber 退出时会给子级清理继承服务的机会。被取代的启动失败仍上报诊断，同时新目标继续启动。一旦 Fiber 保留配置或 Apply 的异常，服务通知和提供者替换都会保留失败状态。`RestartAsync()` 和 `WaitAsync()` 均重抛原异常。需要主动重试同一登记时，调用 `UpdateAsync(rawConfig)`；使用原始配置进行内存重试时传入 `noSave: true`。处置可以成功完成，之后单独等待仍会收到原异常。清理依赖协作，没有固定时限。[Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
 
 Registry 删除先移除运行时身份，再通知各 Fiber 并启动同级清理；监听器可在退出期间重新注册同一插件，旧 Fiber 只从原注册分离。Registry 撤销后 Loader 保留已保存的条目选择。移除条目先从树中摘除并发出末项为 `false` 的 `loader/partial-dispose`，此时异步清理可能仍在运行；显式删除等待清理完成。文件刷新期间无关同级条目可在已移除同级清理时启动，刷新等待两者结束。条目跨组移动继承新父级 Fiber。事件观察者针对字符串事件名识别 `parallel` 派发与一次性 `waterfall` 委派；JavaScript `Symbol` 事件无 CLR 映射。
 
