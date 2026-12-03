@@ -12,7 +12,7 @@
 dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.1
 ```
 
-默认情况下，`net10.0` 全局工具运行在匹配的 `.NET 10` 与 ASP.NET Core 10 运行时上。仅安装 `.NET 11` 不会自动前滚：若需让 `cordis` 在 `.NET 11` 运行时上执行（长期动态 CLR 热替换 Host 推荐），请设置 `DOTNET_ROLL_FORWARD=Major`（或通过 `dotnet` 启动时传入 `--roll-forward Major`）并核对实际运行时，见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)。下一开发基线计划将 CLI 迁移至 `net11.0`（尚未发布）。
+默认情况下，`net10.0` 全局工具运行在匹配的 `.NET 10` 与 ASP.NET Core 10 运行时上。仅安装 `.NET 11` 不会自动前滚：`DOTNET_ROLL_FORWARD=Major` 仅在本机未安装兼容 `.NET 10` 运行时时才会回退前滚到 `.NET 11`（同时安装 `.NET 10` 与 `.NET 11` 时 `Major` 仍优先选择 `.NET 10`）。在同时装有 `.NET 10` 的受控运行时环境中，需设置 `DOTNET_ROLL_FORWARD=LatestMajor`（或通过 `dotnet` 启动时传入 `--roll-forward LatestMajor`）以选用已安装的最高主版本运行时（长期动态 CLR 热替换 Host 推荐），并核对实际运行时，见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)。下一开发基线计划将 CLI 迁移至 `net11.0`（尚未发布）。
 
 源码开发时，在仓库根目录使用固定 SDK，运行 `dotnet run --project tools/Cordis.Cli -- <command-and-arguments>`。尚未发布的修正见[发行与源码状态](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#当前支持与发行状态)。
 
