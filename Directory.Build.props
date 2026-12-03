@@ -14,7 +14,7 @@
     <Description>A native .NET implementation of the pinned DeepSeek Harness Cordis model.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>dotnet;plugin-system;modularity;cordis</PackageTags>
-    <PackageReleaseNotes>Requires .NET 11. Built with SDK 11.0.100 and C# 14 against the DSH 0.2.2-rc.5 and Cordis 4.1.0 behavior baseline.</PackageReleaseNotes>
+    <PackageReleaseNotes>Requires .NET 11. Built with SDK 11.0.100 and C# 14 against the DSH 0.2.2-rc.5 and Cordis 4.1.0 behavior baseline. Failed Fibers retain their error across Restart and dependency notifications. Use UpdateAsync with the intended configuration for an explicit retry. Development Hosts can opt in to observe completed builds of authorized, selected local links.</PackageReleaseNotes>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/gentt1024/Cordis.NET.git</RepositoryUrl>
     <PackageProjectUrl>https://github.com/gentt1024/Cordis.NET</PackageProjectUrl>
