@@ -4,8 +4,9 @@ English | [中文](development.zh.md)
 
 ## Current support and release status
 
-- **Release identity:** [0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1). The release page records availability, final tag and artifact checksums.
+- **Release identity:** [0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1) (built with SDK `10.0.114`, shipping `net10.0` NuGet packages consumable on `.NET 10` and `.NET 11` Hosts; `.NET 11` is recommended for dynamic CLR hot-replacement Hosts, see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime)). The release page records availability, final tag and artifact checksums.
 - **Source baseline:** The [upstream lock](../upstream.lock.json) pins DSH `0.2.2-rc.5` (`9c2670d`) and Cordis `4.1.0`. See the [changelog](../CHANGELOG.md) for migration from `0.2.1-alpha.4` and the [release procedure](publication-readiness.md) for formal validation.
+- **Planned next .NET baseline (not yet delivered):** The next development phase will migrate fully to `.NET 11` (`SDK 11.0.100`, single `net11.0` public NuGet artifacts, CLI/Host/examples/tests on `.NET 11`, no multi-targeting, C# 14 retained, DSH `0.2.2-rc.5` / Cordis `4.1.0` behavior baseline unchanged). Current source and `0.2.2-alpha.1` remain on `SDK 10.0.114` / `net10.0` until that migration lands.
 
 Use one matching package and tool batch; a passing PR or local candidate build does not establish formal publication.
 

@@ -8,7 +8,7 @@
 
 ## 从可运行示例开始
 
-编写插件与服务使用 Core，配置辅助工具使用 Composition。进程内 C# 插件使用 .NET 10，不需要浏览器或 Node。
+编写插件与服务使用 Core，配置辅助工具使用 Composition。进程内 C# 插件可在 `.NET 10` 或 `.NET 11` 上运行（`0.2.2-alpha.1` 制品为 `net10.0`），不需要浏览器或 Node。涉及动态 CLR 插件与进程内热替换时见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)。
 
 在仓库根目录使用 `global.json` 固定的 SDK 运行以下源码示例。若不检出仓库、直接使用已发布的 NuGet 包，请看[快速开始](getting-started.zh.md)。
 

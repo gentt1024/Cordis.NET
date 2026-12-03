@@ -6,9 +6,17 @@ Cordis.NET 用插件组织 C# 应用：插件提供服务、声明依赖，并�
 
 本项目是 DSH 维护的 Cordis 运行时及其应用基础设施的忠实、地道 .NET port。普通插件在进程内运行，不需要 Node 或 Remote。
 
+## 选择 .NET 运行时
+
+- **当前已发布版本（`0.2.2-alpha.1`）：**使用 SDK `10.0.114` 构建，公共 NuGet 制品为 `net10.0`，可同时由 `.NET 10` 与 `.NET 11` Host 消费。
+- **动态 CLR 插件与长期进程内热替换：推荐将 Host 实际运行于 `.NET 11`。**在 `.NET 10` 上，`TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）；`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。不过 `.NET 11` 同样不保证所有 ALC 必然回收——残留委托、`Type` 引用、未结束任务、事件订阅或系统文件句柄仍会阻止回收或删除。
+- **`.NET 10` 的适用范围：**普通静态/进程内插件组合（JIT 与 Native AOT）以及部分动态加载、替换和回收场景可在 `.NET 10` 上工作，但受上述 `TypeDescriptor` 缓存限制约束。
+- **确认实际执行的运行时：**仅安装 `.NET 11` SDK 或 Runtime 并不等于 `net10.0` 应用就会运行在 `.NET 11` 上。请在 Host 工程中将目标框架设为 `<TargetFramework>net11.0</TargetFramework>`，或为 `net10.0` 可执行程序显式开启 `--roll-forward Major` / `DOTNET_ROLL_FORWARD=Major`，并在启动时检查 `RuntimeInformation.FrameworkDescription`。详见[选择 Host 运行时](docs/clr-artifacts.zh.md#选择-host-运行时)。
+- **下一阶段基线计划（尚未发布）：**Cordis.NET 下一开发基线已决定全面迁移至 `.NET 11`（固定 SDK `11.0.100`、公共 NuGet 制品统一为 `net11.0`、CLI/示例/测试统一采用 `.NET 11`、不引入多目标编译、保持 C# 14、DSH `0.2.2-rc.5` / Cordis `4.1.0` 行为基线不变）。该迁移尚未交付，当前已发布制品仍为 `net10.0`。
+
 ## 开始使用
 
-在 .NET 10 应用中安装预览版 `0.2.2-alpha.1`：
+在 `.NET 10` 或 `.NET 11` 应用中安装预览版 `0.2.2-alpha.1`（`net10.0` 制品；若 Host 需要进程内动态加载与热替换 CLR 插件，请将 `-f` 设为 `net11.0`）：
 
 ```console
 dotnet new console -n MyApp -f net10.0

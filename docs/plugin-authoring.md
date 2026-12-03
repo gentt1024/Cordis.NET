@@ -8,7 +8,7 @@ These guides cover Cordis.NET `0.2.2-alpha.1`. See the [compatibility guide](com
 
 ## Start with the runnable example
 
-Use Core for plugins and services, and Composition for configuration helpers. In-process C# plugins use .NET 10 and require neither a browser nor Node.
+Use Core for plugins and services, and Composition for configuration helpers. In-process C# plugins work on `.NET 10` or `.NET 11` (the `0.2.2-alpha.1` packages target `net10.0`) and require neither a browser nor Node. For dynamic CLR plugins and in-process hot replacement, see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime).
 
 Run these source examples from the repository root with the SDK pinned in `global.json`. For an application that uses published packages without a checkout, start with [getting started](getting-started.md).
 

@@ -6,11 +6,13 @@ Validate configuration, run an ordinary CLR application and manage plugins throu
 
 ## Install the tool
 
-Use the .NET 10 SDK and matching .NET and ASP.NET Core runtimes. Install the published preview:
+Published `0.2.2-alpha.1` ships a `net10.0` tool package. Install the published preview:
 
 ```console
 dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.1
 ```
+
+By default, a `net10.0` global tool runs on matching `.NET 10` and ASP.NET Core 10 runtimes. Installing `.NET 11` does not automatically roll it forward: to run `cordis` on `.NET 11` runtimes (recommended for long-lived dynamic CLR hot-replacement hosts), set `DOTNET_ROLL_FORWARD=Major` (or pass `--roll-forward Major` when launching via `dotnet`) and confirm the active runtime; see [Choose a Host runtime](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.md#choose-a-host-runtime). The next development baseline plans to migrate the CLI to `net11.0` (not yet shipped).
 
 For source development, run `dotnet run --project tools/Cordis.Cli -- <command-and-arguments>` from the repository root with its pinned SDK. See [release and source status](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.md#current-support-and-release-status) for unpublished fixes.
 
