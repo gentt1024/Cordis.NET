@@ -11,10 +11,10 @@
 已发布的 `0.2.2-alpha.1` 交付 `net10.0` 包，可由 `net10.0` 与 `net11.0` Host 共同引用。对于动态 CLR 插件及长期进程内热替换场景，**明确推荐将 Host 实际运行于 `.NET 11`**。
 
 - **为什么推荐 `.NET 11`：**`.NET 10` 支持普通插件组合以及部分动态加载、替换和回收场景，但 `TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）。`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。
-- **`.NET 11` 仍遵循协作卸载边界：**`.NET 11` 并不保证所有 `AssemblyLoadContext` 都会回收。残留的委托、`Type`、未结束任务或事件订阅仍可能留住旧代。停止使用方后，请分别观察卸载请求、弱引用和影子目录的物理删除结果；在 Windows 上即使弱引用已失效，未释放的文件句柄仍可能阻止删除。
-- **确认实际执行的运行时：**仅在机器上安装 `.NET 11` SDK 或 Runtime，并不会自动让 `net10.0` 应用运行在 `.NET 11` 上。请明确选择以下方式之一：
-  1. 在 Host 工程中将目标框架设为 `<TargetFramework>net11.0</TargetFramework>`（可直接引用 Cordis.NET `0.2.2-alpha.1` 的 `net10.0` 包）。
-  2. 若运行既有的 `net10.0` 可执行 Host，通过 `--roll-forward Major`、`DOTNET_ROLL_FORWARD=Major` 或在可执行工程中配置 `<RollForward>Major</RollForward>` 显式开启大版本前滚。
+- **`.NET 11` 上需区分卸载回收与物理删除两层边界：**`.NET 11` 并不保证所有 `AssemblyLoadContext` 必然回收——残留的托管引用（委托、`Type` 引用、未结束任务或事件订阅）会继续保持 `AssemblyLoadContext` 存活并阻止 GC 回收。与之独立的是操作系统文件句柄限制（例如 Windows 打开句柄）：即使弱引用已显示 ALC 回收完成，文件句柄仍可能阻止影子目录或保留文件的物理删除。停止使用方后，请分别观察卸载请求、弱引用状态与物理删除结果。
+- **正确选择并确认实际执行的运行时：**仅在机器上安装 `.NET 11` SDK 或 Runtime，并不会自动让 `net10.0` 应用运行在 `.NET 11` 上。
+  1. **优先推荐：**在 Host 工程中直接将目标框架设为 `<TargetFramework>net11.0</TargetFramework>`（可直接消费 Cordis.NET `0.2.2-alpha.1` 的 `net10.0` 包）。
+  2. **已有 `net10.0` 可执行 Host：**注意区分 .NET 前滚策略——`Major`（`--roll-forward Major` / `DOTNET_ROLL_FORWARD=Major` / `<RollForward>Major</RollForward>`）在同时安装 `.NET 10` 与 `.NET 11` 时仍会优先选择 `.NET 10`，仅在缺失兼容的 `.NET 10` 运行时时才会回退前滚到 `.NET 11`；若希望在已安装 `.NET 10` 的机器上选用 `.NET 11`，请在受控运行时环境中使用 `LatestMajor`（`--roll-forward LatestMajor` / `DOTNET_ROLL_FORWARD=LatestMajor` / `<RollForward>LatestMajor</RollForward>`，它会选择已安装的最高主版本运行时）。
   启动后请通过 `System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription`（应显示 `.NET 11.x`）或 `Environment.Version` 核对实际运行时。仓库根目录 `global.json` 固定 SDK `10.0.114` 仅用于构建 Cordis.NET 自身，外部消费者 Host 可自行选择 SDK 与目标框架。
 - **下一阶段基线计划：**Cordis.NET 下一开发阶段已决定全面迁移至 `.NET 11`（固定 SDK `11.0.100`、单一 `net11.0` 包、不引入多目标编译、保持 C# 14）。该工程迁移尚未交付，`0.2.2-alpha.1` 仍为 `net10.0` 制品。
 

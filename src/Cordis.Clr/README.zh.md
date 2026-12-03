@@ -12,7 +12,7 @@
 dotnet add package Cordis.NET.Clr --version 0.2.2-alpha.1
 ```
 
-**运行时推荐：**对于动态 CLR 插件及长期进程内热替换场景，推荐将 Host 实际运行于 **`.NET 11`**（将目标框架设为 `net11.0`，或显式使用 `--roll-forward Major` / `DOTNET_ROLL_FORWARD=Major` 并核对 `RuntimeInformation.FrameworkDescription`）。`.NET 10` 支持部分动态加载与替换，但其 `TypeDescriptor` 静态缓存可能持有可回收类型（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)，已在 `.NET 11` 通过 [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619) 修复）；`.NET 11` 仍不保证所有 ALC 必然回收（残留委托、`Type` 引用、未结束任务、事件订阅或系统文件句柄仍会阻止回收）。详见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)与[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md)。下一开发基线计划全面迁移至 `net11.0`（尚未发布）。
+**运行时推荐：**对于动态 CLR 插件及长期进程内热替换场景，推荐将 Host 实际运行于 **`.NET 11`**——优先在 Host 工程中直接设置 `<TargetFramework>net11.0</TargetFramework>`。对于既有 `net10.0` 可执行程序，`RollForward=Major` 在同时安装 `.NET 10` 与 `.NET 11` 时仍优先选择 `.NET 10`（仅在缺失 `.NET 10` 时回退到 `.NET 11`），而在受控运行时环境中需使用 `RollForward=LatestMajor` 才会选用最高已安装主版本；启动后请以 `RuntimeInformation.FrameworkDescription` 核对。`.NET 10` 支持部分动态加载与替换，但其 `TypeDescriptor` 静态缓存可能持有可回收类型（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)，已在 `.NET 11` 通过 [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619) 修复）。即使在 `.NET 11` 上，残留托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍会阻止 ALC 回收，操作系统文件句柄则会单独阻止回收后的物理文件删除。详见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)与[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md)。下一开发基线计划全面迁移至 `net11.0`（尚未发布）。
 
 ## 按任务使用
 
