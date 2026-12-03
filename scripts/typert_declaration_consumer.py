@@ -71,7 +71,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
     shutil.copyfile(fixtures / "Author.cs", author / "Author.cs")
     shutil.copyfile(fixtures / "ArrayLabels.cs", author / "ArrayLabels.cs")
     run("declaration-author-pack", [dotnet, "pack", author_project, "-c", "Release", "-o", feed])
-    response = author / "obj/Release/net10.0/cordis-typert"
+    response = author / "obj/Release/net11.0/cordis-typert"
     model = response / "IndependentDeclarations.Provider.cordis.model.json"
     owned = [model] + [response / name for name in ("model-roots.rsp", "model-sources.rsp", "model-references.rsp", "model-reference-documents.rsp")]
     authored = json.loads(model.read_text(encoding="utf-8"))
@@ -125,7 +125,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
         assert not any(name.startswith("lib/") for name in archive.namelist()), "Artifact-only package contains an implementation assembly"
 
     sdk = run("declaration-selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-    compiler = source / "cache/cordis.net.composition" / version / "tools/net10.0/typert/Cordis.Typert.Compiler.dll"
+    compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
     roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
     verify_portable_model_identity(source, dotnet, compiler, roslyn, run)
 
@@ -216,7 +216,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
     assert not (invalid / "obj").exists(), "Invalid-root control must start before any successful build"
     rejected = run("declaration-first-invalid-root-build", [dotnet, "build", invalid_project, "-c", "Release"], True)
     assert b"IndependentDeclarations.Invalid.NotDeclared" in rejected and b"must identify one authored declaration" in rejected, rejected
-    invalid_response = invalid / "obj/Release/net10.0/cordis-typert"
+    invalid_response = invalid / "obj/Release/net11.0/cordis-typert"
     invalid_owned = [invalid_response / name for name in ("model-roots.rsp", "model-sources.rsp", "model-references.rsp", "model-reference-documents.rsp")]
     assert all(path.exists() for path in invalid_owned), "Invalid-root failure did not reach model extraction"
     invalid_owned.append(invalid_response / "IndependentDeclarations.InvalidRoot.cordis.model.json")
@@ -228,7 +228,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
         '<ItemGroup><CordisTypertModelRoot Include="IndependentDeclarations.Generated.Root"/></ItemGroup>')
     shutil.copyfile(fixtures / "GeneratedNeighbor.cs", generated / "GeneratedNeighbor.cs")
     run("declaration-generated-neighbor-build", [dotnet, "build", generated_project, "-c", "Release"])
-    generated_model = generated / "obj/Release/net10.0/cordis-typert/DeclarationGeneratedNeighbor.cordis.model.json"
+    generated_model = generated / "obj/Release/net11.0/cordis-typert/DeclarationGeneratedNeighbor.cordis.model.json"
     generated_facts = json.loads(generated_model.read_text(encoding="utf-8"))
     assert any(value["code"] == "CS0534" and value["category"] == "PreGeneratorDeclaration" for value in generated_facts["diagnostics"]), \
         "Pre-generator declaration errors must remain visible without rejecting a valid generated project"
@@ -246,7 +246,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
         catalog_target)
     shutil.copyfile(fixtures / "CatalogConsumer.cs", consumer / "Program.cs")
     run("declaration-catalog-cold-build", [dotnet, "build", consumer_project, "-c", "Release"])
-    catalog = consumer / "obj/Release/net10.0/ordinary.catalog.json"
+    catalog = consumer / "obj/Release/net11.0/ordinary.catalog.json"
     catalog_hash = hashlib.sha256(catalog.read_bytes()).hexdigest()
     catalog_stamp = catalog.stat().st_mtime_ns
     run("declaration-catalog-incremental", [dotnet, "build", consumer_project, "-c", "Release"])
@@ -256,7 +256,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
     assert not catalog.exists(), "Clean retained the catalog consumer's owned output"
     run("declaration-catalog-cold-rebuild", [dotnet, "build", consumer_project, "-c", "Release"])
     assert hashlib.sha256(catalog.read_bytes()).hexdigest() == catalog_hash, "Cold rebuild changed the artifact-only catalog"
-    result = run("declaration-catalog-consumer", [dotnet, consumer / "bin/Release/net10.0/DeclarationCatalogConsumer.dll",
+    result = run("declaration-catalog-consumer", [dotnet, consumer / "bin/Release/net11.0/DeclarationCatalogConsumer.dll",
         packaged_model, catalog])
     assert b"ordinary declaration catalog consumer passed" in result
     assets = json.loads((consumer / "obj/project.assets.json").read_text(encoding="utf-8"))
@@ -336,7 +336,7 @@ def pack_external_data(fixtures, feed, dotnet, composition, run, project):
         '<ItemGroup>' + roots + '</ItemGroup>')
     shutil.copyfile(fixtures / "External.cs", external / "External.cs")
     run("declaration-external-pack", [dotnet, "pack", external_project, "-c", "Release", "-o", feed])
-    model = external / "obj/Release/net10.0/cordis-typert/IndependentDeclarations.External.cordis.model.json"
+    model = external / "obj/Release/net11.0/cordis-typert/IndependentDeclarations.External.cordis.model.json"
     return external, external_project, model
 
 
@@ -366,7 +366,7 @@ def verify_web_contracts(root, feed, output, version, dotnet, composition, run, 
         shutil.copyfile(fixtures / "WebContractRemote.cs", author / "WebContractRemote.cs")
         shutil.copyfile(fixtures / "WebNumericRemote.cs", author / "WebNumericRemote.cs")
         run(label + "-author-pack", [dotnet, "pack", author_project, "-c", "Release", "-o", feed])
-        model = author / ("obj/Release/net10.0/cordis-typert/" + package + ".Provider.cordis.model.json")
+        model = author / ("obj/Release/net11.0/cordis-typert/" + package + ".Provider.cordis.model.json")
         contracts, contracts_project = project("WebContracts" + mode,
             f'<PackageId>{package}.Web</PackageId><Version>1.0.0-alpha</Version>'
             '<CordisTypertService>webContract</CordisTypertService>'
@@ -397,7 +397,7 @@ def verify_web_contracts(root, feed, output, version, dotnet, composition, run, 
             f'<PackageReference Include="{package}.Web" Version="1.0.0-alpha"/>')
         shutil.copyfile(fixtures / "WebContractConsumer.cs", caller / "Program.cs")
         run(label + "-caller-build", [dotnet, "build", caller_project, "-c", "Release"])
-        with hosted(label + "-host", [dotnet, host / f"bin/Release/net10.0/WebHost{mode}.dll", web]) as address:
+        with hosted(label + "-host", [dotnet, host / f"bin/Release/net11.0/WebHost{mode}.dll", web]) as address:
             web_call(label + "-static-caller", address, web, "contracts")
             for name in ("cordis-remote.mjs", "cordis-remote.d.mts"):
                 shutil.copyfile(web / name, web / "runtime" / name)
@@ -406,7 +406,7 @@ def verify_web_contracts(root, feed, output, version, dotnet, composition, run, 
                 for name in ("cordis-remote.mjs", "cordis-remote.d.mts"):
                     shutil.copyfile(web / name, web / "numbers" / name)
                 web_call(label + "-numeric-caller", address, web / "numbers", "numbers")
-            run(label + "-dotnet-caller", [dotnet, caller / f"bin/Release/net10.0/WebCaller{mode}.dll", address])
+            run(label + "-dotnet-caller", [dotnet, caller / f"bin/Release/net11.0/WebCaller{mode}.dll", address])
         schemas = json.loads((web / "host-schemas.json").read_text(encoding="utf-8"))
         for name in ("required", "selected"):
             assert "Name" in schemas["stj/" + name]["required"]
@@ -419,7 +419,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
     fixtures = root / "tests/fixtures/DeclarationModel"
     external, external_project, external_model = external_setup or pack_external_data(fixtures, feed, dotnet, composition, run, project)
     sdk = run("referenced-data-selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-    compiler = source / "cache/cordis.net.composition" / version / "tools/net10.0/typert/Cordis.Typert.Compiler.dll"
+    compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
     roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
     author, author_project = project("ReferencedDataAuthor",
         '<AssemblyName>IndependentReferenced.Provider</AssemblyName>'
@@ -434,7 +434,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
     shutil.copyfile(fixtures / "DataAuthor.cs", author / "DataAuthor.cs")
     shutil.copyfile(fixtures / "ReferencedRemote.cs", author / "ReferencedRemote.cs")
     run("referenced-data-author-pack", [dotnet, "pack", author_project, "-c", "Release", "-o", feed])
-    model = author / "obj/Release/net10.0/cordis-typert/IndependentReferenced.Provider.cordis.model.json"
+    model = author / "obj/Release/net11.0/cordis-typert/IndependentReferenced.Provider.cordis.model.json"
     for package_id, artifact in (("IndependentDeclarations.External", external_model), ("IndependentReferenced.Provider", model)):
         with zipfile.ZipFile(feed / (package_id + ".1.0.0-alpha.nupkg")) as archive:
             assert archive.read("cordis/typert/" + artifact.name) == artifact.read_bytes()
@@ -457,7 +457,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
     design_data = design_time_sources("referenced-data-first-design-time", contracts_project, dotnet, run,
         ["ReferencedDataJson.Data.g.cs"])[0]
     run("referenced-data-contracts-pack", [dotnet, "pack", contracts_project, "-c", "Release", "-o", feed])
-    generated = contracts / "obj/Release/net10.0/cordis-typert/ReferencedDataJson.Data.g.cs"
+    generated = contracts / "obj/Release/net11.0/cordis-typert/ReferencedDataJson.Data.g.cs"
     owned = [generated] + [generated.parent / name for name in ("data-roots.rsp", "data-reference-models.rsp")]
     first_source = generated.read_bytes()
     assert main_identity.encode() in first_source and reference_identity.encode() in first_source, "Generated data lost an explicit model input identity"
@@ -471,7 +471,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
 
     def call(label, default):
         run(label + "-build", [dotnet, "build", caller_project, "-c", "Release"])
-        result = run(label, [dotnet, caller / "bin/Release/net10.0/ReferencedDataConsumer.dll", str(default)])
+        result = run(label, [dotnet, caller / "bin/Release/net11.0/ReferencedDataConsumer.dll", str(default)])
         assert ("referenced ordinary data carrier consumer passed: " + str(default)).encode() in result
         assets = json.loads((caller / "obj/project.assets.json").read_text(encoding="utf-8"))
         assert not any(name.startswith(("IndependentDeclarations.External/", "IndependentReferenced.Provider/"))
@@ -499,7 +499,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
     design_remote = design_time_sources("referenced-remote-first-design-time", remote_project, dotnet, run,
         ["ReferencedClient.Generated.g.cs"])[0]
     run("referenced-remote-contracts-pack", [dotnet, "pack", remote_project, "-c", "Release", "-o", feed])
-    remote_source = remote / "obj/Release/net10.0/cordis-typert/ReferencedClient.Generated.g.cs"
+    remote_source = remote / "obj/Release/net11.0/cordis-typert/ReferencedClient.Generated.g.cs"
     remote_first = remote_source.read_bytes()
     assert reference_identity.encode() in remote_first
     remote_time = remote_source.stat().st_mtime_ns
@@ -521,8 +521,8 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
     shutil.copyfile(fixtures / "ReferencedRemoteHost.cs", remote_host / "Program.cs")
     run("referenced-remote-host-build", [dotnet, "build", remote_host_project, "-c", "Release"])
     def remote_call(label, expected):
-        with hosted(label + "-host", [dotnet, remote_host / "bin/Release/net10.0/ReferencedRemoteHost.dll"]) as address:
-            result = run(label, [dotnet, remote_caller / "bin/Release/net10.0/ReferencedRemoteConsumer.dll", address, str(expected)])
+        with hosted(label + "-host", [dotnet, remote_host / "bin/Release/net11.0/ReferencedRemoteHost.dll"]) as address:
+            result = run(label, [dotnet, remote_caller / "bin/Release/net11.0/ReferencedRemoteConsumer.dll", address, str(expected)])
             assert ("referenced Remote package caller passed: " + str(expected)).encode() in result
             if aot and expected == 11:
                 run("referenced-remote-aot", [source / "referenced-remote-native" /
@@ -541,7 +541,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
         assert not list(web.rglob("*.dll")), "Web client acquired a Provider assembly"
         node = shutil.which("node")
         assert node, "Node is required for the independent TypeScript consumer"
-        with hosted(label + "-host", [dotnet, remote_host / "bin/Release/net10.0/ReferencedRemoteHost.dll"]) as address:
+        with hosted(label + "-host", [dotnet, remote_host / "bin/Release/net11.0/ReferencedRemoteHost.dll"]) as address:
             result = subprocess.run([node, str(root / "scripts/typert-referenced-web-consumer.mjs"),
                 address, str(web)], capture_output=True, timeout=90)
         (output / (label + ".log")).write_bytes(result.stdout + result.stderr)
@@ -695,7 +695,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
                 shutil.copyfile(fixtures / "ReferencedRemoteConsumer.cs", enum_caller / "Program.cs")
                 run("referenced-string-enum-caller-build", [dotnet, "build", enum_project, "-c", "Release"])
                 result = run("referenced-string-enum-caller", [dotnet,
-                    enum_caller / "bin/Release/net10.0/ReferencedStringEnumConsumer.dll", "string-enum"])
+                    enum_caller / "bin/Release/net11.0/ReferencedStringEnumConsumer.dll", "string-enum"])
                 assert b"referenced string enum generated codec consumer passed" in result
                 assets = json.loads((enum_caller / "obj/project.assets.json").read_text(encoding="utf-8"))
                 assert not any(name.startswith("Independent") for name in assets["libraries"]), \
@@ -800,10 +800,10 @@ def verify_saved_remote_refusals(author, model, composition, compiler, roslyn, d
     run("saved-remote-metadata-context-build", [dotnet, "build", metadata_project, "-c", "Release"])
     metadata_references = response / "external-metadata-references.rsp"
     metadata_references.write_text((response / "model-references.rsp").read_text(encoding="utf-8-sig") +
-        "\n" + str(metadata / "bin/Release/net10.0/ExternalMetadataContext.dll") + "\n", encoding="utf-8")
+        "\n" + str(metadata / "bin/Release/net11.0/ExternalMetadataContext.dll") + "\n", encoding="utf-8")
     metadata_documents = response / "external-metadata-documents.rsp"
     metadata_documents.write_text((response / "model-reference-documents.rsp").read_text(encoding="utf-8-sig") +
-        "\n" + str(metadata / "bin/Release/net10.0/ExternalMetadataContext.xml") + "\n", encoding="utf-8")
+        "\n" + str(metadata / "bin/Release/net11.0/ExternalMetadataContext.xml") + "\n", encoding="utf-8")
     try:
         source_file.write_text(original.replace("typeof(SharedRemoteJson)",
             "typeof(IndependentExternalContext.MetadataOnlyJson)", 1), encoding="utf-8")
@@ -849,7 +849,7 @@ def verify_saved_remote_refusals(author, model, composition, compiler, roslyn, d
         '<CordisTypertClientNamespace>IndependentDeclarations.Refused</CordisTypertClientNamespace>'
         '<CordisTypertClientName>RefusedClient</CordisTypertClientName>', composition)
     shutil.copyfile(private_model, cold / private_model.name)
-    cold_source = cold / "obj/Release/net10.0/cordis-typert/RefusedClient.Generated.g.cs"
+    cold_source = cold / "obj/Release/net11.0/cordis-typert/RefusedClient.Generated.g.cs"
     cold_source.parent.mkdir(parents=True)
     cold_source.write_text("stale client source", encoding="utf-8")
     rejected = run("saved-remote-first-refused-build", [dotnet, "build", cold_project, "-c", "Release"], True)
@@ -888,7 +888,7 @@ def verify_data_consumer(fixtures, source, feed, output, dotnet, composition, co
     shutil.copyfile(fixtures / "SharedAuthor.cs", author / "SharedAuthor.cs")
     shutil.copyfile(fixtures / "ArrayLabels.cs", author / "ArrayLabels.cs")
     run("ordinary-data-author-pack", [dotnet, "pack", author_project, "-c", "Release", "-o", feed])
-    model = author / "obj/Release/net10.0/cordis-typert/IndependentData.Provider.cordis.model.json"
+    model = author / "obj/Release/net11.0/cordis-typert/IndependentData.Provider.cordis.model.json"
     with zipfile.ZipFile(feed / "IndependentData.Provider.1.0.0-alpha.nupkg") as archive:
         assert archive.read("cordis/typert/" + model.name) == model.read_bytes()
         assert [name for name in archive.namelist() if name.startswith("cordis/typert/") and name.endswith(".json")] == \
@@ -924,7 +924,7 @@ def verify_data_consumer(fixtures, source, feed, output, dotnet, composition, co
     run("ordinary-data-design-time-compile", [dotnet, "msbuild", contracts_project, "-t:Compile",
         "-p:Configuration=Release", "-p:DesignTimeBuild=true", "-p:SkipCompilerExecution=false"])
     run("ordinary-data-contracts-pack", [dotnet, "pack", contracts_project, "-c", "Release", "-o", feed])
-    generated = contracts / "obj/Release/net10.0/cordis-typert/OrdinaryDataJson.Data.g.cs"
+    generated = contracts / "obj/Release/net11.0/cordis-typert/OrdinaryDataJson.Data.g.cs"
     response = generated.parent / "data-roots.rsp"
     client_source = generated.parent / "SharedClient.Generated.g.cs"
     owned_sources = [generated, client_source]
@@ -963,7 +963,7 @@ def verify_data_consumer(fixtures, source, feed, output, dotnet, composition, co
             '<PackageReference Include="IndependentData.Contracts" Version="1.0.0-alpha"/>')
         shutil.copyfile(fixtures / "DataConsumer.cs", caller / "Program.cs")
         run("ordinary-data-caller-build", [dotnet, "build", caller_project, "-c", "Release"])
-        result = run("ordinary-data-caller", [dotnet, caller / "bin/Release/net10.0/OrdinaryDataConsumer.dll"])
+        result = run("ordinary-data-caller", [dotnet, caller / "bin/Release/net11.0/OrdinaryDataConsumer.dll"])
         assert b"ordinary data carrier consumer passed" in result
         assets = json.loads((caller / "obj/project.assets.json").read_text(encoding="utf-8"))
         assert not any(name.startswith(("IndependentData.Provider/", "IndependentDeclarations.External/"))
@@ -980,7 +980,7 @@ def verify_data_consumer(fixtures, source, feed, output, dotnet, composition, co
         '<FrameworkReference Include="Microsoft.AspNetCore.App"/>')
     shutil.copyfile(fixtures / "SharedHost.cs", host / "Program.cs")
     run("shared-declaration-host-build", [dotnet, "build", host_project, "-c", "Release"])
-    with hosted("shared-declaration-host", [dotnet, host / "bin/Release/net10.0/SharedRemoteHost.dll"], expect_stop=True) as address:
+    with hosted("shared-declaration-host", [dotnet, host / "bin/Release/net11.0/SharedRemoteHost.dll"], expect_stop=True) as address:
         node = shutil.which("node")
         if node is None:
             raise RuntimeError("The shared Remote TypeScript consumer requires the repository's Node runtime.")
@@ -989,7 +989,7 @@ def verify_data_consumer(fixtures, source, feed, output, dotnet, composition, co
         (output / "shared-typescript.log").write_bytes(ts_result.stdout + ts_result.stderr)
         if ts_result.returncode:
             raise RuntimeError("Shared TypeScript consumer failed: " + ts_result.stderr.decode("utf-8", "replace")[-5000:])
-        result = run("shared-declaration-caller", [dotnet, shared_caller / "bin/Release/net10.0/SharedDeclarationConsumer.dll", address])
+        result = run("shared-declaration-caller", [dotnet, shared_caller / "bin/Release/net11.0/SharedDeclarationConsumer.dll", address])
         assert b"saved Remote declaration HTTP consumer passed" in result
     shared_assets = json.loads((shared_caller / "obj/project.assets.json").read_text(encoding="utf-8"))
     assert not any(name.startswith(("IndependentData.Provider/", "IndependentDeclarations.External/"))

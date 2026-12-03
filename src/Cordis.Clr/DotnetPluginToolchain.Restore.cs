@@ -364,7 +364,7 @@ public sealed partial class DotnetPluginToolchain
                 new XAttribute("Sdk", "Microsoft.NET.Sdk"),
                 new XElement(
                     "PropertyGroup",
-                    new XElement("TargetFramework", "net10.0"),
+                    new XElement("TargetFramework", "net11.0"),
                     new XElement("CopyLocalLockFileAssemblies", "true"),
                     new XElement("EnableDefaultItems", "false"),
                     new XElement("PathMap", "$(MSBuildProjectDirectory)=/_/deployment"),

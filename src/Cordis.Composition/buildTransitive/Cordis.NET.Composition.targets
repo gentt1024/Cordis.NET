@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <_CordisTypertTargets>$(MSBuildThisFileFullPath)</_CordisTypertTargets>
-    <CordisTypertCompiler Condition="'$(CordisTypertCompiler)' == ''">$(MSBuildThisFileDirectory)../tools/net10.0/typert/Cordis.Typert.Compiler.dll</CordisTypertCompiler>
+    <CordisTypertCompiler Condition="'$(CordisTypertCompiler)' == ''">$(MSBuildThisFileDirectory)../tools/net11.0/typert/Cordis.Typert.Compiler.dll</CordisTypertCompiler>
     <CordisTypertDotnetHost Condition="'$(CordisTypertDotnetHost)' == '' and '$(DotNetHostPath)' != ''">$(DotNetHostPath)</CordisTypertDotnetHost>
     <CordisTypertDotnetHost Condition="'$(CordisTypertDotnetHost)' == ''">dotnet</CordisTypertDotnetHost>
     <_CordisTypertBaseIntermediate Condition="'$(BaseIntermediateOutputPath)' != ''">$(BaseIntermediateOutputPath)</_CordisTypertBaseIntermediate>

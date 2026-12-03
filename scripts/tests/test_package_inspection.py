@@ -62,7 +62,7 @@ class PackageInspectionTests(unittest.TestCase):
                 archive.writestr("NOTICE.md", "notice")
                 archive.writestr("LICENSE", "license")
                 archive.writestr("LICENSES/reference.txt", "reference")
-                archive.writestr("lib/net10.0/Cordis.Core.dll", b"assembly")
+                archive.writestr("lib/net11.0/Cordis.Core.dll", b"assembly")
 
             with self.assertRaisesRegex(AssertionError, "missing XML documentation"):
                 inspect_packages(Path(temporary), "0.1.0-alpha.2")
@@ -98,7 +98,7 @@ class PackageInspectionTests(unittest.TestCase):
             run("git", "remote", "add", "origin", "https://github.com/gentt1024/Cordis.NET.git")
             project = root / "Fixture.csproj"
             project.write_text('''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
-<TargetFramework>net10.0</TargetFramework><PackageId>Symbols.Fixture</PackageId><Version>1.0.0</Version>
+<TargetFramework>net11.0</TargetFramework><PackageId>Symbols.Fixture</PackageId><Version>1.0.0</Version>
 <RepositoryUrl>https://github.com/gentt1024/Cordis.NET.git</RepositoryUrl><PublishRepositoryUrl>true</PublishRepositoryUrl>
 <EmbedUntrackedSources>true</EmbedUntrackedSources><EmbedAllSources>true</EmbedAllSources><IncludeSymbols>true</IncludeSymbols><SymbolPackageFormat>snupkg</SymbolPackageFormat>
 </PropertyGroup></Project>''', encoding="utf-8")
@@ -132,8 +132,8 @@ class PackageInspectionTests(unittest.TestCase):
                 return destination
 
             with zipfile.ZipFile(next(dirty.glob("*.nupkg"))) as archive:
-                different_dll = archive.read("lib/net10.0/Fixture.dll")
-            mismatch = broken("mismatch", "nupkg", lambda entries: entries.update({"lib/net10.0/Fixture.dll": different_dll}))
+                different_dll = archive.read("lib/net11.0/Fixture.dll")
+            mismatch = broken("mismatch", "nupkg", lambda entries: entries.update({"lib/net11.0/Fixture.dll": different_dll}))
             with self.assertRaisesRegex(RuntimeError, "DLL/PDB identity mismatch"):
                 inspect_symbols(mismatch, root, dotnet)
 

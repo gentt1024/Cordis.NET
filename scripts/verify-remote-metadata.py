@@ -29,7 +29,7 @@ def main():
     project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
     properties = ET.SubElement(project, "PropertyGroup")
     for name, value in {
-        "TargetFramework": "net10.0", "OutputType": "Exe", "ImplicitUsings": "enable",
+        "TargetFramework": "net11.0", "OutputType": "Exe", "ImplicitUsings": "enable",
         "Nullable": "enable", "TreatWarningsAsErrors": "true",
         "JsonSerializerIsReflectionEnabledByDefault": "false",
     }.items():

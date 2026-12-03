@@ -86,8 +86,8 @@ def main():
         folder = source / name
         folder.mkdir()
         path = folder / (name + ".csproj")
-        path.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
-            '<ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors>'
+        path.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework>'
+            '<LangVersion>14.0</LangVersion><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors>'
             '<JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>' + properties +
             '</PropertyGroup><ItemGroup>' + references + '</ItemGroup>' + extra + '</Project>', encoding="utf-8")
         return folder, path
@@ -135,7 +135,7 @@ def main():
             return
         if options.saved_remote_only:
             sdk = run("saved-remote-selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-            compiler = source / "cache/cordis.net.composition" / version / "tools/net10.0/typert/Cordis.Typert.Compiler.dll"
+            compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
             roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
             verify_data_consumer(root / "tests/fixtures/DeclarationModel", source, feed, output,
                 dotnet, composition, compiler, roslyn, run, project, hosted, saved_remote_only=True)
@@ -173,7 +173,15 @@ def main():
                     "exports": {"./second": "IndependentSettings.Second"}, "patches": [{"insert": entries}]}
         (author / "cordis.plugin.json").write_text(json.dumps(metadata), encoding="utf-8")
         run("author-pack", [dotnet, "pack", author_project, "-c", "Release", "-o", feed])
-        model = author / "obj/Release/net10.0/cordis-typert/IndependentSettings.Provider.cordis.model.json"
+        desktop_msbuild = os.environ.get("CORDIS_DESKTOP_MSBUILD")
+        if desktop_msbuild:
+            # Use a cold configuration so the .NET Framework MSBuild host must invoke
+            # both the shipped Typert compiler and the CLR completion tool.
+            run("author-desktop-build", [desktop_msbuild, author_project, "-nologo", "-t:Build",
+                                         "-p:Configuration=Debug"])
+            debug_model = author / "obj/Debug/net11.0/cordis-typert/IndependentSettings.Provider.cordis.model.json"
+            assert "NET11_0" in json.loads(debug_model.read_bytes())["compilation"]["defines"]
+        model = author / "obj/Release/net11.0/cordis-typert/IndependentSettings.Provider.cordis.model.json"
         authored = json.loads(model.read_text(encoding="utf-8"))
         settings_remote = next(value for value in authored["declarations"]
             if value["metadataName"] == "IndependentSettings.SettingsRemote")
@@ -182,7 +190,7 @@ def main():
             {"DescribeAsync", "UpdateAsync", "ReplaceAsync", "MutateAsync", "OpenSettingsDocumentAsync"}
         assert authored["compilation"]["assemblyName"] == "IndependentSettings.Provider"
         assert authored["compilation"]["nullable"] == "Enable"
-        assert {"RELEASE", "NET10_0"}.issubset(authored["compilation"]["defines"])
+        assert {"RELEASE", "NET11_0"}.issubset(authored["compilation"]["defines"])
         (output / "authored-model.json").write_bytes(model.read_bytes())
         with zipfile.ZipFile(feed / "IndependentSettings.Provider.1.0.0-alpha.nupkg") as archive:
             assert archive.read("cordis/typert/" + model.name) == model.read_bytes()
@@ -214,7 +222,7 @@ def main():
             '<ItemGroup><None Include="' + model.name + '" Pack="true" PackagePath="cordis/typert/"/></ItemGroup>')
         shutil.copyfile(model, contracts / model.name)
         run("model-only-contracts-pack", [dotnet, "pack", contracts_project, "-c", "Release", "-o", feed])
-        generated = contracts / "obj/Release/net10.0/cordis-typert/SettingsClient.Generated.g.cs"
+        generated = contracts / "obj/Release/net11.0/cordis-typert/SettingsClient.Generated.g.cs"
         generated_hash = hashlib.sha256(generated.read_bytes()).hexdigest()
         generated_mtime = generated.stat().st_mtime_ns
         run("contracts-incremental", [dotnet, "build", contracts_project, "-c", "Release"])
@@ -232,9 +240,9 @@ def main():
         shutil.copyfile(root / "tests/fixtures/SettingsDotnet/ProjectionAuthor.cs", projection_author / "Author.cs")
         run("projection-author-pack", [dotnet, "pack", projection_project, "-c", "Release", "-o", feed])
         sdk = run("selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-        compiler = source / "cache/cordis.net.composition" / version / "tools/net10.0/typert/Cordis.Typert.Compiler.dll"
+        compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
         roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
-        response = projection_author / "obj/Release/net10.0/cordis-typert"
+        response = projection_author / "obj/Release/net11.0/cordis-typert"
         numeric_model = response / "ProjectionAuthor.cordis.model.json"
         shutil.copyfile(numeric_model, output / "numeric-authored-model.json")
         with zipfile.ZipFile(feed / "IndependentProjection.Provider.1.0.0-alpha.nupkg") as archive:
@@ -248,7 +256,7 @@ def main():
             '<ItemGroup><None Include="' + numeric_model.name + '" Pack="true" PackagePath="cordis/typert/"/></ItemGroup>')
         shutil.copyfile(numeric_model, numeric_contracts / numeric_model.name)
         run("numeric-model-only-contracts-pack", [dotnet, "pack", numeric_contracts_project, "-c", "Release", "-o", feed])
-        shutil.copyfile(numeric_contracts / "obj/Release/net10.0/cordis-typert/NumericDefaultsClient.Generated.g.cs",
+        shutil.copyfile(numeric_contracts / "obj/Release/net11.0/cordis-typert/NumericDefaultsClient.Generated.g.cs",
             output / "numeric-precompile-generated.g.cs")
         projection, projection_caller = project("ProjectionCaller", '<OutputType>Exe</OutputType>', composition +
             '<PackageReference Include="IndependentProjection.Contracts" Version="1.0.0-alpha"/>')
@@ -321,8 +329,8 @@ def main():
         readonly_caller, readonly_caller_project = project("ReadonlyHostConsumer", '<OutputType>Exe</OutputType>', "")
         shutil.copyfile(root / "tests/fixtures/DeclarationModel/ReadonlyHostConsumer.cs", readonly_caller / "Program.cs")
         run("readonly-host-caller-build", [dotnet, "build", readonly_caller_project, "-c", "Release"])
-        with hosted("readonly-host", [dotnet, readonly_host / "bin/Release/net10.0/ReadonlyRemoteHost.dll"], expect_stop=True) as address:
-            result = run("readonly-host-caller", [dotnet, readonly_caller / "bin/Release/net10.0/ReadonlyHostConsumer.dll", address])
+        with hosted("readonly-host", [dotnet, readonly_host / "bin/Release/net11.0/ReadonlyRemoteHost.dll"], expect_stop=True) as address:
+            result = run("readonly-host-caller", [dotnet, readonly_caller / "bin/Release/net11.0/ReadonlyHostConsumer.dll", address])
             assert b"read-only Host uses authored getter and exports its output contract" in result
         (output / "backend-boundary-evidence.json").write_text(json.dumps({
             "authorScenario": "ReadonlyService/ReadonlyValue", "authoredGetterObservedOverHttp": "live",
@@ -339,7 +347,7 @@ def main():
             '<CordisTypertClientNamespace>Caller.Edges</CordisTypertClientNamespace>'
             '<CordisTypertClientName>ClientCollision</CordisTypertClientName>', composition)
         shutil.copyfile(helper_model, helper_contracts / "helper-collision.model.json")
-        stale_helper = helper_contracts / "obj/Release/net10.0/cordis-typert/ClientCollision.Generated.g.cs"
+        stale_helper = helper_contracts / "obj/Release/net11.0/cordis-typert/ClientCollision.Generated.g.cs"
         stale_helper.parent.mkdir(parents=True)
         stale_helper.write_text("stale generated output", encoding="utf-8")
         helper_rejection = run("helper-model-only-contracts-rejected",
@@ -429,8 +437,8 @@ def main():
         if options.aot:
             run("caller-aot-publish", [dotnet, "publish", caller_project, "-c", "Release", "-p:PublishAot=true", "-o", source / "native"])
         for mode in ("jit", "aot") if options.aot else ("jit",):
-            with hosted("host-" + mode, [dotnet, host / "bin/Release/net10.0/Host.dll", source / ("profile-" + mode), bundle]) as address:
-                command = [dotnet, caller / "bin/Release/net10.0/Caller.dll", address] if mode == "jit" else [source / "native" / ("Caller.exe" if os.name == "nt" else "Caller"), address]
+            with hosted("host-" + mode, [dotnet, host / "bin/Release/net11.0/Host.dll", source / ("profile-" + mode), bundle]) as address:
+                command = [dotnet, caller / "bin/Release/net11.0/Caller.dll", address] if mode == "jit" else [source / "native" / ("Caller.exe" if os.name == "nt" else "Caller"), address]
                 run("typed-settings-" + mode, command)
         status = "requested-checks-passed"
     finally:

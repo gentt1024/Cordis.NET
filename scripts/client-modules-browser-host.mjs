@@ -41,10 +41,10 @@ const hostDirectory = resolve(output, 'host')
 await mkdir(hostDirectory, { recursive: true })
 await copyFile(resolve(root, 'tests/fixtures/ClientModuleBrowser/Host.cs'), resolve(hostDirectory, 'Program.cs'))
 const project = resolve(hostDirectory, 'BrowserHost.csproj')
-await writeFile(project, `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><IsPackable>false</IsPackable></PropertyGroup><ItemGroup><ProjectReference Include="${resolve(root, 'src/Cordis.AspNetCore/Cordis.AspNetCore.csproj')}" /></ItemGroup></Project>`)
+await writeFile(project, `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><IsPackable>false</IsPackable></PropertyGroup><ItemGroup><ProjectReference Include="${resolve(root, 'src/Cordis.AspNetCore/Cordis.AspNetCore.csproj')}" /></ItemGroup></Project>`)
 const dotnet = process.env.DOTNET_HOST_PATH ?? 'dotnet'
 execFileSync(dotnet, ['build', project, '-c', 'Release'], { stdio: 'inherit' })
-const host = spawn(dotnet, [resolve(hostDirectory, 'bin/Release/net10.0/BrowserHost.dll')], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true })
+const host = spawn(dotnet, [resolve(hostDirectory, 'bin/Release/net11.0/BrowserHost.dll')], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true })
 const hostLines = createInterface({ input: host.stdout })
 const hostAddress = await new Promise((accept, reject) => {
   hostLines.on('line', line => { if (line.startsWith('READY ')) accept(new URL(line.slice(6))) })

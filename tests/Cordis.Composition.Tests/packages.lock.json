@@ -1,7 +1,7 @@
 {
   "version": 2,
   "dependencies": {
-    "net10.0": {
+    "net11.0": {
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[17.14.1, )",
@@ -96,7 +96,7 @@
       "Cordis.NET.Composition": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.1, )",
+          "Cordis.NET.Core": "[0.2.2-alpha.2.local.net11.20261203.6, )",
           "YamlDotNet": "[16.3.0, )"
         }
       },
@@ -106,14 +106,14 @@
       "probes.contracts": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.1, )"
+          "Cordis.NET.Core": "[0.2.2-alpha.2.local.net11.20261203.6, )"
         }
       },
       "probes.plugin": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.1, )",
-          "Probes.Contracts": "[0.2.2-alpha.1, )"
+          "Cordis.NET.Composition": "[0.2.2-alpha.2.local.net11.20261203.6, )",
+          "Probes.Contracts": "[0.2.2-alpha.2.local.net11.20261203.6, )"
         }
       },
       "YamlDotNet": {

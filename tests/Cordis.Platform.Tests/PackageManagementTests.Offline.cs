@@ -27,7 +27,7 @@ public sealed partial class PackageManagementTests
                         ? ""
                         : $"<dependencies><dependency id=\"Offline.Private\" version=\"[{dependency}]\" /></dependencies>") +
                     "</metadata></package>");
-            package.CreateEntry("lib/net10.0/_._");
+            package.CreateEntry("lib/net11.0/_._");
         }
 
         Pack("Offline.Private", "1.0.0");
@@ -67,7 +67,7 @@ public sealed partial class PackageManagementTests
                 "Offline.Private",
                 chunk => explanation.Append(chunk));
             Assert.Contains(package.Name, explanation.ToString());
-            Assert.Contains($"Offline.Private (v{expected})", explanation.ToString());
+            Assert.Contains($"Offline.Private@{expected} ", explanation.ToString());
         }
 
         // Repair a missing payload from its retained standard lock, even after another stable feed version appears.
@@ -116,7 +116,7 @@ public sealed partial class PackageManagementTests
         var source = Directory.CreateDirectory(Path.Combine(directory, "local")).FullName;
         await File.WriteAllTextAsync(
             Path.Combine(source, "Plain.csproj"),
-            """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>""");
+            """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>""");
         var shipped = Directory.CreateDirectory(Path.Combine(directory, "shipped")).FullName;
         await File.WriteAllTextAsync(
             Path.Combine(shipped, "package.json"),

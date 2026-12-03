@@ -63,7 +63,7 @@ def main():
         shutil.copyfile(fixture / "index.html", source / "index.html")
         project = ET.Element("Project", Sdk="Microsoft.NET.Sdk.Web")
         properties = ET.SubElement(project, "PropertyGroup")
-        for name, value in {"TargetFramework": "net10.0", "ImplicitUsings": "enable", "Nullable": "enable",
+        for name, value in {"TargetFramework": "net11.0", "ImplicitUsings": "enable", "Nullable": "enable",
                             "TreatWarningsAsErrors": "true", "IsPackable": "false"}.items():
             ET.SubElement(properties, name).text = value
         references = ET.SubElement(project, "ItemGroup")
@@ -81,7 +81,7 @@ def main():
         receipt.update(inspect_package_consumer(project_path, source / "cache", packages, version))
         ready = queue.Queue()
         host_log = (output / "native-host.log").open("w", encoding="utf-8")
-        host = subprocess.Popen([str(dotnet), str(source / "bin/Release/net10.0/ReleaseBrowserHost.dll"),
+        host = subprocess.Popen([str(dotnet), str(source / "bin/Release/net11.0/ReleaseBrowserHost.dll"),
                                  str(source / "workspace"), str(runtime), str(source / "index.html")],
                                 cwd=source, env=env, stdout=subprocess.PIPE, stderr=host_log,
                                 text=True, encoding="utf-8")

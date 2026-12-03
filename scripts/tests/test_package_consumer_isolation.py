@@ -34,13 +34,13 @@ class PackageConsumerIsolationTests(unittest.TestCase):
                 package.writestr('Cordis.NET.QualityProbe.nuspec', '<package><metadata>'
                     '<id>Cordis.NET.QualityProbe</id><version>1.0.0</version><authors>test</authors>'
                     '<description>Private restore boundary fixture</description></metadata></package>')
-                package.writestr('lib/net10.0/_._', '')
+                package.writestr('lib/net11.0/_._', '')
 
             def project(directory):
                 directory.mkdir()
                 path = directory / 'Consumer.csproj'
                 path.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
-                    '<TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit>'
+                    '<TargetFramework>net11.0</TargetFramework><NuGetAudit>false</NuGetAudit>'
                     '</PropertyGroup><ItemGroup><PackageReference Include="Cordis.NET.QualityProbe" '
                     'Version="1.0.0"/></ItemGroup></Project>')
                 return path

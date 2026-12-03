@@ -13,7 +13,7 @@ def verify_reference_edits(project, model, dotnet, run):
     domain = project.parent.parent / "Domain"
     domain.mkdir()
     (domain / "Domain.csproj").write_text(
-        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework>'
         '<GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup></Project>', encoding="utf-8")
     tree = ET.parse(project)
     items = ET.SubElement(tree.getroot(), "ItemGroup")
@@ -65,10 +65,10 @@ def main():
     dotnet = Path(shutil.which(options.dotnet) or options.dotnet).resolve()
     env = dict(os.environ, DOTNET_ROOT=str(dotnet.parent), DOTNET_CLI_UI_LANGUAGE="en")
     env["PATH"] = str(dotnet.parent) + os.pathsep + env.get("PATH", "")
-    generator = root / "tools/Cordis.Typert.Generator/bin/Release/net10.0/Cordis.Typert.Generator.dll"
-    compiler = root / "tools/Cordis.Typert.Compiler/bin/Release/net10.0/Cordis.Typert.Compiler.dll"
-    core = root / "src/Cordis.Core/bin/Release/net10.0/Cordis.Core.dll"
-    composition = root / "src/Cordis.Composition/bin/Release/net10.0/Cordis.Composition.dll"
+    generator = root / "tools/Cordis.Typert.Generator/bin/Release/net11.0/Cordis.Typert.Generator.dll"
+    compiler = root / "tools/Cordis.Typert.Compiler/bin/Release/net11.0/Cordis.Typert.Compiler.dll"
+    core = root / "src/Cordis.Core/bin/Release/net11.0/Cordis.Core.dll"
+    composition = root / "src/Cordis.Composition/bin/Release/net11.0/Cordis.Composition.dll"
     for prerequisite in (generator, compiler, core, composition):
         if not prerequisite.is_file():
             raise RuntimeError("Build the Release tools and Composition first: " + str(prerequisite))
@@ -92,7 +92,7 @@ def main():
         element = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
         properties = ET.SubElement(element, "PropertyGroup")
         values = {
-            "TargetFramework": "net10.0", "LangVersion": "14.0", "Nullable": "enable",
+            "TargetFramework": "net11.0", "LangVersion": "14.0", "Nullable": "enable",
             "ImplicitUsings": "enable", "TreatWarningsAsErrors": "true",
             "JsonSerializerIsReflectionEnabledByDefault": "false",
             "CordisTypertService": "optional", "CordisTypertCompiler": str(compiler),
@@ -110,7 +110,7 @@ def main():
             ET.SubElement(items, "Analyzer", Include=str(generator))
         else:
             reference = ET.SubElement(items, "Reference", Include="OptionalAuthor")
-            ET.SubElement(reference, "HintPath").text = str(source / "OptionalAuthor/bin/Release/net10.0/OptionalAuthor.dll")
+            ET.SubElement(reference, "HintPath").text = str(source / "OptionalAuthor/bin/Release/net11.0/OptionalAuthor.dll")
         ET.SubElement(element, "Import", Project=str(root / "src/Cordis.Composition/buildTransitive/Cordis.NET.Composition.targets"))
         path = folder / (name + ".csproj")
         ET.ElementTree(element).write(path, encoding="utf-8")
@@ -120,7 +120,7 @@ def main():
         author, author_project = project("OptionalAuthor")
         shutil.copyfile(root / "tests/fixtures/TypertOptional/OptionalAuthor.cs", author / "Author.cs")
         run("author-build", [dotnet, "build", author_project, "-c", "Release"])
-        model = author / "obj/Release/net10.0/cordis-typert/OptionalAuthor.cordis.model.json"
+        model = author / "obj/Release/net11.0/cordis-typert/OptionalAuthor.cordis.model.json"
         shutil.copyfile(model, output / "authored-model.json")
         compilation = json.loads(model.read_text(encoding="utf-8"))["compilation"]
         sdk = run("selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
@@ -147,9 +147,9 @@ def main():
         consumer, consumer_project = project("OptionalConsumer", model)
         shutil.copyfile(root / "tests/fixtures/TypertOptional/OptionalConsumer.cs", consumer / "Program.cs")
         run("consumer-build", [dotnet, "build", consumer_project, "-c", "Release"])
-        shutil.copyfile(consumer / "obj/Release/net10.0/cordis-typert/OptionalClient.Generated.g.cs",
+        shutil.copyfile(consumer / "obj/Release/net11.0/cordis-typert/OptionalClient.Generated.g.cs",
                         output / "generated-client.g.cs")
-        run("consumer-run", [dotnet, consumer / "bin/Release/net10.0/OptionalConsumer.dll"])
+        run("consumer-run", [dotnet, consumer / "bin/Release/net11.0/OptionalConsumer.dll"])
         verify_reference_edits(author_project, model, dotnet, run)
         status = "requested-checks-passed"
     finally:

@@ -223,7 +223,7 @@ def main():
         folder.mkdir()
         path = folder / (folder.name + ".csproj")
         path.write_text(
-            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>' +
+            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework>' +
             '<ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors>' +
             '<RestorePackagesPath>' + escape(str(directory / "cache")) + '</RestorePackagesPath>' + output +
             '</PropertyGroup><ItemGroup>' + references + '</ItemGroup></Project>', encoding="utf-8")

@@ -17,8 +17,8 @@ catch (Exception error)
 
 static async Task<int> RunAsync(string[] args)
 {
-    if (args is [var bundle, "retire", var expectedRuntime])
-        return await VerifyRetirementAsync(Path.GetFullPath(bundle), Version.Parse(expectedRuntime));
+    if (args is [var bundle, "retire"])
+        return await VerifyRetirementAsync(Path.GetFullPath(bundle));
     if (args.Length != 3)
         throw new ArgumentException("Expected bundle, json/http and folder/single.");
 #pragma warning disable IL3000 // This fixture deliberately verifies the bundled CoreLib location contract.
@@ -75,23 +75,23 @@ static async Task<int> RunAsync(string[] args)
     return 0;
 }
 
-static async Task<int> VerifyRetirementAsync(string bundle, Version expectedRuntime)
+static async Task<int> VerifyRetirementAsync(string bundle)
 {
     Console.WriteLine(
         $"Runtime={Environment.Version} CoreLib={typeof(object).Assembly.FullName} TypeConverter={typeof(TypeDescriptor).Assembly.FullName}");
-    if (Environment.Version != expectedRuntime)
-        throw new InvalidOperationException($"Expected runtime {expectedRuntime}.");
+    if (Environment.Version.Major != 11 || typeof(TypeDescriptor).Assembly.GetName().Version?.Major != 11)
+        throw new InvalidOperationException("Expected .NET 11 and its TypeDescriptor implementation.");
 
     var shadow = Directory.CreateTempSubdirectory("cordis-retire-").FullName;
     Console.WriteLine($"Shadow={shadow}");
-    var final = await ReplaceGenerationsAsync(bundle, shadow, expectedRuntime.Major);
+    var final = await ReplaceGenerationsAsync(bundle, shadow);
     await Task.Yield(); // Leave the disposal continuation before observing weak references.
     await VerifyDeletedAsync(final, holdFile: false);
     Directory.Delete(shadow);
     return 0;
 }
 
-static async Task<ClrUnloadObservation> ReplaceGenerationsAsync(string bundle, string shadow, int runtimeMajor)
+static async Task<ClrUnloadObservation> ReplaceGenerationsAsync(string bundle, string shadow)
 {
     var definition = new ClrModuleDefinition(bundle, "DeploymentPlugin.dll", "DeploymentPlugin.Entry")
     {
@@ -117,7 +117,7 @@ static async Task<ClrUnloadObservation> ReplaceGenerationsAsync(string bundle, s
 
     for (var generation = 1;generation <= 3;generation++)
     {
-        await InvokeGenerationAsync(root, runtimeMajor);
+        await InvokeGenerationAsync(root);
         var retired = await resolver.ReplaceAsync(
             "external",
             definition,
@@ -130,21 +130,20 @@ static async Task<ClrUnloadObservation> ReplaceGenerationsAsync(string bundle, s
             throw new InvalidOperationException($"Expected one active shadow after generation {generation}.");
     }
 
-    await InvokeGenerationAsync(root, runtimeMajor);
+    await InvokeGenerationAsync(root);
     await root.DisposeAsync();
     await resolver.DisposeAsync();
     return resolver.Unloads[^1];
 }
 
 [MethodImpl(MethodImplOptions.NoInlining)]
-static Task InvokeGenerationAsync(Context root, int runtimeMajor) => root.RunAsync(ctx =>
+static Task InvokeGenerationAsync(Context root) => root.RunAsync(ctx =>
 {
     var call = ctx.Get<Func<string>>("deployment-result")!;
     var type = call.Method.DeclaringType!;
     if (AssemblyLoadContext.GetLoadContext(type.Assembly)?.IsCollectible != true || call() != "17")
         throw new InvalidOperationException("The external plugin must supply the live service.");
-    // .NET 10 can strongly cache collectible types. Exercise this runtime fix on 11.
-    if (runtimeMajor >= 11 && TypeDescriptor.GetProperties(type)["Value"] is null)
+    if (TypeDescriptor.GetProperties(type)["Value"] is null)
         throw new InvalidOperationException("TypeDescriptor did not discover the plugin property.");
     return Task.CompletedTask;
 });

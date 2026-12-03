@@ -14,7 +14,7 @@ class ApiSnapshotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
             properties = ET.SubElement(project, "PropertyGroup")
-            for key, value in {"TargetFramework": "net10.0", "OutputType": "Exe", "ImplicitUsings": "enable", "Nullable": "enable"}.items():
+            for key, value in {"TargetFramework": "net11.0", "OutputType": "Exe", "ImplicitUsings": "enable", "Nullable": "enable"}.items():
                 ET.SubElement(properties, key).text = value
             items = ET.SubElement(project, "ItemGroup")
             for source in [root / "tools/Cordis.ApiCheck/ApiSnapshot.cs", root / "scripts/tests/api_snapshot_probe.cs"]:
