@@ -43,6 +43,8 @@ var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
 
 对同一链接项目按原配置成功执行 `dotnet build` 后，调用 `await session.RefreshAsync()`，从结果读取待处理模块，并查询实际活动条目。Fiber 在 Registry 撤销后仍保留原来的 `Registration`，会话据此把清理错误归到实际拥有资源的实现。刷新会核对选中的输出和当前授权，停止受影响的受管实例，发布路由，再应用新组合。如果实例曾清理失败，或在退役后发布路由时出错，会话会报告原错误，并要求重启。路由已经发布后，激活失败属于新代；修正项目后可重新构建并刷新。若有会话之外的活动实例，或逻辑来源根发生变化，可能需要重启 Host。profile 文件监听不覆盖所有本地构建的输出目录。
 
+开发 Host 如需自动观察构建，可在上述 launch 上增设 `GetLocalBuildPointersAsync = toolchain.GetLocalBuildPointersAsync`，以 `enableHmr: true` 启动会话，并沿用原有的 `LocalSourcePolicy` 和路由准备回调。收到 `current` 变化通知后，Profile 队列会重新读取事实。每个已选项目独立使用最后成功发布的输出；Host 在退役活动实例前再次核对权限。如果整个源码根被替换或系统遗漏通知，调用 `RefreshAsync()` 检查当前选择并重新建立监听。修改权限后如需立即生效，也可显式刷新。
+
 对单个 CLR bundle 显式替换代码时，将 `ClrModuleResolver.ReplaceAsync` 与 `Loader.ReplacePluginsAsync` 配合使用。它们先准备整组导出，激活失败时尝试用原始配置恢复先前的实现。不同 bundle 单独登记的 HMR 回调各自报告结果。
 
 ## 通过运行中的 Host 登记本地源码

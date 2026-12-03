@@ -7,6 +7,87 @@ namespace Cordis.Extensions.Tests;
 public sealed class HmrWatchTests
 {
     [Fact]
+    public async Task Completion_watch_follows_the_current_name_when_its_parent_tree_is_replaced()
+    {
+        var directory = Directory.CreateTempSubdirectory("cordis-hmr-completion-");
+        try
+        {
+            var source = Directory.CreateDirectory(Path.Combine(directory.FullName, "source")).FullName;
+            var build = Path.Combine(source, "obj");
+            var parent = Path.Combine(build, "output", "portable");
+            var pointer = Path.Combine(parent, "current");
+            var profile = Path.Combine(directory.FullName, "home", "profiles", "test");
+            Profiles.Initialize(profile, []);
+            var mappings = new Dictionary<string, string>();
+            var observed = Channel.CreateUnbounded<string>();
+            var launch = new ProfileLaunch(
+                await Profiles.LoadAsync(profile, mappings),
+                Path.Combine(directory.FullName, "home"),
+                [],
+                mappings)
+            {
+                GetLocalBuildPointersAsync = _ =>
+                    Task.FromResult<IReadOnlyDictionary<string, string>>(
+                        new Dictionary<string, string>
+                        {
+                            [pointer] = source
+                        }),
+                PreparePackageRoutesAsync = async _ =>
+                {
+                    observed.Writer.TryWrite(File.Exists(pointer) ? await File.ReadAllTextAsync(pointer) : "missing");
+                    return [];
+                }
+            };
+            var config = Path.Combine(directory.FullName, "cordis.yml");
+            await File.WriteAllTextAsync(config, "[]");
+            await using var session = await ProfileSession.StartAsync(
+                config,
+                launch,
+                new StaticModuleResolver(),
+                enableHmr: true);
+            await PublishAsync("first");
+            await ExpectAsync("first");
+            Directory.Move(build, Path.Combine(source, "retired"));
+            await ExpectAsync("missing");
+            await PublishAsync("second");
+            await ExpectAsync("second");
+            Directory.Delete(build, true);
+            await ExpectAsync("missing");
+            await PublishAsync("third");
+            await ExpectAsync("third");
+
+            // The host does not watch outside the authorized root. Explicit refresh resubscribes
+            // if the entire source root was exchanged and its parent reported nothing to this watch.
+            Directory.Move(source, Path.Combine(directory.FullName, "old-source"));
+            await PublishAsync("fourth");
+            await session.RefreshAsync();
+            await ExpectAsync("fourth");
+            await PublishAsync("fifth");
+            await ExpectAsync("fifth");
+
+            async Task PublishAsync(string value)
+            {
+                Directory.CreateDirectory(parent);
+                var temporary = Path.Combine(parent, ".prepare");
+                await File.WriteAllTextAsync(temporary, value);
+                File.Move(temporary, pointer, true);
+            }
+
+            async Task ExpectAsync(string expected)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                while (await observed.Reader.ReadAsync(timeout.Token) != expected)
+                {
+                }
+            }
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task Initially_missing_parents_read_new_content_and_old_disposal_does_not_remove_replacement_watch()
     {
         var directory = Directory.CreateTempSubdirectory("cordis-hmr-missing-parents-");

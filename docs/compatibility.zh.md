@@ -61,6 +61,7 @@ DSH 包可在 `package.json` 中通过 `dsh.bundle.platforms` 限定宿主平台
 
 - **关停时的配置监听：**HMR 协调器关闭时，已排队但尚未开始的配置刷新会被静默跳过；已开始的刷新继续上报原始异常（含 `ObjectDisposedException`）。从队列外释放会等待在途工作并拒绝后续显式事务。
 - **在线本地 CLR 来源：**因 MSBuild 项目求值运行在宿主账户权限下，Cordis.NET 将本地源码检查与登记设为独立可选操作，受 `LocalSourcePolicy` 与 `LocalSourceSubject` 约束。保存的链接记录精确入口项目与构建配置，重开与刷新时重新核验当前策略。见 [CLR 制品指南](clr-artifacts.zh.md#通过运行中的-host-登记本地源码)。
+- **监听本地构建：**开发 Host 可启用配置 HMR，在提供路由准备委托的同时将 `ProfileLaunch.GetLocalBuildPointersAsync` 设为 `toolchain.GetLocalBuildPointersAsync`。每个已选且已授权的 link 只观察自己的完成指针。发布后由现有 Profile 协调流程接管，普通构建按单个项目发布。若文件通知丢失，可显式调用 `RefreshAsync()` 恢复。该选项默认关闭。
 - **离线 Profile 包：**NuGet 为每个安装根独立解析依赖（省略版本的 `add` 固定最新稳定版；显式范围保留标准锁并在 `dsh.profile.restore` 记录选定图）。离线写入只报告磁盘结果，运行会话自行判定激活或重启。同一本地项目与配置产出新完成输出时，协调刷新可在线接管；已安装包移动或逻辑来源改变仍需重启。包构建执行需显式批准。
 - **应用租约：**宿主提供 `PrepareApplyAsync` 时，即使同批后续模块失败，HMR 也会通知每个已重载成功的模块；仅在整批成功后调用 `CommittedAsync`，成功与失败均调用 `DisposeAsync`。
 

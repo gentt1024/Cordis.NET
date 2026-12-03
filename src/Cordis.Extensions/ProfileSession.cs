@@ -11,6 +11,7 @@ public sealed class ProfileSession : IAsyncDisposable
     private readonly IReadOnlySet<string>? required;
     private readonly Action<Exception>? diagnostic;
     private readonly Dictionary<string, IAsyncDisposable> watches = new(PathComparer);
+    private readonly Dictionary<string, (string Root, IAsyncDisposable Subscription)> buildWatches = new(PathComparer);
     private readonly Dictionary<string, string?> successfulInputs = new(PathComparer);
     private string successfulMappings;
     private Dictionary<string, string> acceptedInstallation;
@@ -53,6 +54,8 @@ public sealed class ProfileSession : IAsyncDisposable
         this.refreshDeployment = refreshDeployment;
         if (launch.PreparePackageRoutesAsync is not null && launch.RefreshPackageRoutesAsync is not null)
             throw new ArgumentException("Select one package route adapter.", nameof(launch));
+        if (launch.GetLocalBuildPointersAsync is not null && launch.PreparePackageRoutesAsync is null)
+            throw new ArgumentException("Watching local builds requires coordinated package routes.", nameof(launch));
         if (launch.CreateDeploymentGenerationAsync is not null && refreshDeployment is not null)
             throw new ArgumentException("Select one deployment generation factory.", nameof(launch));
         if ((refreshDeployment is not null || launch.CreateDeploymentGenerationAsync is not null) && packages is null)
@@ -294,6 +297,7 @@ public sealed class ProfileSession : IAsyncDisposable
             await session.WarnInactiveAsync(await ApplicationBoot.AuditAsync(session.Loader, required));
             session.successfulProfileInputs = inputs;
             await session.SynchronizeWatchesAsync();
+            await session.SynchronizeBuildWatchesAsync();
             session.LastSuccessfulRefresh = DateTimeOffset.UtcNow;
             ready.TrySetResult(true);
             return session;
@@ -314,7 +318,18 @@ public sealed class ProfileSession : IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         var result = new ProfileReloadResult([], []);
-        await queue.RunExclusiveAsync(async () => result = await RefreshCoreAsync());
+        await queue.RunExclusiveAsync(async () =>
+        {
+            if (Hmr is not null && launch.GetLocalBuildPointersAsync is not null)
+            {
+                // Recover even when the OS silently lost an ancestor notification.
+                // Check authorization before rebinding, then reread current with the watches attached.
+                await SynchronizeBuildWatchesAsync();
+                queue.RearmCompletionWatches();
+            }
+
+            result = await RefreshCoreAsync();
+        });
         return result;
     }
 
@@ -351,6 +366,7 @@ public sealed class ProfileSession : IAsyncDisposable
             List<PendingProfileModule> pending = [];
             var staleEntries = new HashSet<Entry>();
             var inspectRoutes = watchPath is null ||
+                Hmr is not null && launch.GetLocalBuildPointersAsync is not null ||
                 !PathComparer.Equals(watchPath, HmrCoordinator.CanonicalPath(profilePaths[0])) || selectionChanged;
             if (inspectRoutes)
             {
@@ -609,6 +625,11 @@ public sealed class ProfileSession : IAsyncDisposable
             // The watcher queue reports failures; direct callers also receive the exception.
             LastError = transitionFailure ?? error;
             throw;
+        }
+        finally
+        {
+            // A refusal or a restart request can still remove a selection or revoke a watch.
+            await SynchronizeBuildWatchesAsync();
         }
     }
 
@@ -938,6 +959,47 @@ public sealed class ProfileSession : IAsyncDisposable
                         () => RefreshCoreAsync(watchPath: path)));
     }
 
+    private async Task SynchronizeBuildWatchesAsync()
+    {
+        if (Hmr is null || disposed || launch.GetLocalBuildPointersAsync is not { } pointers)
+            return;
+
+        IReadOnlyDictionary<string, string> wanted;
+        try
+        {
+            wanted = await pointers(PackageManifest.Read(profilePaths[0]));
+        }
+        catch (Exception error)
+        {
+            // Without a current selection or authorization, release the subscriptions.
+            // Keep the original reconcile result available to its caller.
+            Report(error);
+            wanted = new Dictionary<string, string>();
+        }
+
+        foreach (var (path, watch) in buildWatches.ToArray())
+            if (!wanted.TryGetValue(path, out var root) || !PathComparer.Equals(watch.Root, root))
+            {
+                await watch.Subscription.DisposeAsync();
+                buildWatches.Remove(path);
+            }
+
+        foreach (var (path, root) in wanted)
+        {
+            if (buildWatches.ContainsKey(path))
+                continue;
+            try
+            {
+                var subscription = queue.WatchCompletion(root, path, () => RefreshCoreAsync(watchPath: path));
+                buildWatches.Add(path, (root, subscription));
+            }
+            catch (Exception error)
+            {
+                Report(error);
+            }
+        }
+    }
+
     private async Task<string> ProfileInputSnapshotAsync()
     {
         var values = new List<object?>();
@@ -1123,6 +1185,7 @@ public sealed class ProfileSession : IAsyncDisposable
         // HmrCoordinator avoids waiting on its current operation when disposal originates there.
         await queue.DisposeAsync();
         watches.Clear();
+        buildWatches.Clear();
         await Context.DisposeAsync();
         Error = null;
         Warning = null;

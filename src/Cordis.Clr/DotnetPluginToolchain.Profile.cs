@@ -107,6 +107,68 @@ public sealed partial class DotnetPluginToolchain
         }
     }
 
+    /// <summary>Get completed-build pointers and their authorized source roots for the selected, published local routes.</summary>
+    /// <remarks>Use inside the owning profile session's queue. A Host without a local-source policy observes no pointers.
+    /// This rechecks the published project's eligibility without running MSBuild or requiring the current output to be readable.
+    /// Reconciliation separately verifies the new content and obtains permission to run it.</remarks>
+    public async Task<IReadOnlyDictionary<string, string>> GetLocalBuildPointersAsync(PackageManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        var pointers = new Dictionary<string, string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        if (localSourcePolicy is null)
+            return pointers;
+
+        var savedSources = manifest.ManagedLocalSources;
+        var selected = manifest.Bundles;
+        foreach (var link in manifest.LinkedRoots)
+        {
+            if (!selected.Contains(link.Name) || installationBundles?.ContainsKey(link.Name) == true ||
+                !activeRoutes.TryGetValue(link.Name, out var route) ||
+                route is not { Source: BundleSource.CompletedLocalBuild, LocalSource: { } facts } ||
+                !SameSourcePath(Path.TrimEndingDirectorySeparator(link.Directory), facts.SourceRoot) ||
+                facts.Configuration != configuration)
+                continue;
+            if (savedSources.TryGetValue(link.Name, out var saved) &&
+                (!SameSourcePath(saved.ProjectFile, facts.ProjectFile) || saved.Configuration != configuration))
+                continue;
+
+            try
+            {
+                var root = facts.SourceRoot;
+                await ReauthorizeBuildSourceAsync(facts, default);
+                if (!SameSourcePath(SelectSourceProject(root, out var bundle), facts.ProjectFile) || !bundle)
+                    continue;
+
+                var location = LocalBuildFiles.Location(
+                    root,
+                    facts.ProjectFile,
+                    configuration,
+                    facts.TargetFramework,
+                    facts.RuntimeIdentifier);
+                var pointer = Path.Combine(location, "current");
+                LocalBuildFiles.CheckPath(pointer, location);
+                pointers[pointer] = root;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Host policy can revoke observation of this source.
+            }
+            catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException
+                                              or AccessViolationException))
+            {
+                // Keep observing the other sources if this declaration or its Host policy fails.
+                // Reconciliation still reports the original error to its caller.
+                System.Diagnostics.Trace.TraceWarning(
+                    "Cannot observe build output for {0}: {1}",
+                    facts.PackageId,
+                    error.GetType().Name);
+            }
+        }
+
+        return pointers;
+    }
+
     /// <summary>Prepare exact routes for a coordinated profile refresh. A changed completed build stays unpublished until the session stops its managed fibers.</summary>
     public Task<IReadOnlyList<ProfilePackageRouteChange>> PrepareProfileRoutesAsync(PackageManifest manifest) =>
         PrepareProfileRoutesAsync(manifest, default);
@@ -116,6 +178,7 @@ public sealed partial class DotnetPluginToolchain
         CancellationToken token)
     {
         var managed = manifest.ManagedLocalSources;
+        var selectedBundles = manifest.Bundles;
         if (managed.Count > 0)
             RequireLocalSourcePolicy();
         var routes = InstalledRoutes(manifest);
@@ -123,7 +186,7 @@ public sealed partial class DotnetPluginToolchain
         {
             if (installationBundles?.ContainsKey(link.Name) == true)
                 continue;
-            var selected = manifest.Bundles.Contains(link.Name);
+            var selected = selectedBundles.Contains(link.Name);
             if (localSourcePolicy is not null)
             {
                 managed.TryGetValue(link.Name, out var saved);
@@ -243,7 +306,27 @@ public sealed partial class DotnetPluginToolchain
                         if (!ReferenceEquals(activeRoutes.GetValueOrDefault(name), previous))
                             throw new InvalidOperationException($"The prepared route for '{name}' is stale.");
                         if (next.LocalSource is { } facts)
+                        {
+                            if (localSourcePolicy is not null)
+                            {
+                                // The apply hook can change authorization or the saved selection before retirement.
+                                await ReauthorizeBuildSourceAsync(facts, token);
+                                var saved = PackageManifest.Read(Path.Combine(profileDirectory, "package.json"));
+                                var link = saved.LinkedRoots.FirstOrDefault(root => root.Name == name);
+                                if (link is null || !SameSourcePath(
+                                        Path.TrimEndingDirectorySeparator(link.Directory),
+                                        facts.SourceRoot) ||
+                                    saved.Bundles.Contains(name) != selectedBundles.Contains(name) ||
+                                    saved.ManagedLocalSources.GetValueOrDefault(name) !=
+                                    managed.GetValueOrDefault(name) ||
+                                    installationBundles?.ContainsKey(name) == true)
+                                    throw new InvalidOperationException(
+                                        $"The saved selection of '{name}' changed during profile preparation.");
+                            }
+
                             VerifySourceSelection(facts);
+                        }
+
                         if (previous is not null &&
                             !loaded.SequenceEqual(
                                 await resolver.GetLoadedModulesAsync(previous.RegisteredSpecifiers, token)))

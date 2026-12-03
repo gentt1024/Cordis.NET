@@ -67,10 +67,12 @@ public sealed partial class PackageManagementTests
         var profile = Path.Combine(directory, "running", "profile");
         Profiles.Initialize(profile, []);
         var authorized = true;
+        TimeoutException? unavailable = null;
         var policy = new LocalSourcePolicy(
             directory,
-            (access, _) =>
-                Task.FromResult(access.Stage != LocalSourceStage.Activate || authorized));
+            (access, _) => unavailable is { } error
+                ? Task.FromException<bool>(error)
+                : Task.FromResult(access.Stage != LocalSourceStage.Activate || authorized));
         await using var host = await StartAsync(
             profileDirectory: profile,
             localSourcePolicy: policy,
@@ -87,6 +89,43 @@ public sealed partial class PackageManagementTests
         var savedProfile = await File.ReadAllBytesAsync(Path.Combine(profile, "package.json"));
         await AssertInstalledCodeAsync(host, "v1");
         var initial = host.Toolchain.Bundles[name];
+        var manifest = PackageManifest.Read(Path.Combine(profile, "package.json"));
+        var pointer = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(initial)!)!, "current");
+        var binding = Assert.Single(await host.Toolchain.GetLocalBuildPointersAsync(manifest));
+        Assert.Equal(pointer, binding.Key);
+        Assert.Equal(author, binding.Value);
+        unavailable = new TimeoutException("Policy unavailable");
+        Assert.Empty(await host.Toolchain.GetLocalBuildPointersAsync(manifest));
+        Assert.Same(unavailable, await Assert.ThrowsAsync<TimeoutException>(() => host.Session.RefreshAsync()));
+        unavailable = null;
+        Assert.Equal(binding, Assert.Single(await host.Toolchain.GetLocalBuildPointersAsync(manifest)));
+        var declaration = Path.Combine(author, "cordis.plugin.json");
+        var validDeclaration = await File.ReadAllBytesAsync(declaration);
+        try
+        {
+            await File.WriteAllTextAsync(
+                declaration,
+                """{"assembly":"IndependentPlugin.dll","entryType":"Entry","project":null}""");
+            Assert.Empty(await host.Toolchain.GetLocalBuildPointersAsync(manifest));
+        }
+        finally
+        {
+            await File.WriteAllBytesAsync(declaration, validDeclaration);
+        }
+
+        var originalPointer = await File.ReadAllBytesAsync(pointer);
+        try
+        {
+            await File.WriteAllTextAsync(pointer, "incomplete");
+            Assert.Equal(binding, Assert.Single(await host.Toolchain.GetLocalBuildPointersAsync(manifest)));
+            File.Delete(pointer);
+            Assert.Equal(binding, Assert.Single(await host.Toolchain.GetLocalBuildPointersAsync(manifest)));
+        }
+        finally
+        {
+            await File.WriteAllBytesAsync(pointer, originalPointer);
+        }
+
         var running = host.Session.Loader.Resolve("root:independentplugin").Fiber;
         Assert.Empty((await host.Session.RefreshAsync()).Pending);
         Assert.Same(running, host.Session.Loader.Resolve("root:independentplugin").Fiber);
@@ -100,7 +139,24 @@ public sealed partial class PackageManagementTests
         }
 
         await BuildAsync(v1.Replace("v1", "v2"));
+        var prepared = Assert.Single(await host.Toolchain.PrepareProfileRoutesAsync(manifest));
+        var manifestPath = Path.Combine(profile, "package.json");
+        var deselected = System.Text.Json.Nodes.JsonNode.Parse(savedProfile)!;
+        deselected["dsh"]!["profile"]!["bundles"] = new System.Text.Json.Nodes.JsonArray();
+        try
+        {
+            await File.WriteAllTextAsync(manifestPath, deselected.ToJsonString());
+            Assert.Empty(await host.Toolchain.GetLocalBuildPointersAsync(PackageManifest.Read(manifestPath)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => prepared.VerifyAsync!());
+        }
+        finally
+        {
+            await File.WriteAllBytesAsync(manifestPath, savedProfile);
+        }
+
         authorized = false;
+        Assert.Empty(await host.Toolchain.GetLocalBuildPointersAsync(manifest));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => prepared.VerifyAsync!());
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Session.RefreshAsync());
         Assert.Equal(initial, host.Toolchain.Bundles[name]);
         await AssertInstalledCodeAsync(host, "v1");
