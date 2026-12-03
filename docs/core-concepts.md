@@ -24,7 +24,7 @@ Root Context
     └── child Fibers
 ```
 
-The Fiber tracks activation, failure, updates and cleanup. Registering a plugin starts its lifecycle work; it does not synchronously finish asynchronous apply code. Await `fiber.WaitAsync()` to join the current work and observe its error. A required service that is absent can leave the Fiber pending after that wait completes. `WaitAsync` is not a promise that a future dependency will appear.
+The Fiber tracks activation, failure, updates and cleanup. Registering a plugin starts its lifecycle work; it does not synchronously finish asynchronous apply code. Await `fiber.WaitAsync()` to join the current work and observe its error. A required service that is absent can leave the Fiber pending after that wait completes. `WaitAsync` is not a promise that a future dependency will appear. Once a Fiber retains a configuration or `Apply` error, service notifications, provider replacements, and `RestartAsync()` leave it failed (and rethrow that original error); retry intentionally with `UpdateAsync(rawConfig)` (passing `noSave: true` for an in-memory retry of the existing raw configuration).
 
 Dependencies declared through `Inject` govern activation. When a required service disappears, the dependent plugin's active work is cleaned up; when dependencies become available again, the registered plugin can activate again. A child plugin's lifetime also follows its parent. Use `DisposeAsync` to remove a registration when it is no longer needed.
 

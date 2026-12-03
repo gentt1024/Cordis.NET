@@ -14,7 +14,7 @@ Describe affected public usage in [the changelog](../CHANGELOG.md) and the relev
 
 ## Validate the final source and packages
 
-Run the existing CI on the final candidate and require its configured checks. CI and release share the locked source discovery, shards and strict per-platform union. Windows and Ubuntu also run native JIT/AOT, authoring and package validation; three platforms consume the same Linux-produced authoring batch. A PR result validates that candidate, while a release tag must produce its own formal evidence.
+Run the existing CI on the final candidate and require its configured checks. CI and release share the locked source discovery, shards and strict per-platform union. Windows and Ubuntu run native JIT/AOT, authoring and package validation in GitHub Actions; macOS consumes the same Linux-produced authoring batch through the [physical macOS acceptance](validation.md#physical-macos-acceptance) gate (JIT and real Chrome on case-sensitive APFS). A PR result validates that candidate, while a release tag must produce its own formal evidence.
 
 The publication whitelist contains Core, Composition, Extensions, Clr, Hosting, AspNetCore, JavaScript and Tool under `Cordis.NET.*`, with matching symbol packages. `Cordis.Example.Greeting` is validated but excluded from publication.
 
@@ -46,7 +46,7 @@ Keep the existing protection and approval requirements. Local checks do not esta
 
 Create the reviewed new prerelease tag without moving an existing tag. In the `release.yml` workflow, select that same tag as both the workflow ref and the `tag` input.
 
-For an authorized publication, run the workflow once with `publish=true`. Validation runs before sealing; the Linux package batch is sealed, and publication waits for `nuget-production` approval. The publishing job downloads and verifies those exact artifacts instead of rebuilding them. Check the formal run's source identity, validation receipts, package hashes and symbols before approval.
+For an authorized publication, run the workflow once with `publish=true`. Validation runs before sealing; the Linux package batch is sealed, and publication waits for `nuget-production` approval. The publishing job downloads and verifies those exact artifacts instead of rebuilding them. Before approving `nuget-production`, verify the formal run's source identity, validation receipts, package hashes, symbols, and a new tag-bound [physical macOS acceptance](validation.md#physical-macos-acceptance) receipt consuming that exact Linux release batch.
 
 Use `publish=false` for validation-only work. A separate preliminary validation-only run is not required before an authorized publishing run. Preserve failed runs and their evidence; a later pass does not change the earlier result.
 

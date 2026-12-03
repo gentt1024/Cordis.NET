@@ -14,7 +14,7 @@
 
 ## 验证最终源码与包
 
-在最终候选上运行既有 CI，要求其已配置的检查通过。CI 与 release 共用锁定的源码发现、分片及各平台严格并集。Windows 和 Ubuntu 还执行 native JIT/AOT、作者与包验证；三平台消费同一 Linux 作者批次。PR 结果验证的是该候选，发行 tag 仍须产生自己的正式证据。
+在最终候选上运行既有 CI，要求其已配置的检查通过。CI 与 release 共用锁定的源码发现、分片及各平台严格并集。Windows 和 Ubuntu 在 GitHub Actions 执行 native JIT/AOT、作者与包验证；macOS 通过[实体 macOS 验收](validation.zh.md#实体-macos-验收)门禁（大小写敏感 APFS 卷上的 JIT 与真实 Chrome）消费同一 Linux 生产的作者批次。PR 结果验证的是该候选，发行 tag 仍须产生自己的正式证据。
 
 发布白名单包含 `Cordis.NET.*` 下的 Core、Composition、Extensions、Clr、Hosting、AspNetCore、JavaScript 和 Tool，以及对应符号包。`Cordis.Example.Greeting` 参与验证，但不发布。
 
@@ -46,7 +46,7 @@ python scripts/package_inspection.py --directory artifacts/release-packages --ve
 
 创建已审查的新预发布 tag，不移动既有 tag。在 `release.yml` 中，workflow ref 和 `tag` 输入选择同一 tag。
 
-发布已获授权时，以 `publish=true` 运行一次工作流。验证先于封存；Linux 包批次封存后，发布等待 `nuget-production` 批准。发布作业下载并核验这些精确制品，不重新构建。批准前核对正式运行的源码身份、验证回执、包摘要和符号。
+发布已获授权时，以 `publish=true` 运行一次工作流。验证先于封存；Linux 包批次封存后，发布等待 `nuget-production` 批准。发布作业下载并核验这些精确制品，不重新构建。批准 `nuget-production` 前，须核对正式运行的源码身份、验证回执、包摘要、符号，以及消费该精确 Linux 发行批次、绑定本次正式 tag 的新[实体 macOS 验收](validation.zh.md#实体-macos-验收)回执。
 
 `publish=false` 用于仅验证。正式获授权发布前，不必额外先执行一轮仅验证。保留失败运行及证据，后续通过不改变早先结果。
 

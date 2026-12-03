@@ -8,7 +8,18 @@ Cordis.NET 遵循 [upstream.lock.json](../upstream.lock.json) 中锁定的 DeepS
 
 ## 当前基线与作者迁移
 
-Cordis.NET `0.2.2-alpha.1` 的正式行为基线为 DSH `0.2.2-rc.5`（`9c2670d`），其中 Cordis 为 `4.1.0`。从已发布的 `0.2.1-alpha.4`（DSH `0.2.1-rc.2`）升级时：
+正式行为基线继续保持 DSH `0.2.2-rc.5`（`9c2670d`）与 Cordis `4.1.0`。
+
+### 从已发布的 `0.2.2-alpha.1` 升级至 `0.2.2-alpha.2`
+
+- **目标框架（破坏性变化）：**所有 `Cordis.NET.*` 包与 `Cordis.NET.Tool` 统一面向 `net11.0`（SDK `11.0.100`，C# 14，不提供 `net10.0` 多目标编译）。消费者 Host 与插件工程须将目标框架改为 `<TargetFramework>net11.0</TargetFramework>` 并安装 `.NET 11` 运行时（`net10.0` 工程还原会报 `NU1202`）。
+- **Failed Fiber 失败恢复（破坏性变化）：**一旦 Fiber 保留配置或 `Apply` 异常，服务通知、提供者替换与 `RestartAsync()` 都会保持其失败状态并重抛原异常。请将原先依赖隐式重试或 `RestartAsync()` 的路径改为显式调用 `UpdateAsync(rawConfig)`（使用既有原始配置做内存重试时传入 `noSave: true`）。详见[Core 服务绑定寿命](#core-服务绑定寿命)。
+- **`.NET 11` `System.Text.Json` `init`-only 初始化器：**`.NET 11` 源生成元数据在 JSON 省略 `init`-only 属性时会保留 CLR 属性初始化值（`BCL-002`）。请核对原先依赖 `.NET 10` 用 CLR 默认值覆盖缺失 `init`-only 属性的配置绑定或测试。Typert 线路默认值仍只应用于缺失输入，输出解码遵循序列化器。
+- **本地 CLR 构建自动接管（新增，可选默认关闭）：**开发 Host 可在提供 `PreparePackageRoutesAsync`、`LocalSourcePolicy` 并启用 `enableHmr: true` 时，将 `ProfileLaunch.GetLocalBuildPointersAsync` 设为 `toolchain.GetLocalBuildPointersAsync`，在普通 `dotnet build` 后自动触发既有 Profile 协调；显式 `RefreshAsync()` 行为不变。详见[在运行中的 profile 接管完成输出](clr-artifacts.zh.md#在运行中的-profile-接管完成输出)。
+
+### 从已发布的 `0.2.1-alpha.4`（DSH `0.2.1-rc.2`）升级
+
+除上述 `0.2.2-alpha.2` 变更外，直接从 `0.2.1-alpha.4` 升级的消费者还需完成 `0.2.2-alpha.1` 的基线迁移：
 
 - **Gateway 调用：**直接调用 `TypertGateway.InvokeAsync` / `StreamAsync` 必须显式传入已准入的 `TypertPeer`，构造 `TypertHostConnection` 必须提供显式 `TypertPeerOptions`。
 - **日志等级：**`Error = 0`、`Warn = 1`、`Info = 2`、`Debug = 3`。自定义日志导出器应将显式默认阈值移入 `Levels["default"]`，按名称配置的等级优先。已保存的消息记录中，旧 `Info`（`1`）改为 `2`，旧 `Warn`（`2`）改为 `1`；数字筛选阈值按需保留的消息集合迁移（旧值 `1` 在新顺序下无完全等价连续阈值；旧值 `2` 与新值 `2` 均包含 Error、Warn 与 Info）。
@@ -52,16 +63,17 @@ DSH 包可在 `package.json` 中通过 `dsh.bundle.platforms` 限定宿主平台
 
 ## 开发 SDK 与 Host 运行时
 
-已发布的 `0.2.2-alpha.1` 使用 SDK `10.0.114`（C# 14、`AnalysisLevel` 10）构建并交付单一 `lib/net10.0` 库批次。Windows 与 Linux 的 portable 消费者可在 `.NET 10` 与 `.NET 11` 宿主上运行同一份框架依赖型 CLR 部署。
+当前源码（`0.2.2-alpha.2`）使用固定 SDK `11.0.100`（C# 14、`AnalysisLevel` 10、显式保留 `Microsoft.Extensions.DependencyInjection` `10.0.0`）构建，统一交付单一 `lib/net11.0` 库批次与 `tools/net11.0/any` CLI，不引入 `net10.0` 多目标编译。C# 15 的接纳仍作为后续独立议题。
 
-- **动态 CLR 插件下的 `.NET 10` 与 `.NET 11`：**`.NET 10` 支持普通插件组合以及部分动态加载、替换与回收场景，但其 `TypeDescriptor` 静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）。`.NET 11` 修复了该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)），因此进行进程内 CLR 热替换的长驻 Host 明确推荐实际运行于 `.NET 11`——优先在 Host 工程中直接设置 `<TargetFramework>net11.0</TargetFramework>`（对已有 `net10.0` 可执行程序，`RollForward=Major` 在同时安装 `.NET 10` 与 `.NET 11` 时仍优先选择 `.NET 10`，仅在缺失 `.NET 10` 时回退到 `.NET 11`；在受控环境中需用 `RollForward=LatestMajor` 选择最高已安装主版本；请以 `RuntimeInformation.FrameworkDescription` 确认）。在 `.NET 11` 上，残留托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍可阻止 ALC 回收，而操作系统文件句柄则可能单独阻止回收后的影子目录或保留文件物理删除（见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。
-- **下一阶段基线计划（尚未交付）：**Cordis.NET 下一开发阶段已决定全面迁移至 `.NET 11`——固定构建 SDK `11.0.100`、公共 NuGet 制品统一为单一 `net11.0`（不引入多目标编译）、CLI/Host/示例/测试统一采用 `.NET 11`、暂保持 C# 14（C# 15 接纳另行讨论）、DSH `0.2.2-rc.5` / Cordis `4.1.0` 行为基线保持不变。工程迁移及 SDK 11 的 Roslyn 绑定、工具启动与锁定还原验证尚在进行中。
+- **`.NET 11` 运行时基线与回收边界：**`.NET 11` 修复了 `.NET 10` 中 `TypeDescriptor` 静态缓存持有可回收类型的持根问题（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)，已在 `.NET 11` 通过 [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619) 修复）。不过在 `.NET 11` 上，残留托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍可阻止 `AssemblyLoadContext` 被 GC 回收，而操作系统文件句柄则可能单独阻止回收后的影子目录或保留文件物理删除（见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。
+- **`.NET 11` 序列化与 MSBuild 行为：**`System.Text.Json` 源生成器在 JSON 省略 `init`-only 属性时保留 CLR 初始化值（`BCL-002`）。有界的在线本地项目 MSBuild 属性查询禁用持久构建服务器（`BUILD-001`），确保所属进程组能够排空，普通作者构建保持 SDK 默认策略。Typert 与桌面 Visual Studio MSBuild 加载所选 SDK 的 Roslyn 程序集（`SDK-001`）。
+- **历史 `0.2.2-alpha.1`（`.NET 10`）版本：**已发布的 `0.2.2-alpha.1` 使用 SDK `10.0.114` 构建并交付 `lib/net10.0` 制品，可由 `.NET 10` 与 `.NET 11` Host 消费（受 `.NET 10` `TypeDescriptor` 限制约束）。暂留在 `0.2.2-alpha.1` 的消费者请参阅 [v0.2.2-alpha.1 文档](https://github.com/gentt1024/Cordis.NET/blob/v0.2.2-alpha.1/docs/compatibility.zh.md)及[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)中的历史前滚说明。
 
 ## HMR 配置监听、本地 CLR 来源与离线 Profile 包
 
 - **关停时的配置监听：**HMR 协调器关闭时，已排队但尚未开始的配置刷新会被静默跳过；已开始的刷新继续上报原始异常（含 `ObjectDisposedException`）。从队列外释放会等待在途工作并拒绝后续显式事务。
 - **在线本地 CLR 来源：**因 MSBuild 项目求值运行在宿主账户权限下，Cordis.NET 将本地源码检查与登记设为独立可选操作，受 `LocalSourcePolicy` 与 `LocalSourceSubject` 约束。保存的链接记录精确入口项目与构建配置，重开与刷新时重新核验当前策略。见 [CLR 制品指南](clr-artifacts.zh.md#通过运行中的-host-登记本地源码)。
-- **监听本地构建：**开发 Host 可启用配置 HMR，在提供路由准备委托的同时将 `ProfileLaunch.GetLocalBuildPointersAsync` 设为 `toolchain.GetLocalBuildPointersAsync`。每个已选且已授权的 link 只观察自己的完成指针。发布后由现有 Profile 协调流程接管，普通构建按单个项目发布。若文件通知丢失，可显式调用 `RefreshAsync()` 恢复。该选项默认关闭。
+- **监听本地构建（可选启用，默认关闭）：**开发 Host 可启用配置 HMR（`enableHmr: true`），在提供 `PreparePackageRoutesAsync` 与 `LocalSourcePolicy` 的同时将 `ProfileLaunch.GetLocalBuildPointersAsync` 设为 `toolchain.GetLocalBuildPointersAsync`。每个已选且已授权的 link 仅监听自身的 `current` 完成指针（Windows 上使用单个源码根监听句柄以保持 `obj` 目录可重命名，Unix 使用精确/父目录监听）。文件事件仅提示现有串行 Profile 队列在退役活动实例前重新核验选择、策略、路径与完整内容身份；每个插件独立发布，不提供跨项目原子保证。若通知丢失、源码根被替换或策略变更，可显式调用 `RefreshAsync()` 恢复。
 - **离线 Profile 包：**NuGet 为每个安装根独立解析依赖（省略版本的 `add` 固定最新稳定版；显式范围保留标准锁并在 `dsh.profile.restore` 记录选定图）。离线写入只报告磁盘结果，运行会话自行判定激活或重启。同一本地项目与配置产出新完成输出时，协调刷新可在线接管；已安装包移动或逻辑来源改变仍需重启。包构建执行需显式批准。
 - **应用租约：**宿主提供 `PrepareApplyAsync` 时，即使同批后续模块失败，HMR 也会通知每个已重载成功的模块；仅在整批成功后调用 `CommittedAsync`，成功与失败均调用 `DisposeAsync`。
 

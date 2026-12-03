@@ -6,19 +6,19 @@
 
 ## 安装
 
-已发布的 `0.2.2-alpha.1` 交付 `net10.0` 制品，可由 `.NET 10` 或 `.NET 11` Host 消费；请保持 Cordis.NET 包版本一致：
+Cordis.NET `0.2.2-alpha.2` 统一面向 `net11.0`（SDK `11.0.100`，C# 14）。请在 `.NET 11` 工程中使用版本一致的 Cordis.NET 包：
 
 ```console
-dotnet add package Cordis.NET.Extensions --version 0.2.2-alpha.1
+dotnet add package Cordis.NET.Extensions --version 0.2.2-alpha.2
 ```
 
-本版采用 DSH `0.2.2-rc.5` / Cordis `4.1.0`，升级见[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md)。若 Host 负责动态 CLR 插件加载与热替换，推荐实际运行于 `.NET 11`（见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)）；下一开发基线计划全面迁移至 `net11.0`（尚未发布）。
+本版沿用 DSH `0.2.2-rc.5` / Cordis `4.1.0`。从 `0.2.2-alpha.1`（`net10.0`）或更早版本升级见[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md#当前基线与作者迁移)；当前 NuGet 公开发布状态见[发行与源码状态](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#当前支持与发行状态)。
 
 ## 按任务使用
 
 使用 `Profiles.LoadAsync(profileDirectory, installationBundles, localBundles)` 加载 Profile，并构造 `ProfileLaunch(profile, home, overlays, installationBundles, localBundles)`。`ProfileSession.StartAsync(configurationPath, launch, modules, enableHmr: true)` 拥有 Context、Loader、配置 include 与可选监听器。编辑及包操作使用 `session.ConfigurationOperations`，让它们共用会话队列。参考[编写进程内插件与应用](https://github.com/gentt1024/Cordis.NET/blob/main/docs/plugin-authoring.zh.md#启动与配置应用)或完整的[托管应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md)。
 
-关闭监听后仍可调用 `RefreshAsync` 手动刷新，检查返回的 `ProfileReloadResult`，包括 `RequiresRestart` 与警告。
+关闭监听后仍可调用 `RefreshAsync` 手动刷新，检查返回的 `ProfileReloadResult`，包括 `RequiresRestart` 与警告。开发 Host 也可在提供 `PreparePackageRoutesAsync` 与 `enableHmr: true` 的同时设置 `ProfileLaunch.GetLocalBuildPointersAsync`，按需启用已授权本地 CLR 构建完成指针的自动协调（默认关闭，见 [CLR 制品指南](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#在运行中的-profile-接管完成输出)）。
 
 ## 读取定时器节拍
 
