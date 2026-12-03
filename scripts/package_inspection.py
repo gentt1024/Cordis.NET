@@ -18,15 +18,15 @@ import zipfile
 
 
 PACKAGE_LAYOUTS = {
-    "Cordis.NET.Core": ("lib/net10.0", "Cordis.Core", "T:Cordis.Context", set()),
-    "Cordis.NET.Composition": ("lib/net10.0", "Cordis.Composition", "T:Cordis.Composition.Loader", {"Cordis.NET.Core"}),
-    "Cordis.NET.Extensions": ("lib/net10.0", "Cordis.Extensions", "T:Cordis.Extensions.TimerService", {"Cordis.NET.Core", "Cordis.NET.Composition"}),
-    "Cordis.NET.Clr": ("lib/net10.0", "Cordis.Clr", "T:Cordis.Clr.ClrModuleResolver", {"Cordis.NET.Composition"}),
-    "Cordis.NET.Hosting": ("lib/net10.0", "Cordis.Hosting", "T:Cordis.Hosting.CordisHostExtensions", {"Cordis.NET.Core"}),
-    "Cordis.NET.AspNetCore": ("lib/net10.0", "Cordis.AspNetCore", "T:Cordis.AspNetCore.CordisManagement", {"Cordis.NET.Extensions"}),
-    "Cordis.NET.JavaScript": ("lib/net10.0", "Cordis.JavaScript", "T:Cordis.JavaScript.JintExpressionEvaluator", {"Cordis.NET.Composition"}),
-    "Cordis.NET.Tool": ("tools/net10.0/any", "Cordis.Cli", None, set()),
-    "Cordis.Example.Greeting": ("lib/net10.0", "Greeting.Plugin", "T:Cordis.Example.Greeting.GreetingModule", {"Cordis.NET.Composition"}),
+    "Cordis.NET.Core": ("lib/net11.0", "Cordis.Core", "T:Cordis.Context", set()),
+    "Cordis.NET.Composition": ("lib/net11.0", "Cordis.Composition", "T:Cordis.Composition.Loader", {"Cordis.NET.Core"}),
+    "Cordis.NET.Extensions": ("lib/net11.0", "Cordis.Extensions", "T:Cordis.Extensions.TimerService", {"Cordis.NET.Core", "Cordis.NET.Composition"}),
+    "Cordis.NET.Clr": ("lib/net11.0", "Cordis.Clr", "T:Cordis.Clr.ClrModuleResolver", {"Cordis.NET.Composition"}),
+    "Cordis.NET.Hosting": ("lib/net11.0", "Cordis.Hosting", "T:Cordis.Hosting.CordisHostExtensions", {"Cordis.NET.Core"}),
+    "Cordis.NET.AspNetCore": ("lib/net11.0", "Cordis.AspNetCore", "T:Cordis.AspNetCore.CordisManagement", {"Cordis.NET.Extensions"}),
+    "Cordis.NET.JavaScript": ("lib/net11.0", "Cordis.JavaScript", "T:Cordis.JavaScript.JintExpressionEvaluator", {"Cordis.NET.Composition"}),
+    "Cordis.NET.Tool": ("tools/net11.0/any", "Cordis.Cli", None, set()),
+    "Cordis.Example.Greeting": ("lib/net11.0", "Greeting.Plugin", "T:Cordis.Example.Greeting.GreetingModule", {"Cordis.NET.Composition"}),
 }
 
 PUBLISHABLE_PACKAGE_IDS = tuple(identity for identity in PACKAGE_LAYOUTS if identity.startswith("Cordis.NET."))
@@ -57,7 +57,9 @@ def prepare_package_consumer(directory: Path, root: Path, batch: Path, dotnet: s
     if directory.is_relative_to(root.resolve()):
         raise ValueError("The package consumer must be outside the repository")
     props = ET.Element("Project")
-    ET.SubElement(ET.SubElement(props, "PropertyGroup"), "RestorePackagesPath").text = str(directory / "cache")
+    group = ET.SubElement(props, "PropertyGroup")
+    ET.SubElement(group, "LangVersion").text = "14.0"
+    ET.SubElement(group, "RestorePackagesPath").text = str(directory / "cache")
     ET.ElementTree(props).write(directory / "Directory.Build.props", encoding="utf-8")
     (directory / "Directory.Build.targets").write_text("<Project />\n", encoding="utf-8")
     shutil.copyfile(root / "global.json", directory / "global.json")
@@ -165,15 +167,15 @@ def inspect_packages(directory: Path, version: str) -> list[str]:
             internal_dependencies = {dependency for dependency in dependencies if dependency.startswith("Cordis.")}
             assert internal_dependencies == expected_dependencies, (identity, internal_dependencies, expected_dependencies)
             if identity == "Cordis.NET.Tool":
-                assert "tools/net10.0/any/Cordis.Composition.dll" in entries, identity
-                assert "tools/net10.0/any/Cordis.Core.dll" in entries, identity
+                assert "tools/net11.0/any/Cordis.Composition.dll" in entries, identity
+                assert "tools/net11.0/any/Cordis.Core.dll" in entries, identity
             if identity == "Cordis.NET.Clr":
                 assert "buildTransitive/Cordis.NET.Clr.targets" in entries, identity
             if identity == "Cordis.NET.Composition":
                 assert "analyzers/dotnet/cs/Cordis.Typert.Generator.dll" in entries, identity
                 assert "buildTransitive/Cordis.NET.Composition.targets" in entries, identity
                 for asset in ("Cordis.Typert.Compiler.dll", "Cordis.Typert.Compiler.deps.json", "Cordis.Typert.Compiler.runtimeconfig.json"):
-                    assert "tools/net10.0/typert/" + asset in entries, (identity, asset)
+                    assert "tools/net11.0/typert/" + asset in entries, (identity, asset)
                 model_path = "cordis/typert/Cordis.Composition.cordis.model.json"
                 model_entries = [name for name in archive.namelist()
                                  if name.startswith("cordis/typert/") and not name.endswith("/")]
@@ -200,7 +202,7 @@ def inspect_packages(directory: Path, version: str) -> list[str]:
             with zipfile.ZipFile(symbol_package) as symbols:
                 assert f"{folder}/{assembly}.pdb" in symbols.namelist(), (identity, "missing product portable PDB")
                 if identity == "Cordis.NET.Composition":
-                    for path in ("analyzers/dotnet/cs/Cordis.Typert.Generator.pdb", "tools/net10.0/typert/Cordis.Typert.Compiler.pdb"):
+                    for path in ("analyzers/dotnet/cs/Cordis.Typert.Generator.pdb", "tools/net11.0/typert/Cordis.Typert.Compiler.pdb"):
                         assert path in symbols.namelist(), (identity, "missing native generator/compiler portable PDB", path)
 
     expected = set(PACKAGE_LAYOUTS)
@@ -227,7 +229,7 @@ def inspect_debug_consumer(directory: Path, version: str, source_root: Path, dot
         consumer = Path(temporary)
         project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
         properties = ET.SubElement(project, "PropertyGroup")
-        for key, value in {"OutputType": "Exe", "TargetFramework": "net10.0", "ImplicitUsings": "enable", "Nullable": "enable",
+        for key, value in {"OutputType": "Exe", "TargetFramework": "net11.0", "ImplicitUsings": "enable", "Nullable": "enable",
                            "RestorePackagesPath": str(consumer / "cache")}.items():
             ET.SubElement(properties, key).text = value
         ET.SubElement(ET.SubElement(project, "ItemGroup"), "PackageReference", Include="Cordis.NET.Core", Version=version)
@@ -241,9 +243,9 @@ def inspect_debug_consumer(directory: Path, version: str, source_root: Path, dot
         build = subprocess.run([dotnet, "build", "-c", "Release"], cwd=consumer, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if build.returncode:
             raise RuntimeError(f"Debug consumer build failed:\n{build.stdout}\n{build.stderr}")
-        output = consumer / "bin" / "Release" / "net10.0"
+        output = consumer / "bin" / "Release" / "net11.0"
         with zipfile.ZipFile(directory / f"Cordis.NET.Core.{version}.snupkg") as archive:
-            (output / "Cordis.Core.pdb").write_bytes(archive.read("lib/net10.0/Cordis.Core.pdb"))
+            (output / "Cordis.Core.pdb").write_bytes(archive.read("lib/net11.0/Cordis.Core.pdb"))
         execution = subprocess.run([dotnet, str(output / "Consumer.dll")], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if execution.returncode:
             raise RuntimeError(f"Debug consumer execution failed:\n{execution.stdout}\n{execution.stderr}")

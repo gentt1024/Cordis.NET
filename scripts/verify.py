@@ -165,7 +165,7 @@ def consume_packages(rid, package_dir, version, aot):
     directory = Path(tempfile.mkdtemp(prefix="cordis-consumer-")).resolve()
     env = prepare_package_consumer(directory, ROOT, package_dir, "dotnet")
     (directory / "Consumer.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
   <ItemGroup><PackageReference Include="Cordis.Example.Greeting" Version="{version}"/></ItemGroup>
 </Project>''', encoding="utf-8")
     (directory / "Program.cs").write_text('''using Cordis;
@@ -218,7 +218,7 @@ record ConsumerSettings(int Limit, string Label);
     adapters = directory / "adapters"
     adapters.mkdir()
     (adapters / "Adapters.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
   <ItemGroup>{''.join(f'<PackageReference Include="{name}" Version="{version}"/>' for name in ['Cordis.NET.Extensions', 'Cordis.NET.Clr', 'Cordis.NET.Hosting', 'Cordis.NET.JavaScript'])}</ItemGroup>
 </Project>''', encoding="utf-8")
     (adapters / "Program.cs").write_text('''using Cordis;
@@ -267,7 +267,7 @@ def consume_http_package(directory, rid, version, aot, env):
     consumer = directory / "http"
     consumer.mkdir()
     (consumer / "HttpConsumer.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault></PropertyGroup>
+  <PropertyGroup><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault></PropertyGroup>
   <ItemGroup><PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/></ItemGroup>
 </Project>''', encoding="utf-8")
     source = (ROOT / "scripts/package_http_consumer.cs").read_text(encoding="utf-8")
@@ -351,11 +351,11 @@ def main():
         test_results = Path(tempfile.mkdtemp(prefix="tests-", dir=OUT))
         run("test", ["dotnet", "test", "Cordis.slnx", "-c", "Release", "--no-build", "--logger", "trx", "--results-directory", test_results])
         run("test-map", [sys.executable, "scripts/test-map.py", "--results", test_results, "--output", OUT / "test-map-evidence.json"])
-        command = ["dotnet", ROOT / "tests/Cordis.Conformance/bin/Release/net10.0/Cordis.Conformance.dll"]
+        command = ["dotnet", ROOT / "tests/Cordis.Conformance/bin/Release/net11.0/Cordis.Conformance.dll"]
         jit = run("jit-1", command)
         for index in (2, 3): compare(f"jit-repeat-{index}", jit, run(f"jit-{index}", command))
         upgrade_jit = run("upgrade-jit", [*command, "--upgrade"])
-        run("example", ["dotnet", ROOT / "examples/Composition/bin/Release/net10.0/Composition.dll"])
+        run("example", ["dotnet", ROOT / "examples/Composition/bin/Release/net11.0/Composition.dll"])
         client_artifacts = ROOT / "artifacts/client-modules"
         run("client-modules-build", ["node", "scripts/build-client-modules.mjs", client_artifacts])
         client_hashes = artifact_hashes(client_artifacts)
@@ -373,7 +373,7 @@ def main():
             env=dict(os.environ, CORDIS_CLIENT_TOOLS_TGZ=str(author_tool)))
         if verified_author_tool(author_output) != (author_tool, author_tool_identity):
             raise RuntimeError("Author consumer did not verify the archive captured before installation")
-        cli = ["dotnet", ROOT / "tools/Cordis.Cli/bin/Release/net10.0/Cordis.Cli.dll"]
+        cli = ["dotnet", ROOT / "tools/Cordis.Cli/bin/Release/net11.0/Cordis.Cli.dll"]
         fixture = OUT / "cli-input.yml"
         fixture.write_text(
             "- id: greeting\n"

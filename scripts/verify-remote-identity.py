@@ -189,7 +189,7 @@ def main():
         ET.ElementTree(config).write(source / "NuGet.Config", encoding="utf-8")
         project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
         properties = ET.SubElement(project, "PropertyGroup")
-        for name, value in (("OutputType", "Exe"), ("TargetFramework", "net10.0"),
+        for name, value in (("OutputType", "Exe"), ("TargetFramework", "net11.0"),
                 ("ImplicitUsings", "enable"), ("Nullable", "enable"), ("TreatWarningsAsErrors", "true"),
                 ("JsonSerializerIsReflectionEnabledByDefault", "false")):
             ET.SubElement(properties, name).text = value

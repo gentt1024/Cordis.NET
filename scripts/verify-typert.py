@@ -76,7 +76,7 @@ def main():
         directory = source / name
         directory.mkdir()
         path = directory / (name + ".csproj")
-        path.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+        path.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework>'
                         '<ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors>' +
                         '<RestorePackagesPath>' + escape(str(source / 'cache')) + '</RestorePackagesPath>' +
                         properties + '</PropertyGroup><ItemGroup>' + references + '</ItemGroup></Project>', encoding="utf-8")
@@ -105,7 +105,7 @@ def main():
             run("client-runtime-build", ["node", root / "scripts/build-client-modules.mjs", runtime], root)
             runtime_hashes = hashes(runtime)
         readiness = queue.Queue()
-        process = subprocess.Popen([options.dotnet, str(consumer / "bin/Release/net10.0/Consumer.dll"), str(generated), "--serve"],
+        process = subprocess.Popen([options.dotnet, str(consumer / "bin/Release/net11.0/Consumer.dll"), str(generated), "--serve"],
             cwd=source, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
         threading.Thread(target=lambda: readiness.put(process.stdout.readline()), daemon=True).start()
         try:

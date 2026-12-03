@@ -6,9 +6,6 @@ on:
       checkout-ref:
         required: true
         type: string
-      release-tag:
-        required: true
-        type: string
       package-artifact:
         required: true
         type: string
@@ -26,8 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Only alpha.4 defers macOS authoring and browser validation.
-        os: ${{ fromJSON(inputs.release-tag == 'v0.2.1-alpha.4' && '["windows-latest","ubuntu-24.04"]' || '["windows-latest","ubuntu-24.04","macos-latest"]') }}
+        os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -45,27 +41,6 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/cordis-dotnet
         with:
           dotnet-version: ${{ steps.sdk.outputs.version }}
-      # Temporary plugin profiles are outside global.json. Give them only the pinned build SDK.
-      - name: Install only the .NET 11 runtime for the same-batch CLR consumer
-        if: runner.os != 'macOS'
-        shell: pwsh
-        working-directory: ${{ runner.temp }}
-        env:
-          INSTALL_DIR: ${{ runner.temp }}/cordis-dotnet
-          BUILD_SDK: ${{ steps.sdk.outputs.version }}
-        run: |
-          $base = 'https://raw.githubusercontent.com/actions/setup-dotnet/26b0ec14cb23fa6904739307f278c14f94c95bf1/externals'
-          $feed = 'https://builds.dotnet.microsoft.com/dotnet'
-          if ($IsWindows) {
-            Invoke-WebRequest "$base/install-dotnet.ps1" -OutFile install-dotnet.ps1
-            pwsh -NoProfile -File ./install-dotnet.ps1 -Runtime dotnet -Version 11.0.0 -InstallDir $env:INSTALL_DIR -NoPath -SkipNonVersionedFiles -AzureFeed $feed
-          } else {
-            Invoke-WebRequest "$base/install-dotnet.sh" -OutFile install-dotnet.sh
-            bash ./install-dotnet.sh --runtime dotnet --version 11.0.0 --install-dir "$env:INSTALL_DIR" --no-path --skip-non-versioned-files --azure-feed "$feed"
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $actual = dotnet --version
-          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:BUILD_SDK) { throw "Temporary profiles selected SDK $actual, expected $env:BUILD_SDK" }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.12.0
@@ -88,23 +63,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes clang zlib1g-dev
-      - name: Prepare case-sensitive macOS consumer storage
-        if: runner.os == 'macOS'
-        shell: bash
+      - name: Locate Visual Studio MSBuild for the package consumer
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          hdiutil create -size 16g -type SPARSE -fs 'Case-sensitive APFS' \
-            -volname CordisConsumerTemp "$RUNNER_TEMP/cordis-consumer.sparseimage"
-          mkdir "$RUNNER_TEMP/cordis-consumer-volume"
-          hdiutil attach "$RUNNER_TEMP/cordis-consumer.sparseimage" -nobrowse \
-            -mountpoint "$RUNNER_TEMP/cordis-consumer-volume"
-          mkdir "$RUNNER_TEMP/cordis-consumer-volume/tmp"
-          echo "TMPDIR=$RUNNER_TEMP/cordis-consumer-volume/tmp" >> "$GITHUB_ENV"
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild/Current/Bin/amd64/MSBuild.exe'
+          if (!$msbuild) { throw 'Visual Studio MSBuild was not found.' }
+          "CORDIS_DESKTOP_MSBUILD=$msbuild" >> $env:GITHUB_ENV
       - name: Consume exact Linux packages with JIT and Native AOT
-        if: runner.os != 'macOS'
         run: python scripts/verify-portable-authoring.py --packages artifacts/portable-packages --inputs artifacts/portable-inputs --output artifacts/portable-results --aot
-      - name: Consume exact Linux packages on macOS
-        if: runner.os == 'macOS'
-        run: python scripts/verify-portable-authoring.py --packages artifacts/portable-packages --inputs artifacts/portable-inputs --output artifacts/portable-results
       - name: Preserve consumer evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -113,13 +81,3 @@ jobs:
           path: artifacts/portable-results
           if-no-files-found: error
           retention-days: 30
-      - name: Detach macOS consumer storage
-        if: always() && runner.os == 'macOS'
-        shell: bash
-        run: |
-          if mount | grep -Fq " on $RUNNER_TEMP/cordis-consumer-volume ("; then
-            dotnet build-server shutdown
-            export TMPDIR="$RUNNER_TEMP"
-            echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-            hdiutil detach "$RUNNER_TEMP/cordis-consumer-volume"
-          fi

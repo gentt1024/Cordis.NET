@@ -357,7 +357,7 @@ public sealed partial class PackageManagementTests
         var dependency = Directory.CreateDirectory(Path.Combine(directory, "dependency-author")).FullName;
         await File.WriteAllTextAsync(
             Path.Combine(dependency, "IndependentDependency.csproj"),
-            """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><PackageId>IndependentDependency</PackageId></PropertyGroup></Project>""");
+            """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><PackageId>IndependentDependency</PackageId></PropertyGroup></Project>""");
         foreach (var version in new[] { "1.0.0", "2.0.0" })
         {
             await File.WriteAllTextAsync(

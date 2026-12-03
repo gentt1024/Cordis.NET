@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -9,12 +9,12 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.2.2-alpha.1</Version>
+    <Version>0.2.2-alpha.2.local.net11.20261203.2</Version>
     <Authors>gentt1024 and Cordis.NET contributors</Authors>
     <Description>A native .NET implementation of the pinned DeepSeek Harness Cordis model.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>dotnet;plugin-system;modularity;cordis</PackageTags>
-    <PackageReleaseNotes>Adopts DSH 0.2.2-rc.5 and Cordis 4.1.0. Rebuild consumers for the logger severity and explicit Gateway Peer changes. Includes linked CLR output recovery, incremental Typert models and Loader-driven browser modules. See the changelog and compatibility guide.</PackageReleaseNotes>
+    <PackageReleaseNotes>Requires .NET 11. Built with SDK 11.0.100 and C# 14 against the DSH 0.2.2-rc.5 and Cordis 4.1.0 behavior baseline.</PackageReleaseNotes>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/gentt1024/Cordis.NET.git</RepositoryUrl>
     <PackageProjectUrl>https://github.com/gentt1024/Cordis.NET</PackageProjectUrl>

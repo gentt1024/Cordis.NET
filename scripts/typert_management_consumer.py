@@ -39,7 +39,7 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
     shutil.copyfile(root / "tests/fixtures/EventDeclarations/Author.cs", event_author / "Author.cs")
     run("event-author-pack", [dotnet, "pack", event_project, "-c", "Release", "-o", contract_feed])
     run("event-author-incremental", [dotnet, "build", event_project, "-c", "Release"])
-    event_model = (event_author / "obj/Release/net10.0/cordis-typert/IndependentEvents.Author.cordis.model.json").read_bytes()
+    event_model = (event_author / "obj/Release/net11.0/cordis-typert/IndependentEvents.Author.cordis.model.json").read_bytes()
     for service, name, group, source_model in (
         ("pluginManager", "PluginManagerClient", "Manager", model_bytes),
         ("settingsController", "SettingsClient", "Settings", model_bytes),
@@ -69,7 +69,7 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
     run("standard-management-host-build", [dotnet, "build", host_project, "-c", "Release"])
     saved_web = source / "SavedWebEvents"
     saved_web.mkdir()
-    host_model = (host / "obj/Release/net10.0/cordis-typert/ManagementHost.cordis.model.json").read_bytes()
+    host_model = (host / "obj/Release/net11.0/cordis-typert/ManagementHost.cordis.model.json").read_bytes()
     for service, name, source_model, references in (
         ("alpha/changed", "collections", event_model, False),
         ("fixture/decision", "decision", host_model, True),
@@ -85,7 +85,7 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
         if references:
             (folder / "events.model.json").write_bytes(event_model)
         run("saved-web-events-" + name + "-pack", [dotnet, "pack", path, "-c", "Release", "-o", contract_feed])
-        generated = folder / "obj/Release/net10.0/cordis-typert/web"
+        generated = folder / "obj/Release/net11.0/cordis-typert/web"
         before = {asset.name: (asset.read_bytes(), asset.stat().st_mtime_ns) for asset in generated.iterdir()}
         run("saved-web-events-" + name + "-incremental", [dotnet, "build", path, "-c", "Release"])
         assert before == {asset.name: (asset.read_bytes(), asset.stat().st_mtime_ns) for asset in generated.iterdir()}, \
@@ -145,7 +145,7 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
             ready = queue.Queue()
             lines = []
             with (output / ("standard-management-host-" + mode + ".log")).open("w", encoding="utf-8") as log:
-                process = subprocess.Popen([str(dotnet), str(host / "bin/Release/net10.0/ManagementHost.dll"),
+                process = subprocess.Popen([str(dotnet), str(host / "bin/Release/net11.0/ManagementHost.dll"),
                     str(source / ("management-profile-" + mode))], cwd=source, env=node_env,
                     stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8")
 
@@ -168,7 +168,7 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
                         node_run("standard-management-typescript", [node, root / "scripts/typert-management-client-consumer.mjs", address,
                             source / "ManagementTypescript", saved_web])
                     else:
-                        command = [dotnet, caller / "bin/Release/net10.0/ManagementCaller.dll", address] if mode == "jit" else [
+                        command = [dotnet, caller / "bin/Release/net11.0/ManagementCaller.dll", address] if mode == "jit" else [
                             native / ("ManagementCaller.exe" if os.name == "nt" else "ManagementCaller"), address]
                         run("standard-management-" + mode, command)
                 except Exception as error:

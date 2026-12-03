@@ -75,7 +75,7 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
             Path.Combine(author, "IndependentPlugin.csproj"),
             $$"""
               <Project Sdk="Microsoft.NET.Sdk">
-                <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PackageId>IndependentPlugin</PackageId><Version>1.0.0</Version></PropertyGroup>
+                <PropertyGroup><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PackageId>IndependentPlugin</PackageId><Version>1.0.0</Version></PropertyGroup>
                 <ItemGroup>{{Reference(typeof(IPlugin))}}{{Reference(typeof(IClrPluginModule))}}{{Reference(typeof(ConfigObject<>))}}
                   <None Include="cordis.plugin.json" Pack="true" PackagePath="/" />
                 </ItemGroup>
@@ -1018,7 +1018,7 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
         await File.WriteAllTextAsync(
             Path.Combine(helper, "BuildHelper.csproj"),
             """
-            <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>
+            <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>
             """);
         await File.WriteAllTextAsync(
             Path.Combine(helper, "Program.cs"),
@@ -1040,7 +1040,7 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
                 <Project><Target Name="RunPackageBuild" BeforeTargets="Build"><Exec Command="dotnet &amp;quot;$(MSBuildThisFileDirectory)tools/BuildHelper.dll&amp;quot; &amp;quot;$(MSBuildProjectDirectory)/tool-pulse.txt&amp;quot;" /></Target></Project>
                 """.Replace("&amp;quot;", "&quot;", StringComparison.Ordinal));
         var project = Path.Combine(author, "IndependentPlugin.csproj");
-        var tools = SecurityElement.Escape(Path.Combine(helper, "bin", "Release", "net10.0"));
+        var tools = SecurityElement.Escape(Path.Combine(helper, "bin", "Release", "net11.0"));
         await File.WriteAllTextAsync(
             project,
             (await File.ReadAllTextAsync(project)).Replace(

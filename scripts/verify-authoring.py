@@ -160,7 +160,7 @@ def project(directory: Path, *, executable=False, packages: str | None = None) -
         ET.SubElement(items, "EmbeddedResource", Include="Probes.Plugin/cordis.patch.yml", LogicalName="Probes.cordis.patch.yml")
     else:
         reference = ET.SubElement(items, "Reference", Include="Cordis.Core")
-        ET.SubElement(reference, "HintPath").text = str(ROOT / "src/Cordis.Core/bin/Release/net10.0/Cordis.Core.dll")
+        ET.SubElement(reference, "HintPath").text = str(ROOT / "src/Cordis.Core/bin/Release/net11.0/Cordis.Core.dll")
     ET.indent(document)
     path = directory / ("AuthoringConsumer.csproj" if executable else "CompileContract.csproj")
     ET.ElementTree(document).write(path, encoding="utf-8", xml_declaration=True)
@@ -516,7 +516,7 @@ def application_contracts(gate: Gate):
         if hashlib.sha256(path.read_bytes()).hexdigest() != source["sha256"]:
             raise RuntimeError(f"Fixed client source identity changed: {source['file']}")
     gate.record("fixed-client-source-identity", **provenance)
-    executable = ROOT / "examples/Probes/bin/Release/net10.0" / ("Probes.exe" if os.name == "nt" else "Probes")
+    executable = ROOT / "examples/Probes/bin/Release/net11.0" / ("Probes.exe" if os.name == "nt" else "Probes")
     gate.run("client-settings-generation", [str(executable), "--settings-client", ROOT / "artifacts/settings-client"])
     gate.run("client-types", ["node", "reference/node_modules/typescript/bin/tsc", "-p", "examples/Probes/client/tsconfig.json"])
     files = source_hashes()
@@ -548,7 +548,7 @@ def application_contracts(gate: Gate):
     if text.count(before) != 1:
         raise RuntimeError("Client fence mutation no longer identifies one lookup")
     path.write_text(text.replace(before, "...(this.snapshot.revision === undefined ? {} : { expectedRevision: this.snapshot.revision })"), encoding="utf-8")
-    executable = ROOT / "examples/Probes/bin/Release/net10.0" / ("Probes.exe" if os.name == "nt" else "Probes")
+    executable = ROOT / "examples/Probes/bin/Release/net11.0" / ("Probes.exe" if os.name == "nt" else "Probes")
     application_client(gate, "client-fence-mutant", executable, client_source=directory / "client",
                        expected_failure="draft keeps original revision fence after refresh")
 

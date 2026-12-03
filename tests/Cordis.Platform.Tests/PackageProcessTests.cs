@@ -14,7 +14,7 @@ public sealed class PackageProcessTests : IAsyncLifetime
 {
     private readonly string directory = Directory.CreateTempSubdirectory("cordis package process ").FullName;
     private string Feed => Path.Combine(directory, "feed");
-    private string Helper => Path.Combine(directory, "helper", "bin", "Release", "net10.0", "ProcessHelper.dll");
+    private string Helper => Path.Combine(directory, "helper", "bin", "Release", "net11.0", "ProcessHelper.dll");
 
     public async Task InitializeAsync()
     {
@@ -26,7 +26,7 @@ public sealed class PackageProcessTests : IAsyncLifetime
         await File.WriteAllTextAsync(
             Path.Combine(helper, "ProcessHelper.csproj"),
             $$"""
-              <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+              <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
               <ItemGroup>{{Reference(typeof(ClrModuleResolver).Assembly.Location)}}{{Reference(typeof(Profiles).Assembly.Location)}}{{Reference(typeof(IPlugin).Assembly.Location)}}{{Reference(Path.Combine(AppContext.BaseDirectory, "YamlDotNet.dll"))}}</ItemGroup></Project>
               """);
         await File.WriteAllTextAsync(
@@ -171,7 +171,7 @@ public sealed class PackageProcessTests : IAsyncLifetime
         await File.WriteAllTextAsync(
             Path.Combine(author, "ProcessWriter.csproj"),
             $$"""
-              <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><PackageId>ProcessWriter</PackageId><Version>1.0.0</Version></PropertyGroup>
+              <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><PackageId>ProcessWriter</PackageId><Version>1.0.0</Version></PropertyGroup>
               <ItemGroup><None Include="cordis.plugin.json" Pack="true" PackagePath="/" />
               <None Include="Launch.targets" Pack="true" PackagePath="buildTransitive/ProcessWriter.targets" />
               <None Include="{{tools}}/*" Pack="true" PackagePath="buildTransitive/tools/" />

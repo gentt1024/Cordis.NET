@@ -19,8 +19,6 @@ def main():
                         help="Run the same fixtures as isolated consumers of a local package batch.")
     parser.add_argument("--allow-old-il3000", action="store_true",
                         help="Permit the known pre-fix Location warning so its runtime failure can be reproduced.")
-    parser.add_argument("--dual-runtime", action="store_true",
-                        help="Consume the same framework-dependent host and plugin on .NET 10 and 11.")
     options = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     fixtures = root / "tests/fixtures/ClrDeployment"
@@ -107,16 +105,8 @@ def main():
         else:
             command = [options.dotnet, host / (name + ".dll")]
         run(label + "-run", [*command, bundle, kind, "single" if single else "folder"])
-        if options.dual_runtime and label == "folder-host":
-            installed = subprocess.check_output([options.dotnet, "--list-runtimes"], env=environment, text=True)
-            for major in (10, 11):
-                versions = [line.split()[1] for line in installed.splitlines()
-                            if line.startswith(f"Microsoft.NETCore.App {major}.") and "-" not in line.split()[1]]
-                if not versions:
-                    raise RuntimeError(f"Missing Microsoft.NETCore.App {major} for the same-batch consumer")
-                selected = max(versions, key=lambda version: tuple(map(int, version.split("."))))
-                run(f"retire-runtime-{major}", [options.dotnet, "exec", "--fx-version", selected,
-                                               host / "Host.dll", bundle, "retire", selected])
+        if label == "folder-host":
+            run("retire-runtime-11", [*command, bundle, "retire"])
     (options.output / "results.json").write_text(json.dumps(outcomes, indent=2) + "\n", encoding="utf-8")
     failed = any(outcome["exitCode"] != 0 for outcome in outcomes)
     if options.packages and not failed:
