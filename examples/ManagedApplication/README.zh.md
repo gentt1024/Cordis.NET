@@ -25,7 +25,7 @@ foreach ($managedExampleProject in @('Core','Composition','Clr')) {
 dotnet pack examples/ManagedPlugin/ManagedPlugin.csproj -c Release -o artifacts/managed-feed -p:IsPackable=true
 $managedExampleCache = (dotnet nuget locals global-packages --list) -replace '^[^:]+:\s*', ''
 $managedExampleLock = Get-Content examples/ManagedPlugin/packages.lock.json -Raw | ConvertFrom-Json
-$managedExampleYaml = $managedExampleLock.dependencies.'net10.0'.YamlDotNet.resolved
+$managedExampleYaml = $managedExampleLock.dependencies.'net11.0'.YamlDotNet.resolved
 Copy-Item -LiteralPath (Join-Path $managedExampleCache "yamldotnet/$managedExampleYaml/yamldotnet.$managedExampleYaml.nupkg") -Destination artifacts/managed-feed
 ```
 

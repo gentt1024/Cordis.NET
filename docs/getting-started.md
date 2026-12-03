@@ -2,18 +2,18 @@
 
 English | [中文](getting-started.zh.md)
 
-This tutorial creates a console application, registers a plugin, calls its service and stops it. It uses the published preview (`0.2.2-alpha.1`, `net10.0` packages). You need the .NET 10 or .NET 11 SDK and access to nuget.org; no repository checkout or Node installation is required.
+This tutorial creates a console application, registers a plugin, calls its service and stops it. It targets Cordis.NET `0.2.2-alpha.2` (`net11.0` packages; check [release and source status](development.md#current-support-and-release-status) for publication status, or pin `0.2.2-alpha.1` on `-f net10.0` if staying on the historical `.NET 10` release). You need the `.NET 11` SDK (`11.0.100` or compatible) and access to nuget.org; no repository checkout or Node installation is required.
 
 ## Create the application
 
-Run these commands in the directory where you want to create the project (replace `-f net10.0` with `-f net11.0` if you are targeting a `.NET 11` Host):
+Run these commands in the directory where you want to create the project:
 
 ```console
-dotnet new console -n MyApp -f net10.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1 --source https://api.nuget.org/v3/index.json
+dotnet new console -n MyApp -f net11.0
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2 --source https://api.nuget.org/v3/index.json
 ```
 
-`Cordis.NET.Core` supplies the plugin runtime. This static in-process example runs on both `.NET 10` and `.NET 11`. If your application will load and hot-replace dynamic CLR plugins in a long-lived Host, run the Host actually on `.NET 11` and verify its active runtime (see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime)). When working from a Cordis.NET source checkout, use the SDK pinned in its `global.json`.
+`Cordis.NET.Core` supplies the plugin runtime. Cordis.NET `0.2.2-alpha.2` ships single-target `net11.0` packages for both static in-process composition and dynamic CLR hot replacement (see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime)). When working from a Cordis.NET source checkout, use the SDK pinned in its `global.json` (`11.0.100`).
 
 ## Register a plugin and call its service
 
@@ -71,4 +71,4 @@ The call to `answer()` is an ordinary C# call. A network server or Remote contra
 | Install independently deployed CLR plugins | [Managed plugin](../examples/ManagedPlugin/README.md), [managed application](../examples/ManagedApplication/README.md) and [CLR artifacts](clr-artifacts.md). |
 | Validate or preview configuration from the command line | Install the matching `Cordis.NET.Tool` version; see the [CLI guide](../tools/Cordis.Cli/README.md). |
 
-Use matching package and tool versions. Rebuild generated providers and clients after upgrading. See the [0.2.2-alpha.1 release](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1) for browser archives and the [changelog](../CHANGELOG.md) for migration notes.
+Use matching package and tool versions. Rebuild generated providers and clients after upgrading. See [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases) for published browser archives and checksums, and the [changelog](../CHANGELOG.md) and [compatibility guide](compatibility.md#current-baseline-and-author-migration) for migration notes.

@@ -4,20 +4,19 @@
 
 ## 当前支持与发行状态
 
-- **发行身份：**[0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)（使用 SDK `10.0.114` 构建，发布 `net10.0` NuGet 制品，可由 `.NET 10` 与 `.NET 11` Host 消费；动态 CLR 热替换 Host 推荐运行于 `.NET 11`，见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。发行页提供公开状态、最终源码标签与制品校验和。
-- **源码基线：**[上游锁](../upstream.lock.json)固定 DSH `0.2.2-rc.5`（`9c2670d`）及 Cordis `4.1.0`。从 `0.2.1-alpha.4` 升级请参阅[变更记录（英文）](../CHANGELOG.md)；正式验证步骤见[发行流程](publication-readiness.zh.md)。
-- **下一阶段 .NET 基线计划（尚未交付）：**下一开发阶段已决定全面迁移至 `.NET 11`（固定 SDK `11.0.100`、单一 `net11.0` 公共 NuGet 制品、CLI/Host/示例/测试统一采用 `.NET 11`、不引入多目标编译、保持 C# 14、DSH `0.2.2-rc.5` / Cordis `4.1.0` 行为基线不变）。在工程迁移落地前，当前源码与 `0.2.2-alpha.1` 仍保持 `SDK 10.0.114` / `net10.0`。
+- **最新已公开发布版本：**[0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)（历史 `net10.0` 发行版，使用 SDK `10.0.114` 构建）。其发行页提供公开状态、最终源码标签与制品校验和。
+- **当前源码／`0.2.2-alpha.2` 发行候选（待正式标签发布）：**已在 `main`（`0c36dca`）冻结，沿用锁定的[上游基线](../upstream.lock.json)（DSH `0.2.2-rc.5` / `9c2670d`，Cordis `4.1.0`）。已全面统一至 **`.NET 11`**——固定 SDK `11.0.100`、单一 `net11.0` 公共 NuGet 包与 CLI（不引入 `net10.0` 多目标编译）、C# 14、`AnalysisLevel` 10 及显式 `Microsoft.Extensions.DependencyInjection` `10.0.0`，并包含可选的本地 CLR `Complete` 构建自动接管与 `Failed` Fiber 恢复对齐。详见[变更记录（英文）](../CHANGELOG.md)、[兼容性迁移说明](compatibility.zh.md#当前基线与作者迁移)与[发行流程](publication-readiness.zh.md)。公开发布与标签绑定证据在 `v0.2.2-alpha.2` 完成正式发行验证及审批后生效。
 
 包与工具应使用同批版本；PR 或本地候选构建通过不等于正式公开发布。
 
 | 范围 | 当前用法与边界 |
 |---|---|
-| 运行时／组合 | Context、Fiber、服务、静态模块、Profile 和协调编辑；普通 C# 服务不需要 Remote。 |
+| 运行时／组合 | Context、Fiber（含对齐上游的 `Failed` Fiber 错误保留）、服务、静态模块、Profile 和协调编辑；普通 C# 服务不需要 Remote。 |
 | Settings／管理 | 数值 revision Settings、生成式 PluginManager 和选定类型化事件复用配置操作及安装任务；Host 决定授权和文档打开策略。 |
 | 声明 | 共同模型、显式引用、普通 build／pack 和首次 design-time 生成；下表列出支持和拒绝形状。 |
 | Remote | 共享 unary／multipart 和文本 mux Connection、scoped 客户端、反向 Context／owned value、Peer 路由及固定事件；互通有明确范围，不包含所有 DSH SDK 传输。 |
-| CLR | 准备／发布回执、稳定 LoadDirectory、重启升级、逻辑移除保留文件；要求普通运行时，业务排空／就绪归应用。 |
-| 平台与证据 | 本轮 U1（`0.2.2-rc.5`）验收覆盖 Windows x64 与 Linux x64（含 .NET 10 / .NET 11 portable CLR 消费）；早期发行版本的历史 macOS 证据仅覆盖具名作者与浏览器消费者，不代表完整运行时、应用或 AOT 验收。精确源码身份、失败及限制见[验证说明](validation.zh.md)。 |
+| CLR | 准备／发布回执、稳定 LoadDirectory、重启升级、逻辑移除保留文件、显式 `RefreshAsync` 及开发 Host 可选的本地链接 `Complete` 监听；要求普通 `.NET 11` 运行时，业务排空／就绪归应用。 |
+| 平台与证据 | `.NET 11` 验收在 GitHub Actions 运行 Windows x64 与 Linux x64（运行时、上游源码分片、包与 AOT 及同批 portable CLR 消费），并配合大小写敏感 APFS 上的实体 macOS 验收（以 JIT 与真实 Chrome 消费同一 Linux 批次，不代表完整运行时、应用或 AOT 验收）。精确源码身份、失败及限制见[验证说明](validation.zh.md)。 |
 
 ## 维护导航
 

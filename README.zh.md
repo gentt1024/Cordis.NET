@@ -8,24 +8,22 @@ Cordis.NET 用插件组织 C# 应用：插件提供服务、声明依赖，并�
 
 ## 选择 .NET 运行时
 
-- **当前已发布版本（`0.2.2-alpha.1`）：**使用 SDK `10.0.114` 构建，公共 NuGet 制品为 `net10.0`，可同时由 `.NET 10` 与 `.NET 11` Host 消费。
-- **动态 CLR 插件与长期进程内热替换：推荐将 Host 实际运行于 `.NET 11`。**在 `.NET 10` 上，`TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）；`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。不过 `.NET 11` 同样不保证所有 ALC 必然回收：残留的托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍会阻止 `AssemblyLoadContext` 被 GC 回收；而操作系统文件句柄则是另一层限制，即使 ALC 已回收仍可能阻止影子目录或保留文件的物理删除。
-- **`.NET 10` 的适用范围：**普通静态/进程内插件组合（JIT 与 Native AOT）以及部分动态加载、替换和回收场景可在 `.NET 10` 上工作，但受上述 `TypeDescriptor` 缓存限制约束。
-- **确认实际执行的运行时：**仅安装 `.NET 11` SDK 或 Runtime 并不等于 `net10.0` 应用就会运行在 `.NET 11` 上。优先推荐在 Host 工程中直接将目标框架设为 `<TargetFramework>net11.0</TargetFramework>`。对于已有的 `net10.0` 可执行 Host，`RollForward=Major` 在本机同时安装 `.NET 10` 与 `.NET 11` 时仍会优先选择 `.NET 10`（仅在未安装 `.NET 10` 时才会前滚到 `.NET 11`）；在受控运行时环境中，需使用 `RollForward=LatestMajor` 才会选择已安装的最高主版本运行时。启动后请通过 `RuntimeInformation.FrameworkDescription` 确认实际运行时。详见[选择 Host 运行时](docs/clr-artifacts.zh.md#选择-host-运行时)。
-- **下一阶段基线计划（尚未发布）：**Cordis.NET 下一开发基线已决定全面迁移至 `.NET 11`（固定 SDK `11.0.100`、公共 NuGet 制品统一为 `net11.0`、CLI/示例/测试统一采用 `.NET 11`、不引入多目标编译、保持 C# 14、DSH `0.2.2-rc.5` / Cordis `4.1.0` 行为基线不变）。该迁移尚未交付，当前已发布制品仍为 `net10.0`。
+- **当前基线（`0.2.2-alpha.2`，基于当前源码准备）：**Cordis.NET 已全面统一至 **`.NET 11`**——使用 SDK `11.0.100`（C# 14）构建，交付单一 `net11.0` 公共 NuGet 包与 `net11.0` CLI，不提供 `net10.0` 多目标编译。行为基线保持 DSH `0.2.2-rc.5` / Cordis `4.1.0`。
+- **为何要求 `.NET 11`：**Cordis.NET 面向长期运行的 Host、动态 CLR 插件加载与进程内热替换。在 `.NET 10` 上，`TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）；`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。不过 `.NET 11` 同样不保证所有 ALC 必然回收：残留的托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍会阻止 `AssemblyLoadContext` 被 GC 回收；操作系统文件句柄则是另一层限制，即使 ALC 已回收仍可能阻止影子目录或保留文件的物理删除。详见[选择 Host 运行时](docs/clr-artifacts.zh.md#选择-host-运行时)。
+- **从已发布的 `0.2.2-alpha.1`（`.NET 10`）升级：**已发布的 `0.2.2-alpha.1` 作为历史 `net10.0` 版本（SDK `10.0.114` 构建）继续保留，供仍停留在 `.NET 10` 的消费者使用。升级至 `0.2.2-alpha.2` 时，必须将工程目标框架改为 `net11.0`，并核对 `Failed` Fiber 恢复与 `System.Text.Json` 初始化器行为变化（见[升级与迁移说明](docs/compatibility.zh.md#当前基线与作者迁移)）。
 
 ## 开始使用
 
-在 `.NET 10` 或 `.NET 11` 应用中安装预览版 `0.2.2-alpha.1`（`net10.0` 制品；若 Host 需要进程内动态加载与热替换 CLR 插件，请将 `-f` 设为 `net11.0`）：
+在 `net11.0` 应用中安装 `.NET 11` 预览版 `0.2.2-alpha.2`（待正式发布至 NuGet 后即可直接安装；当前公开状态见[发行与源码状态](docs/development.zh.md#当前支持与发行状态)）：
 
 ```console
-dotnet new console -n MyApp -f net10.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1
+dotnet new console -n MyApp -f net11.0
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2
 ```
 
 接着阅读[第一个插件](docs/getting-started.zh.md)，完成程序、观察输出并正确退出。无需克隆仓库。
 
-- **发行制品：**NuGet 包、浏览器归档、校验和及验证记录见 [v0.2.2-alpha.1 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)。
+- **发行制品：**已公开发布的 NuGet 包、浏览器归档、校验和与验证记录见 [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases)（此前已公开发布的 `net10.0` 预览版为 [v0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)）。
 - **行为基线：**DSH `0.2.2-rc.5` / Cordis `4.1.0`。升级请参阅[变更记录](CHANGELOG.md)与[兼容性说明](docs/compatibility.zh.md)。
 
 请保持所有 Cordis.NET 包与生成工具的版本一致。

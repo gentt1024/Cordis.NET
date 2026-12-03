@@ -4,20 +4,19 @@ English | [中文](development.zh.md)
 
 ## Current support and release status
 
-- **Release identity:** [0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1) (built with SDK `10.0.114`, shipping `net10.0` NuGet packages consumable on `.NET 10` and `.NET 11` Hosts; `.NET 11` is recommended for dynamic CLR hot-replacement Hosts, see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime)). The release page records availability, final tag and artifact checksums.
-- **Source baseline:** The [upstream lock](../upstream.lock.json) pins DSH `0.2.2-rc.5` (`9c2670d`) and Cordis `4.1.0`. See the [changelog](../CHANGELOG.md) for migration from `0.2.1-alpha.4` and the [release procedure](publication-readiness.md) for formal validation.
-- **Planned next .NET baseline (not yet delivered):** The next development phase will migrate fully to `.NET 11` (`SDK 11.0.100`, single `net11.0` public NuGet artifacts, CLI/Host/examples/tests on `.NET 11`, no multi-targeting, C# 14 retained, DSH `0.2.2-rc.5` / Cordis `4.1.0` behavior baseline unchanged). Current source and `0.2.2-alpha.1` remain on `SDK 10.0.114` / `net10.0` until that migration lands.
+- **Latest published release:** [0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1) (historical `net10.0` release built with SDK `10.0.114`). Its release page records availability, final tag, and artifact checksums.
+- **Current source / `0.2.2-alpha.2` release candidate (pending formal tag publication):** Frozen on `main` (`0c36dca`) against the locked [upstream baseline](../upstream.lock.json) (DSH `0.2.2-rc.5` / `9c2670d`, Cordis `4.1.0`). Targets **`.NET 11`** exclusively—SDK `11.0.100`, single `net11.0` public NuGet packages and CLI (no `net10.0` multi-targeting), C# 14, `AnalysisLevel` 10, and explicit `Microsoft.Extensions.DependencyInjection` `10.0.0`—and includes opt-in linked CLR `Complete` build observation and `Failed` Fiber recovery alignment. See the [changelog](../CHANGELOG.md), [compatibility migration notes](compatibility.md#current-baseline-and-author-migration), and [release procedure](publication-readiness.md). Public NuGet availability and tag-bound evidence are established only once `v0.2.2-alpha.2` completes formal release validation and approval.
 
 Use one matching package and tool batch; a passing PR or local candidate build does not establish formal publication.
 
 | Area | Current use and boundary |
 |---|---|
-| Runtime/composition | Context, Fiber, services, static modules, profiles and coordinated edits. Ordinary C# services need no Remote. |
+| Runtime/composition | Context, Fiber (including upstream `Failed` Fiber error retention), services, static modules, profiles and coordinated edits. Ordinary C# services need no Remote. |
 | Settings/management | Numeric-revision Settings, generated PluginManager and selected typed events reuse configuration operations and installation tasks. Hosts own authorization and document-opening policy. |
 | Declarations | One common model, explicit references, normal build/pack and first design-time generation. The backend table below lists supported and refused shapes. |
 | Remote | Shared unary/multipart and text mux Connection, scoped clients, reverse Context/owned values, Peer routing and fixed events. Interoperability is bounded, not all DSH SDK transports. |
-| CLR | Prepared/published receipts, stable LoadDirectory, restart upgrades and retained files after logical removal. Ordinary runtime only; business drain/readiness stays application-owned. |
-| Platforms and evidence | Current U1 (`0.2.2-rc.5`) acceptance targets Windows x64 and Linux x64 (including .NET 10 / .NET 11 portable CLR consumption). Historical macOS evidence from earlier releases covered named authoring and browser consumers only, not full runtime, application, or AOT acceptance. See [validation](validation.md) for exact source identities, failures, and limits. |
+| CLR | Prepared/published receipts, stable LoadDirectory, restart upgrades, retained files after logical removal, explicit `RefreshAsync`, and opt-in development-Host linked `Complete` watching. Ordinary `.NET 11` runtime only; business drain/readiness stays application-owned. |
+| Platforms and evidence | `.NET 11` acceptance runs Windows x64 and Linux x64 in GitHub Actions (runtime, upstream source shards, package/AOT, and same-batch portable CLR consumption) plus physical macOS acceptance on case-sensitive APFS (JIT and real Chrome consuming the exact same Linux batch; not full runtime, application, or AOT acceptance). See [validation](validation.md) for exact source identities, failures, and limits. |
 
 ## Maintenance navigation
 
