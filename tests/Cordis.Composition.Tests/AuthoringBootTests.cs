@@ -188,10 +188,14 @@ public sealed class AuthoringBootTests
             Assert.Same(apply, applied.Error);
             Assert.Equal("apply", applied.ToSnapshot().Phase);
             reject = false;
-            await loader.Resolve("root:config").Fiber!.RestartAsync();
-            await loader.Resolve("root:apply").Fiber!.RestartAsync();
-            Assert.Null(loader.Resolve("root:config").Fiber!.FailurePhase);
-            Assert.Null(loader.Resolve("root:apply").Fiber!.FailurePhase);
+            var configFiber = loader.Resolve("root:config").Fiber!;
+            var applyFiber = loader.Resolve("root:apply").Fiber!;
+            Assert.Same(configuration, await Assert.ThrowsAsync<InvalidOperationException>(configFiber.RestartAsync));
+            Assert.Same(apply, await Assert.ThrowsAsync<ConfigurationValidationException>(applyFiber.RestartAsync));
+            await configFiber.UpdateAsync(configFiber.RawConfig, noSave: true);
+            await applyFiber.UpdateAsync(applyFiber.RawConfig, noSave: true);
+            Assert.Null(configFiber.FailurePhase);
+            Assert.Null(applyFiber.FailurePhase);
             Assert.Equal("root:import", Assert.Single(await ApplicationBoot.AuditAsync(loader)).Id);
         }
         finally

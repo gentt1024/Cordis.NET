@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Breaking (Core):** A failed Fiber retains its original configuration or Apply error across provider changes and explicit restart. Retry intentionally with `UpdateAsync` and the desired raw configuration. See [the lifecycle migration notes](docs/compatibility.md#core-service-binding-lifetime).
+
 - The SDK, libraries and command-line tools now target .NET 11. Consumers upgrading from published 0.2.2-alpha.1 must retarget their projects to net11.0. Repository builds use SDK 11.0.100 and C# 14.
 
 ## [0.2.2-alpha.1]
