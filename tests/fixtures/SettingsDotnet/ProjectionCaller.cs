@@ -56,8 +56,18 @@ catch (JsonException)
 }
 
 var optionalOutput = (PassiveSnapshot)defaultCodec.DecodeOutput(missingDefault.RootElement)!;
-if (optionalOutput.Policy is not null)
-    throw new Exception("An input default leaked into output decoding.");
+var snapshotMetadata = (JsonTypeInfo<PassiveSnapshot>)PrimitivesClientJson.Default.GetTypeInfo(typeof(PassiveSnapshot))!;
+var directOutput = JsonSerializer.Deserialize(missingDefault.RootElement, snapshotMetadata)!;
+if (optionalOutput.Policy.Enabled != directOutput.Policy.Enabled || optionalOutput.Policy.Enabled)
+    throw new Exception("Output decoding changed the carrier initializer.");
+
+// Make the wire default distinguishable from the CLR initializer on the same generated carrier.
+var wirePolicy = providedDefault.RootElement.GetProperty("Policy");
+var distinctDefaults = Cordis.Composition.TypertCodec.CreateDeclared(snapshotMetadata, _ => null,
+    inputDefault: (path, member) => path.IsEmpty && member == "Policy" ? wirePolicy : null);
+if (((PassiveSnapshot)distinctDefaults.Decode(missingDefault.RootElement)!).Policy.Enabled != true ||
+    ((PassiveSnapshot)distinctDefaults.DecodeOutput(missingDefault.RootElement)!).Policy.Enabled != false)
+    throw new Exception("The declared input default was not isolated from output decoding.");
 if ((await client.PassiveDefaultAsync(defaultSnapshot)).Value.Policy is not { Enabled: true, Overrides.Length: 1 })
     throw new Exception("Static default carrier did not make the generated client call.");
 Console.WriteLine("GREEN independent input defaults: omission, explicit value, null refusal and output isolation");
