@@ -56,14 +56,17 @@ catch (JsonException)
 }
 
 var optionalOutput = (PassiveSnapshot)defaultCodec.DecodeOutput(missingDefault.RootElement)!;
-var snapshotMetadata = (JsonTypeInfo<PassiveSnapshot>)PrimitivesClientJson.Default.GetTypeInfo(typeof(PassiveSnapshot))!;
+var snapshotMetadata =
+    (JsonTypeInfo<PassiveSnapshot>)PrimitivesClientJson.Default.GetTypeInfo(typeof(PassiveSnapshot))!;
 var directOutput = JsonSerializer.Deserialize(missingDefault.RootElement, snapshotMetadata)!;
 if (optionalOutput.Policy.Enabled != directOutput.Policy.Enabled || optionalOutput.Policy.Enabled)
     throw new Exception("Output decoding changed the carrier initializer.");
 
 // Make the wire default distinguishable from the CLR initializer on the same generated carrier.
 var wirePolicy = providedDefault.RootElement.GetProperty("Policy");
-var distinctDefaults = Cordis.Composition.TypertCodec.CreateDeclared(snapshotMetadata, _ => null,
+var distinctDefaults = Cordis.Composition.TypertCodec.CreateDeclared(
+    snapshotMetadata,
+    _ => null,
     inputDefault: (path, member) => path.IsEmpty && member == "Policy" ? wirePolicy : null);
 if (((PassiveSnapshot)distinctDefaults.Decode(missingDefault.RootElement)!).Policy.Enabled != true ||
     ((PassiveSnapshot)distinctDefaults.DecodeOutput(missingDefault.RootElement)!).Policy.Enabled != false)
