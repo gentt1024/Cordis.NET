@@ -79,27 +79,7 @@ var launch = new ProfileLaunch(
     ManifestLocator = toolchain.LocateManifest,
     PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync,
     GetLocalBuildPointersAsync = automatic ? toolchain.GetLocalBuildPointersAsync : null,
-    PrepareApplyAsync = automatic
-        ? async request =>
-        {
-            if (Volatile.Read(ref holdNextApply) == 1 && request.Candidate is { } candidate)
-            {
-                var id = File.ReadAllText(pointer);
-                var expectedBundle = Path.Combine(Path.GetDirectoryName(pointer)!, id.Trim(), "bundle");
-                var sources = candidate.Composition.Layers.Select(layer => layer.Source).ToArray();
-                Console.WriteLine($"Preparing {id.Trim()}, sources: {string.Join(", ", sources)}");
-                if (id != identityBeforeHeldApply &&
-                    sources.Any(source => Path.GetDirectoryName(source) == expectedBundle) &&
-                    Interlocked.Exchange(ref holdNextApply, 0) == 1)
-                {
-                    applying.SetResult();
-                    await proceed.Task;
-                }
-            }
-
-            return new ProbeLease();
-        }
-        : null
+    PrepareApplyAsync = automatic ? PrepareApplyAsync : null
 };
 
 // Each mode starts with a new author project directory and a restored, otherwise empty obj.
@@ -410,13 +390,36 @@ async Task SelectAsync(string directory)
     Check(selection.Application == "applied", $"Could not select {directory}: {selection.Application}");
 }
 
+async Task<IProfileApplyLease> PrepareApplyAsync(ProfileApplyRequest request)
+{
+    if (Volatile.Read(ref holdNextApply) == 1 && request.Candidate is { } candidate)
+    {
+        var id = File.ReadAllText(pointer);
+        var expectedBundle = Path.Combine(Path.GetDirectoryName(pointer)!, id.Trim(), "bundle");
+        var sources = candidate.Composition.Layers.Select(layer => layer.Source).ToArray();
+        Console.WriteLine($"Preparing {id.Trim()}, sources: {string.Join(", ", sources)}");
+        if (id != identityBeforeHeldApply &&
+            sources.Any(source => Path.GetDirectoryName(source) == expectedBundle) &&
+            Interlocked.Exchange(ref holdNextApply, 0) == 1)
+        {
+            applying.SetResult();
+            await proceed.Task;
+        }
+    }
+
+    return new ProbeLease();
+}
+
 async Task ExpectFailureAsync(Func<Task> operation, Predicate<Exception> expected)
 {
     var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
     void OnError(Exception error)
     {
-        if (expected(error)) observed.TrySetResult();
+        if (expected(error))
+        {
+            observed.TrySetResult();
+        }
     }
 
     session.Error += OnError;

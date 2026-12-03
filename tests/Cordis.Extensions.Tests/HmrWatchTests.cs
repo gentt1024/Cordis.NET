@@ -19,6 +19,10 @@ public sealed class HmrWatchTests
             var profile = Path.Combine(directory.FullName, "home", "profiles", "test");
             Profiles.Initialize(profile, []);
             var mappings = new Dictionary<string, string>();
+            IReadOnlyDictionary<string, string> eligible = new Dictionary<string, string>
+            {
+                [pointer] = source
+            };
             var observed = Channel.CreateUnbounded<string>();
             var launch = new ProfileLaunch(
                 await Profiles.LoadAsync(profile, mappings),
@@ -26,12 +30,7 @@ public sealed class HmrWatchTests
                 [],
                 mappings)
             {
-                GetLocalBuildPointersAsync = _ =>
-                    Task.FromResult<IReadOnlyDictionary<string, string>>(
-                        new Dictionary<string, string>
-                        {
-                            [pointer] = source
-                        }),
+                GetLocalBuildPointersAsync = _ => Task.FromResult(eligible),
                 PreparePackageRoutesAsync = async _ =>
                 {
                     observed.Writer.TryWrite(File.Exists(pointer) ? await File.ReadAllTextAsync(pointer) : "missing");
@@ -64,6 +63,20 @@ public sealed class HmrWatchTests
             await ExpectAsync("fourth");
             await PublishAsync("fifth");
             await ExpectAsync("fifth");
+
+            // The coordinator grants one owner per exact path. Reclaim it after withdrawal
+            // without guessing how long a missing notification would take.
+            var hmr = session.Hmr!;
+            Assert.Throws<InvalidOperationException>(() => hmr.WatchConfig(pointer, () => Task.CompletedTask, false));
+            await hmr.RunExclusiveAsync(() =>
+            {
+                eligible = new Dictionary<string, string>();
+                return Task.CompletedTask;
+            });
+            await session.RefreshAsync();
+            await using var reclaimed = hmr.WatchConfig(pointer, () => Task.CompletedTask, false);
+            await session.DisposeAsync();
+            Assert.Throws<ObjectDisposedException>(() => hmr.WatchConfig(pointer, () => Task.CompletedTask, false));
 
             async Task PublishAsync(string value)
             {
