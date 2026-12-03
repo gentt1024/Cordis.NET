@@ -86,6 +86,8 @@ def main():
     # Linux also owns every check in verify.consume_portable_packages. Review both sides
     # when changing a consumer, its platform condition, or its AOT arguments.
     commands = [
+        ('linked-build', [sys.executable, 'scripts/verify-linked-build.py', '--packages', str(packages),
+                          '--output', str(output / 'linked-build')]),
         ('client-safety', ['node', 'scripts/verify-client-safety.mjs', str(runtime),
                            str(output / 'client-safety')]),
         ('typert', [sys.executable, 'scripts/verify-typert.py', '--packages', str(packages),

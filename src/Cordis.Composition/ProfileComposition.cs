@@ -66,6 +66,16 @@ public sealed record ProfileLaunch(
         init;
     }
 
+    /// <summary>Opt into watching completed local builds when configuration HMR is enabled.</summary>
+    /// <remarks>The coordinated package adapter maps exact completion filenames to their authorized source roots.
+    /// A notification requests normal reconciliation; the adapter rechecks the current selection and content
+    /// before retirement. Leave unset for explicit refresh only.</remarks>
+    public Func<PackageManifest, Task<IReadOnlyDictionary<string, string>>>? GetLocalBuildPointersAsync
+    {
+        get;
+        init;
+    }
+
     /// <summary>Build the optional deployment resolver's successor using the directories selected for this refresh.</summary>
     public Func<IReadOnlyDictionary<string, string>, Task<DeploymentGeneration>>? CreateDeploymentGenerationAsync
     {

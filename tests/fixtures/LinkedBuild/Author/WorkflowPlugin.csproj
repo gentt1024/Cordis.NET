@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Cordis.NET.Clr" Version="[$(CordisTestVersion)]" />
+  </ItemGroup>
+  <!-- The package owns publication. These two probe timestamps bound the atomic move. -->
+  <Target Name="BeforeCompleteProbe" BeforeTargets="CordisCompleteLocalOutput">
+    <WriteLinesToFile File="$(IntermediateOutputPath)before-complete.txt"
+                      Lines="$([System.DateTime]::UtcNow.Ticks)" Overwrite="true" />
+  </Target>
+  <Target Name="AfterCompleteProbe" AfterTargets="CordisCompleteLocalOutput">
+    <WriteLinesToFile File="$(IntermediateOutputPath)after-complete.txt"
+                      Lines="$([System.DateTime]::UtcNow.Ticks)" Overwrite="true" />
+  </Target>
+</Project>

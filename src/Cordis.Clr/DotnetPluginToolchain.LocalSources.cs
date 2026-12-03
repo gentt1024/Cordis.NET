@@ -93,6 +93,32 @@ public sealed partial class DotnetPluginToolchain
         return AuthorizeFactsAsync(subject, stage, facts, cancellationToken);
     }
 
+    // Reuse the evaluated identity at the observation and pre-retirement boundaries. Only the activation
+    // path requires current to still match these facts; a watcher must also see a missing output repaired.
+    private async Task ReauthorizeBuildSourceAsync(LocalSourceFacts facts, CancellationToken token)
+    {
+        var access = new LocalSourceAccess(
+            null,
+            profileDirectory,
+            LocalSourceStage.Read,
+            SourceRoot(facts.SourceRoot),
+            facts.Configuration);
+        await AuthorizeAsync(access, token);
+        access = access with
+        {
+            Stage = LocalSourceStage.Evaluate,
+            ProjectFile = facts.ProjectFile
+        };
+        await AuthorizeAsync(access, token);
+        await AuthorizeAsync(
+            access with
+            {
+                Stage = LocalSourceStage.Activate,
+                Facts = facts
+            },
+            token);
+    }
+
     private async Task AuthorizeFactsAsync(
         string? subject,
         LocalSourceStage stage,

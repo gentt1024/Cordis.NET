@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cordis.Composition;
 
 namespace Cordis.Extensions;
@@ -36,6 +37,7 @@ public sealed class HmrCoordinator : IAsyncDisposable
     private readonly CancellationTokenSource _stopReadiness = new();
 #pragma warning restore CA2213
     private readonly Dictionary<string, ConfigWatch> _watches = new(PathComparer);
+    private static readonly ActivitySource WatchActivities = new("Cordis.Extensions.Hmr");
 
     private sealed record Module(Func<Task> Replace);
 
@@ -165,15 +167,30 @@ public sealed class HmrCoordinator : IAsyncDisposable
     /// Disposing the watch stops new refreshes. Outside a coordinator transaction, disposal also
     /// waits for any refresh already in progress.
     /// </remarks>
-    public IAsyncDisposable WatchConfig(string filename, Func<Task> refresh, bool refreshExisting = true)
+    public IAsyncDisposable WatchConfig(string filename, Func<Task> refresh, bool refreshExisting = true) =>
+        RegisterWatch(ResolvePath(filename, readAttributes), refresh, refreshExisting, null);
+
+    internal IAsyncDisposable WatchCompletion(string sourceRoot, string filename, Func<Task> refresh) =>
+        RegisterWatch(Path.GetFullPath(filename), refresh, true, Path.GetFullPath(sourceRoot));
+
+    // Explicit refresh repairs native watches even when an OS drops an event without reporting overflow.
+    internal void RearmCompletionWatches()
     {
-        var path = ResolvePath(filename, readAttributes);
+        ConfigWatch[] watches;
+        lock (_gate)
+            watches = [.. _watches.Values];
+        foreach (var watch in watches)
+            watch.BindCompletion(rearm: true);
+    }
+
+    private IAsyncDisposable RegisterWatch(string path, Func<Task> refresh, bool refreshExisting, string? sourceRoot)
+    {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_closing, this);
             if (_watches.ContainsKey(path))
-                throw new InvalidOperationException($"config path already registered: {filename}");
-            var watch = new ConfigWatch(this, path, refresh);
+                throw new InvalidOperationException($"config path already registered: {path}");
+            var watch = new ConfigWatch(this, path, refresh, sourceRoot);
             _watches.Add(path, watch);
             try
             {
@@ -591,9 +608,12 @@ public sealed class HmrCoordinator : IAsyncDisposable
         Warning = null;
     }
 
-    private sealed class ConfigWatch(HmrCoordinator owner, string filename, Func<Task> refresh) : IAsyncDisposable
+    private sealed class ConfigWatch(HmrCoordinator owner, string filename, Func<Task> refresh, string? sourceRoot)
+        : IAsyncDisposable
     {
         private FileSystemWatcher? _watcher;
+        private readonly List<FileSystemWatcher> _pathWatches = [];
+        private bool _bindPath = true;
         private readonly object _sync = new();
         private Task _running = Task.CompletedTask;
         private bool _dirty;
@@ -602,6 +622,19 @@ public sealed class HmrCoordinator : IAsyncDisposable
 
         internal void Start(bool refreshExisting)
         {
+            if (sourceRoot is not null)
+            {
+                var relative = Path.GetRelativePath(sourceRoot, filename);
+                if (Path.IsPathRooted(relative) || relative == "." || relative == ".." ||
+                    relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    throw new ArgumentException(
+                        "The completion pointer must be inside the source root.",
+                        nameof(filename));
+                // Install the path watches before the initial reconciliation, even if current is absent.
+                Signal();
+                return;
+            }
+
             var directory = Path.GetDirectoryName(filename) ?? Path.GetPathRoot(filename)!;
             while (true)
             {
@@ -652,14 +685,142 @@ public sealed class HmrCoordinator : IAsyncDisposable
 
         private void OnChange(object sender, FileSystemEventArgs e) => Check(e.FullPath);
 
+        internal bool BindCompletion(bool rearm = false)
+        {
+            if (sourceRoot is null)
+                return true;
+            try
+            {
+                lock (_sync)
+                {
+                    if (_closed)
+                        return false;
+                    if (rearm || _bindPath)
+                        BindCompletionPath();
+                }
+            }
+            catch (Exception error)
+            {
+                // The profile must still recheck its selection and authorization.
+                // An installed prefix can observe a repaired child; explicit refresh can rearm the root.
+                owner.Report(error);
+            }
+
+            return true;
+        }
+
+        private void BindCompletionPath()
+        {
+            ClosePathWatches();
+            _bindPath = false;
+            var directory = sourceRoot!;
+            var relative = Path.GetRelativePath(directory, filename);
+            var parts = relative.Split(Path.DirectorySeparatorChar);
+            for (var i = 0;i < parts.Length;i++)
+            {
+                var name = parts[i];
+                try
+                {
+                    if ((owner.readAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException($"Completion watch directory is a link: {directory}");
+                    // Windows can watch a subtree with one kernel handle; holding handles in obj
+                    // prevents renaming its ancestors. On Unix, watch only the next component at
+                    // each level instead of recursively enumerating the author's working tree.
+                    if (OperatingSystem.IsWindows())
+                    {
+                        BindName(directory, relative, isFile: true, subtreeNames: parts);
+                        break;
+                    }
+
+                    BindName(directory, name, isFile: i == parts.Length - 1);
+                }
+                catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    // The preceding watch is live before looking for its child.
+                    break;
+                }
+
+                directory = Path.Combine(directory, name);
+            }
+        }
+
+        private void BindName(string directory, string name, bool isFile, string[]? subtreeNames = null)
+        {
+            var watcher = owner.createWatcher(directory);
+            try
+            {
+                ObjectDisposedException.ThrowIf(_closed || owner._closing, this);
+                if (subtreeNames is null)
+                    watcher.Filter = name;
+                else
+                    foreach (var component in subtreeNames.Distinct(PathComparer))
+                        watcher.Filters.Add(component);
+                watcher.IncludeSubdirectories = subtreeNames is not null;
+                watcher.NotifyFilter = NotifyFilters.FileName;
+                if (isFile)
+                    watcher.NotifyFilter |= NotifyFilters.LastWrite;
+                if (!isFile || subtreeNames is not null)
+                    watcher.NotifyFilter |= NotifyFilters.DirectoryName;
+                watcher.Created += Changed;
+                watcher.Deleted += Changed;
+                watcher.Renamed += (_, e) =>
+                {
+                    if (Relevant(e.OldName, topology: true) || Relevant(e.Name, topology: true))
+                        Invalidate();
+                };
+                if (isFile)
+                    watcher.Changed += Changed;
+                watcher.Error += OnError;
+                _pathWatches.Add(watcher);
+                owner.ActivateWatcher(watcher);
+            }
+            catch
+            {
+                _pathWatches.Remove(watcher);
+                watcher.Dispose();
+                throw;
+            }
+
+            void Changed(object sender, FileSystemEventArgs e)
+            {
+                if (Relevant(e.Name, topology: e.ChangeType != WatcherChangeTypes.Changed))
+                    Invalidate();
+            }
+
+            // FileSystemWatcher passes relative names. No stat or link resolution for unrelated events.
+            bool Relevant(string? changed, bool topology) =>
+                PathComparer.Equals(changed, name) || (subtreeNames is not null && topology && changed is not null &&
+                    name.StartsWith(changed + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+
+            void Invalidate()
+            {
+                lock (_sync)
+                {
+                    if (_closed || !_pathWatches.Contains(watcher))
+                        return;
+                    _bindPath |= !isFile;
+                    Signal();
+                }
+            }
+        }
+
         private void OnError(object sender, ErrorEventArgs e)
         {
             lock (_sync)
+            {
                 if (_closed)
                     return;
+                if (sourceRoot is not null)
+                {
+                    if (!_pathWatches.Contains((FileSystemWatcher)sender))
+                        return;
+                    _bindPath = true;
+                }
+            }
+
             var error = e.GetException();
             owner.Report(error);
-            if (error is InternalBufferOverflowException)
+            if (sourceRoot is not null || error is InternalBufferOverflowException)
                 Signal();
         }
 
@@ -719,11 +880,17 @@ public sealed class HmrCoordinator : IAsyncDisposable
 
                 try
                 {
+                    using var activity =
+                        sourceRoot is null ? null : WatchActivities.StartActivity("complete.reconcile");
+                    activity?.SetTag("file.path", filename);
                     await owner
                         .EnqueueAsync(
                             async () =>
                             {
-                                if (await owner.ReadyAsync().ConfigureAwait(false))
+                                activity?.AddEvent(new ActivityEvent("dequeued"));
+                                if (!await owner.ReadyAsync().ConfigureAwait(false))
+                                    return;
+                                if (BindCompletion())
                                     await refresh().ConfigureAwait(false);
                             },
                             skipIfClosing: true)
@@ -731,7 +898,10 @@ public sealed class HmrCoordinator : IAsyncDisposable
                 }
                 catch (Exception error)
                 {
-                    owner.Warn($"failed to refresh config: {filename}");
+                    owner.Warn(
+                        sourceRoot is null
+                            ? $"failed to refresh config: {filename}"
+                            : $"failed to reconcile local output: {filename}");
                     owner.Report(error);
                 }
             }
@@ -743,7 +913,15 @@ public sealed class HmrCoordinator : IAsyncDisposable
             {
                 _closed = true;
                 _watcher?.Dispose();
+                ClosePathWatches();
             }
+        }
+
+        private void ClosePathWatches()
+        {
+            foreach (var watcher in _pathWatches)
+                watcher.Dispose();
+            _pathWatches.Clear();
         }
 
         public async ValueTask DisposeAsync()

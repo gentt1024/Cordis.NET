@@ -302,6 +302,8 @@ def consume_portable_packages(rid, package_dir, client_artifacts, aot):
         "--rid", rid, "--packages", package_dir, "--output", deployment_dir])
     run("clr-multi-entry", [sys.executable, "scripts/verify-clr-multi-entry.py", "--dotnet", shutil.which("dotnet"),
         "--packages", package_dir, "--output", tempfile.mkdtemp(prefix="clr-multi-entry-", dir=OUT)])
+    run("linked-build", [sys.executable, "scripts/verify-linked-build.py", "--dotnet", shutil.which("dotnet"),
+        "--packages", package_dir, "--output", tempfile.mkdtemp(prefix="linked-build-", dir=OUT)])
     run("typert-package-consumer", [sys.executable, "scripts/verify-typert.py", "--dotnet", shutil.which("dotnet"),
         "--packages", package_dir, "--runtime", client_artifacts,
         "--output", tempfile.mkdtemp(prefix="typert-consumer-", dir=OUT), *(["--aot"] if aot else [])])

@@ -42,7 +42,7 @@ Fiber 更新、Loader 提交与 Include 日志遵循锁定的 DSH `9c2670d`。Fi
 
 ## Core 服务绑定寿命
 
-服务通知遵循锁定 DSH `9c2670d` 的按名谓词检查与 `Active` 发布边界。同一提供者重新注册同名服务会产生新绑定；即使消费者仍在加载，旧激活也须先完成清理再使用新绑定，且提供者资源保留到持有该绑定的依赖者清理完成。活动 Fiber 显式撤回服务且无依赖者时可同步完成。Fiber 退出时会给子级清理继承服务的机会。被取代的启动失败仍上报诊断，同时新目标继续启动；显式重启或更换绑定可恢复已失败插件。清理依赖协作，没有固定时限。[Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
+服务通知遵循锁定 DSH `9c2670d` 的按名谓词检查与 `Active` 发布边界。同一提供者重新注册同名服务会产生新绑定；即使消费者仍在加载，旧激活也须先完成清理再使用新绑定，且提供者资源保留到持有该绑定的依赖者清理完成。活动 Fiber 显式撤回服务且无依赖者时可同步完成。Fiber 退出时会给子级清理继承服务的机会。被取代的启动失败仍上报诊断，同时新目标继续启动。一旦 Fiber 保留配置或 Apply 的异常，服务通知和提供者替换都会保留失败状态。`RestartAsync()` 和 `WaitAsync()` 均重抛原异常。需要主动重试同一登记时，调用 `UpdateAsync(rawConfig)`；使用原始配置进行内存重试时传入 `noSave: true`。处置可以成功完成，之后单独等待仍会收到原异常。清理依赖协作，没有固定时限。[Fiber](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/fiber.ts) · [Reflect](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src/reflect.ts)
 
 Registry 删除先移除运行时身份，再通知各 Fiber 并启动同级清理；监听器可在退出期间重新注册同一插件，旧 Fiber 只从原注册分离。Registry 撤销后 Loader 保留已保存的条目选择。移除条目先从树中摘除并发出末项为 `false` 的 `loader/partial-dispose`，此时异步清理可能仍在运行；显式删除等待清理完成。文件刷新期间无关同级条目可在已移除同级清理时启动，刷新等待两者结束。条目跨组移动继承新父级 Fiber。事件观察者针对字符串事件名识别 `parallel` 派发与一次性 `waterfall` 委派；JavaScript `Symbol` 事件无 CLR 映射。
 
@@ -61,6 +61,7 @@ DSH 包可在 `package.json` 中通过 `dsh.bundle.platforms` 限定宿主平台
 
 - **关停时的配置监听：**HMR 协调器关闭时，已排队但尚未开始的配置刷新会被静默跳过；已开始的刷新继续上报原始异常（含 `ObjectDisposedException`）。从队列外释放会等待在途工作并拒绝后续显式事务。
 - **在线本地 CLR 来源：**因 MSBuild 项目求值运行在宿主账户权限下，Cordis.NET 将本地源码检查与登记设为独立可选操作，受 `LocalSourcePolicy` 与 `LocalSourceSubject` 约束。保存的链接记录精确入口项目与构建配置，重开与刷新时重新核验当前策略。见 [CLR 制品指南](clr-artifacts.zh.md#通过运行中的-host-登记本地源码)。
+- **监听本地构建：**开发 Host 可启用配置 HMR，在提供路由准备委托的同时将 `ProfileLaunch.GetLocalBuildPointersAsync` 设为 `toolchain.GetLocalBuildPointersAsync`。每个已选且已授权的 link 只观察自己的完成指针。发布后由现有 Profile 协调流程接管，普通构建按单个项目发布。若文件通知丢失，可显式调用 `RefreshAsync()` 恢复。该选项默认关闭。
 - **离线 Profile 包：**NuGet 为每个安装根独立解析依赖（省略版本的 `add` 固定最新稳定版；显式范围保留标准锁并在 `dsh.profile.restore` 记录选定图）。离线写入只报告磁盘结果，运行会话自行判定激活或重启。同一本地项目与配置产出新完成输出时，协调刷新可在线接管；已安装包移动或逻辑来源改变仍需重启。包构建执行需显式批准。
 - **应用租约：**宿主提供 `PrepareApplyAsync` 时，即使同批后续模块失败，HMR 也会通知每个已重载成功的模块；仅在整批成功后调用 `CommittedAsync`，成功与失败均调用 `DisposeAsync`。
 

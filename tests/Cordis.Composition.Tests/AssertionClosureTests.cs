@@ -310,6 +310,8 @@ public sealed class AssertionClosureTests : IDisposable
         });
         var provider = loader.Resolve("root:provider");
         var reader = loader.Resolve("root:reader");
+        Fiber? rejectedReader = null;
+        InvalidOperationException? rejection = null;
         foreach (var phase in new[] { "second", "rejected", "recovered" })
         {
             await provider.UpdateAsync(
@@ -344,8 +346,16 @@ public sealed class AssertionClosureTests : IDisposable
             await loader.WaitAsync();
             if (phase == "rejected")
             {
-                var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.Fiber!.WaitAsync());
-                Assert.Equal("rejected provider", failure.Message);
+                rejectedReader = Assert.IsType<Fiber>(reader.Fiber);
+                rejection = await Assert.ThrowsAsync<InvalidOperationException>(rejectedReader.WaitAsync);
+                Assert.Equal("rejected provider", rejection.Message);
+            }
+            else if (phase == "recovered")
+            {
+                var failed = Assert.IsType<Fiber>(reader.Fiber);
+                Assert.Same(rejectedReader, failed);
+                Assert.Same(rejection, await Assert.ThrowsAsync<InvalidOperationException>(failed.WaitAsync));
+                await failed.UpdateAsync(failed.RawConfig, noSave: true);
             }
 
             await ctx.RunAsync(_ =>
