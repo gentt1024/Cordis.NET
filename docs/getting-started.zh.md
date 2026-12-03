@@ -2,18 +2,18 @@
 
 [English](getting-started.md) | 中文
 
-本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。示例使用预览版 `0.2.2-alpha.1`。你需要 .NET 10 SDK 和 nuget.org 访问能力，无需克隆仓库或安装 Node。
+本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。示例使用已发布的预览版 `0.2.2-alpha.1`（`net10.0` 制品）。你需要 .NET 10 或 .NET 11 SDK 及 nuget.org 访问能力，无需克隆仓库或安装 Node。
 
 ## 创建应用
 
-在准备创建项目的目录中运行：
+在准备创建项目的目录中运行（若目标为 `.NET 11` Host，可将 `-f net10.0` 改为 `-f net11.0`）：
 
 ```console
 dotnet new console -n MyApp -f net10.0
 dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1 --source https://api.nuget.org/v3/index.json
 ```
 
-`Cordis.NET.Core` 提供插件运行时，这个程序不需要其他包。从 Cordis.NET 源码开发时，使用仓库 `global.json` 固定的 SDK。
+`Cordis.NET.Core` 提供插件运行时。本示例是进程内静态插件，在 `.NET 10` 和 `.NET 11` 上均可运行；如果你的应用要在长期运行的 Host 中动态加载和热替换 CLR 插件，请让 Host 实际运行于 `.NET 11` 并核对运行时版本（详见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。从 Cordis.NET 源码开发时，使用仓库 `global.json` 固定的 SDK。
 
 ## 注册插件并调用服务
 

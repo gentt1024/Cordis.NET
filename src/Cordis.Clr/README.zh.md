@@ -6,13 +6,13 @@
 
 ## 安装
 
-使用 .NET 10 SDK，并保持 Cordis.NET 包版本一致。安装预览版（`0.2.2-alpha.1`）：
+已发布的 `0.2.2-alpha.1` 交付 `net10.0` 制品，可由 `.NET 10` 或 `.NET 11` Host 消费；请保持 Cordis.NET 包版本一致：
 
 ```console
 dotnet add package Cordis.NET.Clr --version 0.2.2-alpha.1
 ```
 
-本版采用 DSH `0.2.2-rc.5` / Cordis `4.1.0`。升级请参阅[版本迁移说明](../../docs/compatibility.zh.md)。
+**运行时推荐：**对于动态 CLR 插件及长期进程内热替换场景，推荐将 Host 实际运行于 **`.NET 11`**（将目标框架设为 `net11.0`，或显式使用 `--roll-forward Major` / `DOTNET_ROLL_FORWARD=Major` 并核对 `RuntimeInformation.FrameworkDescription`）。`.NET 10` 支持部分动态加载与替换，但其 `TypeDescriptor` 静态缓存可能持有可回收类型（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)，已在 `.NET 11` 通过 [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619) 修复）；`.NET 11` 仍不保证所有 ALC 必然回收（残留委托、`Type` 引用、未结束任务、事件订阅或系统文件句柄仍会阻止回收）。详见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)与[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md)。下一开发基线计划全面迁移至 `net11.0`（尚未发布）。
 
 ## 按任务使用
 

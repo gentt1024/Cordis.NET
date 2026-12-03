@@ -2,18 +2,18 @@
 
 English | [中文](getting-started.zh.md)
 
-This tutorial creates a console application, registers a plugin, calls its service and stops it. It uses the preview (`0.2.2-alpha.1`). You need the .NET 10 SDK and access to nuget.org; no repository checkout or Node installation is required.
+This tutorial creates a console application, registers a plugin, calls its service and stops it. It uses the published preview (`0.2.2-alpha.1`, `net10.0` packages). You need the .NET 10 or .NET 11 SDK and access to nuget.org; no repository checkout or Node installation is required.
 
 ## Create the application
 
-Run these commands in the directory where you want to create the project:
+Run these commands in the directory where you want to create the project (replace `-f net10.0` with `-f net11.0` if you are targeting a `.NET 11` Host):
 
 ```console
 dotnet new console -n MyApp -f net10.0
 dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.1 --source https://api.nuget.org/v3/index.json
 ```
 
-`Cordis.NET.Core` supplies the plugin runtime. The other packages are optional for this program. When working from a Cordis.NET source checkout, use the SDK pinned in its `global.json`.
+`Cordis.NET.Core` supplies the plugin runtime. This static in-process example runs on both `.NET 10` and `.NET 11`. If your application will load and hot-replace dynamic CLR plugins in a long-lived Host, run the Host actually on `.NET 11` and verify its active runtime (see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime)). When working from a Cordis.NET source checkout, use the SDK pinned in its `global.json`.
 
 ## Register a plugin and call its service
 

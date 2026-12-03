@@ -4,8 +4,9 @@
 
 ## 当前支持与发行状态
 
-- **发行身份：**[0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)。发行页提供公开状态、最终源码标签与制品校验和。
-- **源码基线：**[上游锁](../upstream.lock.json)固定 DSH `0.2.2-rc.5`（`9c2670d`）及 Cordis `4.1.0`。从 `0.2.1-alpha.4` 升级请参阅[变更记录](../CHANGELOG.md)；正式验证步骤见[发行流程](publication-readiness.zh.md)。
+- **发行身份：**[0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)（使用 SDK `10.0.114` 构建，发布 `net10.0` NuGet 制品，可由 `.NET 10` 与 `.NET 11` Host 消费；动态 CLR 热替换 Host 推荐运行于 `.NET 11`，见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。发行页提供公开状态、最终源码标签与制品校验和。
+- **源码基线：**[上游锁](../upstream.lock.json)固定 DSH `0.2.2-rc.5`（`9c2670d`）及 Cordis `4.1.0`。从 `0.2.1-alpha.4` 升级请参阅[变更记录（英文）](../CHANGELOG.md)；正式验证步骤见[发行流程](publication-readiness.zh.md)。
+- **下一阶段 .NET 基线计划（尚未交付）：**下一开发阶段已决定全面迁移至 `.NET 11`（固定 SDK `11.0.100`、单一 `net11.0` 公共 NuGet 制品、CLI/Host/示例/测试统一采用 `.NET 11`、不引入多目标编译、保持 C# 14、DSH `0.2.2-rc.5` / Cordis `4.1.0` 行为基线不变）。在工程迁移落地前，当前源码与 `0.2.2-alpha.1` 仍保持 `SDK 10.0.114` / `net10.0`。
 
 包与工具应使用同批版本；PR 或本地候选构建通过不等于正式公开发布。
 
