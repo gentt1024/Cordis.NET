@@ -4,11 +4,11 @@
 
 本指南介绍进程内插件编写、配置绑定、外部回调接入、作用域注册表、应用启动与 Profile 生命周期钩子。运行第一个插件请先看[快速开始](getting-started.zh.md)；包、模块、条目与 `Inject` 的关系见[核心概念](core-concepts.zh.md)。
 
-这些指南对应 Cordis.NET `0.2.2-alpha.1`。从之前版本升级请参阅[兼容性说明](compatibility.zh.md)。
+这些指南对应 Cordis.NET `0.2.2-alpha.2`（`net11.0`，当前源码）。从 `0.2.2-alpha.1` 或更早版本升级请参阅[兼容性说明](compatibility.zh.md#当前基线与作者迁移)。
 
 ## 从可运行示例开始
 
-编写插件与服务使用 Core，配置辅助工具使用 Composition。进程内 C# 插件可在 `.NET 10` 或 `.NET 11` 上运行（`0.2.2-alpha.1` 制品为 `net10.0`），不需要浏览器或 Node。涉及动态 CLR 插件与进程内热替换时见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)。
+编写插件与服务使用 Core，配置辅助工具使用 Composition。Cordis.NET `0.2.2-alpha.2` 统一面向 `.NET 11`（`net11.0`）；进程内 C# 插件不需要浏览器或 Node。涉及动态 CLR 插件与进程内热替换时见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)。
 
 在仓库根目录使用 `global.json` 固定的 SDK 运行以下源码示例。若不检出仓库、直接使用已发布的 NuGet 包，请看[快速开始](getting-started.zh.md)。
 
@@ -64,7 +64,7 @@ dotnet publish examples/Probes/Probes.csproj -c Release -r win-x64 -p:PublishAot
 
 受支持的输入域为数据值：字符串、布尔值、标准整数、decimal、有限浮点数、字符串键字典、`IList` 序列与 `JsonElement`，支持嵌套 null，深度上限 64。`JsonElement` 数值须能表示为有限 double。任意对象、委托、循环引用、嵌套 undefined 与未求值表达式会被拒绝；共享的无环子数据允许通过。Loader 在绑定前求值配置表达式，只有表达式求出的受支持数据结果才能进入绑定器。绑定器不改写原始条目或 `Fiber.RawConfig`。
 
-缺少根配置（`Undefined.Value`）与显式根 `null` 会以不同消息拒绝。需要默认值的插件须显式包装绑定器或直接提供 `Config` 委托；辅助方法不会静默替换成 `{}`。成员默认值、必填成员、构造函数、枚举转换、命名与未知字段由所提供的元数据决定；特别是源生成元数据可能用 CLR 默认值覆盖缺失的 init-only 初始化器。示例通过 record 构造函数的可选参数表达缺省默认值。缺失字段、`null`、`0`、`false` 和空字符串仍相互区分，由业务规则决定接受范围。
+缺少根配置（`Undefined.Value`）与显式根 `null` 会以不同消息拒绝。需要默认值的插件须显式包装绑定器或直接提供 `Config` 委托；辅助方法不会静默替换成 `{}`。成员默认值、必填成员、构造函数、枚举转换、命名与未知字段由所提供的元数据决定。在 `.NET 11` 上，`System.Text.Json` 源生成器在 JSON 省略 `init`-only 属性时会保留其 CLR 初始化值（与 `.NET 10` 源生成元数据以 CLR 默认值覆盖缺失 `init`-only 属性不同，见[移植差异登记](porting-differences.zh.md)中的 `BCL-002`）；示例同时也展示了通过 record 构造函数可选参数表达缺省默认值。缺失字段、`null`、`0`、`false` 和空字符串仍相互区分，由业务规则决定接受范围。
 
 返回的绑定器持有元数据与校验函数。对于可回收插件，请随插件生命周期管理该委托，并释放外部持有的绑定器、转换器和异常引用；库内部没有全局元数据缓存。非数据配置继续直接使用 `Plugin<T>.Config`。
 
@@ -136,7 +136,7 @@ const result = await settings['settings/openSettingsDocument']({})
 
 ### Profile 准入、应用租约与元数据写入
 
-`await session.RefreshAsync()` 返回 `ProfileReloadResult`。先检查 `RequiresRestart`，再查看 `RestartReason` 或首个待处理模块的 `Reason`；非活跃条目的诊断位于 `Warnings`。即使禁用自动监视，手动刷新也正常工作，并与包操作共享会话队列。自定义工具链包装器必须转发 `GetLoadedModulesAsync` 与保留目录查询，以便移除操作检测自身条目之外的 Fiber。
+`await session.RefreshAsync()` 返回 `ProfileReloadResult`。先检查 `RequiresRestart`，再查看 `RestartReason` 或首个待处理模块的 `Reason`；非活跃条目的诊断位于 `Warnings`。即使禁用自动监视，手动刷新也正常工作，并与包操作共享会话队列；开发 Host 也可在 `enableHmr: true` 时通过 `ProfileLaunch.GetLocalBuildPointersAsync` 可选监听已授权本地 CLR 链接的完成指针（见[在运行中的 profile 接管完成输出](clr-artifacts.zh.md#在运行中的-profile-接管完成输出)）。自定义工具链包装器必须转发 `GetLoadedModulesAsync` 与保留目录查询，以便移除操作检测自身条目之外的 Fiber。
 
 如需对包与 bundle 选择施加策略，设置 `session.ConfigurationOperations.AdmitProfileAsync`。回调接收 `ProfileCandidate.ManifestJson`（拟保存的精确清单文本）、`ConfigurationJson`（未求值表达式的有效根配置行）以及含来源层和跳过项的独立 `Composition` 视图。安装期间 `Package` 还会提供已准备目录与计划发布目标，便于在 `Publish` 前检查制品；其他操作下该属性为 null。抛出异常即拒绝。请校验此库级候选，而不要在 `IProfilePackageToolchain.PublishAsync` 中重读 Profile 重新预测；不要在准入回调内重入配置操作。操作结算前请保持产品侧策略输入稳定；`ProfileSession` 自动提供感知候选的应用流程。
 

@@ -8,15 +8,11 @@
 
 <a id="选择开发-host-的运行时"></a>
 
-已发布的 `0.2.2-alpha.1` 交付 `net10.0` 包，可由 `net10.0` 与 `net11.0` Host 共同引用。对于动态 CLR 插件及长期进程内热替换场景，**明确推荐将 Host 实际运行于 `.NET 11`**。
+Cordis.NET `0.2.2-alpha.2`（当前源码）已全面统一至 **`.NET 11`**——使用 SDK `11.0.100`（C# 14）构建，交付单一 `net11.0` 包与工具，不提供 `net10.0` 多目标编译。消费 `0.2.2-alpha.2` 的 Host 与插件必须将目标框架设为 `<TargetFramework>net11.0</TargetFramework>` 并运行在 `.NET 11` 运行时上（`net10.0` 工程在还原 `0.2.2-alpha.2` 包时会因 `NU1202` 失败）。
 
-- **为什么推荐 `.NET 11`：**`.NET 10` 支持普通插件组合以及部分动态加载、替换和回收场景，但 `TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）。`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。
-- **`.NET 11` 上需区分卸载回收与物理删除两层边界：**`.NET 11` 并不保证所有 `AssemblyLoadContext` 必然回收——残留的托管引用（委托、`Type` 引用、未结束任务或事件订阅）会继续保持 `AssemblyLoadContext` 存活并阻止 GC 回收。与之独立的是操作系统文件句柄限制（例如 Windows 打开句柄）：即使弱引用已显示 ALC 回收完成，文件句柄仍可能阻止影子目录或保留文件的物理删除。停止使用方后，请分别观察卸载请求、弱引用状态与物理删除结果。
-- **正确选择并确认实际执行的运行时：**仅在机器上安装 `.NET 11` SDK 或 Runtime，并不会自动让 `net10.0` 应用运行在 `.NET 11` 上。
-  1. **优先推荐：**在 Host 工程中直接将目标框架设为 `<TargetFramework>net11.0</TargetFramework>`（可直接消费 Cordis.NET `0.2.2-alpha.1` 的 `net10.0` 包）。
-  2. **已有 `net10.0` 可执行 Host：**注意区分 .NET 前滚策略——`Major`（`--roll-forward Major` / `DOTNET_ROLL_FORWARD=Major` / `<RollForward>Major</RollForward>`）在同时安装 `.NET 10` 与 `.NET 11` 时仍会优先选择 `.NET 10`，仅在缺失兼容的 `.NET 10` 运行时时才会回退前滚到 `.NET 11`；若希望在已安装 `.NET 10` 的机器上选用 `.NET 11`，请在受控运行时环境中使用 `LatestMajor`（`--roll-forward LatestMajor` / `DOTNET_ROLL_FORWARD=LatestMajor` / `<RollForward>LatestMajor</RollForward>`，它会选择已安装的最高主版本运行时）。
-  启动后请通过 `System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription`（应显示 `.NET 11.x`）或 `Environment.Version` 核对实际运行时。仓库根目录 `global.json` 固定 SDK `10.0.114` 仅用于构建 Cordis.NET 自身，外部消费者 Host 可自行选择 SDK 与目标框架。
-- **下一阶段基线计划：**Cordis.NET 下一开发阶段已决定全面迁移至 `.NET 11`（固定 SDK `11.0.100`、单一 `net11.0` 包、不引入多目标编译、保持 C# 14）。该工程迁移尚未交付，`0.2.2-alpha.1` 仍为 `net10.0` 制品。
+- **为什么将 `.NET 11` 设为唯一基线：**需要动态加载和进程内热替换 CLR 插件的长驻 Host 依赖可靠的可回收 `AssemblyLoadContext` 回收机制。在 `.NET 10` 上，`TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）；`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。启动后可通过 `System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription`（应显示 `.NET 11.x`）或 `Environment.Version` 核对实际运行时。
+- **`.NET 11` 上卸载回收与物理删除仍是两层独立边界：**`.NET 11` 并不保证所有 `AssemblyLoadContext` 必然回收——残留的托管引用（委托、`Type` 引用、未结束任务或事件订阅）仍会保持 `AssemblyLoadContext` 存活并阻止 GC 回收。与之独立的是操作系统文件句柄限制（例如 Windows 打开句柄）：即使弱引用已显示 ALC 回收完成，文件句柄仍可能阻止影子目录或保留文件的物理删除。停止使用方后，请分别观察卸载请求、弱引用状态与物理删除结果。
+- **历史版本 `0.2.2-alpha.1`（`.NET 10`）兼容说明：**已发布的 `0.2.2-alpha.1`（SDK `10.0.114` 构建）交付 `net10.0` 包，可由 `net10.0` 与 `net11.0` Host 共同引用。仍停留在 `0.2.2-alpha.1` 的消费者在动态 CLR 热替换场景下仍优先推荐设置 `<TargetFramework>net11.0</TargetFramework>`；对于已有 `net10.0` 可执行 Host，`RollForward=Major` 在同时安装 `.NET 10` 与 `.NET 11` 时仍优先选择 `.NET 10`（仅在缺少 `.NET 10` 时回退前滚到 `.NET 11`），而在受控环境中需使用 `RollForward=LatestMajor` 才会选用已安装的最高主版本运行时。继续使用 `0.2.2-alpha.1` 时请参阅 [v0.2.2-alpha.1 对应文档](https://github.com/gentt1024/Cordis.NET/blob/v0.2.2-alpha.1/docs/clr-artifacts.zh.md)。
 
 插件与共享合同须兼容 Host，源码插件使用受支持的 SDK 构建。长驻开发 Host 可在准备下一次替换前限制待清理影子目录的数量和总字节数。达到预算时继续提供当前实现，并报告最老的待清理目录及卸载状态。释放已知持有者后再试清理。在开发空窗显式请求 GC 可以辅助诊断引用滞留，会造成进程级暂停。物理清理没有确定时限。
 
@@ -41,9 +37,19 @@ var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
 };
 ```
 
-对同一链接项目按原配置成功执行 `dotnet build` 后，调用 `await session.RefreshAsync()`，从结果读取待处理模块，并查询实际活动条目。Fiber 在 Registry 撤销后仍保留原来的 `Registration`，会话据此把清理错误归到实际拥有资源的实现。刷新会核对选中的输出和当前授权，停止受影响的受管实例，发布路由，再应用新组合。如果实例曾清理失败，或在退役后发布路由时出错，会话会报告原错误，并要求重启。路由已经发布后，激活失败属于新代；修正项目后可重新构建并刷新。若有会话之外的活动实例，或逻辑来源根发生变化，可能需要重启 Host。profile 文件监听不覆盖所有本地构建的输出目录。
+对同一链接项目按原配置成功执行 `dotnet build` 后，调用 `await session.RefreshAsync()`，从结果读取待处理模块，并查询实际活动条目。Fiber 在 Registry 撤销后仍保留原来的 `Registration`，会话据此把清理错误归到实际拥有资源的实现。刷新会核对选中的输出和当前授权，停止受影响的受管实例，发布路由，再应用新组合。如果实例曾清理失败，或在退役后发布路由时出错，会话会报告原错误，并要求重启。路由已经发布后，激活失败属于新代（并遵循 `Failed` Fiber 合同，重复通知不会反复 Apply 同一失败构建）；修正项目并重新构建（或恢复到上一次健康的完成输出）后可再次刷新接管。若有会话之外的活动实例，或逻辑来源根发生变化，可能需要重启 Host。仅开启 profile 文件监听不会自动监听本地构建输出。
 
-开发 Host 如需自动观察构建，可在上述 launch 上增设 `GetLocalBuildPointersAsync = toolchain.GetLocalBuildPointersAsync`，以 `enableHmr: true` 启动会话，并沿用原有的 `LocalSourcePolicy` 和路由准备回调。收到 `current` 变化通知后，Profile 队列会重新读取事实。每个已选项目独立使用最后成功发布的输出；Host 在退役活动实例前再次核对权限。如果整个源码根被替换或系统遗漏通知，调用 `RefreshAsync()` 检查当前选择并重新建立监听。修改权限后如需立即生效，也可显式刷新。
+开发 Host 如需在普通构建完成后自动接管（可选启用，默认关闭），可在上述 launch 上同时设置 `GetLocalBuildPointersAsync = toolchain.GetLocalBuildPointersAsync`（配合 `PreparePackageRoutesAsync` 与 `LocalSourcePolicy`），并以 `enableHmr: true` 启动会话：
+
+```csharp
+var launch = new ProfileLaunch(profile, home, [], installed, toolchain.Bundles)
+{
+    PreparePackageRoutesAsync = toolchain.PrepareProfileRoutesAsync,
+    GetLocalBuildPointersAsync = toolchain.GetLocalBuildPointersAsync
+};
+```
+
+未提供 `PreparePackageRoutesAsync` 而设置 `GetLocalBuildPointersAsync` 会抛出 `ArgumentException`；未配置 `LocalSourcePolicy` 的 Host 不会监听任何构建指针。每个已选且已授权的 link 仅监听其精确的 `current` 完成指针（Windows 上使用单个源码根监听句柄以保留 `obj` 目录重命名与溢出恢复能力，Unix 使用精确/父目录监听）；Host 不扫描整个源码树，也不负责编译 C#。文件事件仅作为提示进入现有串行 Profile 队列，在退役活动实例前仍会重新核验当前选择、`LocalSourcePolicy` 授权、路径与完整内容身份。每个插件独立发布，不提供跨项目或 solution 级原子发布保证：无改动构建保持原 Fiber，编译失败或损坏回执保留运行中的健康实现，协调期间连续构建会收敛到最新成功发布的 `current`。移除 link、切换配置、撤销权限或释放会话时会正确撤销监听。若整个源码根被替换、系统遗漏通知或权限变化后需要立即复查，请显式调用 `RefreshAsync()` 重新检查选择并重建监听。无论是否开启自动监听，显式 `RefreshAsync()` 始终可用。
 
 对单个 CLR bundle 显式替换代码时，将 `ClrModuleResolver.ReplaceAsync` 与 `Loader.ReplacePluginsAsync` 配合使用。它们先准备整组导出，激活失败时尝试用原始配置恢复先前的实现。不同 bundle 单独登记的 HMR 回调各自报告结果。
 
@@ -152,7 +158,7 @@ CheckApplicationContract 是应用策略，输出读取 invocation 的结果 cod
 ```console
 dotnet build tests/fixtures/ProbeV1/ProbeV1.csproj -c Release
 dotnet build tests/fixtures/ProbeV2/ProbeV2.csproj -c Release
-dotnet run --project examples/Probes.Clr/Probes.Clr.csproj -c Release -- tests/fixtures/ProbeV1/bin/Release/net10.0 tests/fixtures/ProbeV2/bin/Release/net10.0
+dotnet run --project examples/Probes.Clr/Probes.Clr.csproj -c Release -- tests/fixtures/ProbeV1/bin/Release/net11.0 tests/fixtures/ProbeV2/bin/Release/net11.0
 ```
 
 宿主将精确合同程序集传给 `ClrModuleResolver`，加载 V1、激活两个消费者、将 V1 替换为 V2，并验证两个消费者重新获取绑定调用者的视图。退出码为 0 表示贡献检查、生命周期清理与卸载请求均已完成；GC 回收本身仍可能处于待完成状态。

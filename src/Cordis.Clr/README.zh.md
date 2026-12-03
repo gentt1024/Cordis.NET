@@ -6,19 +6,19 @@
 
 ## 安装
 
-已发布的 `0.2.2-alpha.1` 交付 `net10.0` 制品，可由 `.NET 10` 或 `.NET 11` Host 消费；请保持 Cordis.NET 包版本一致：
+Cordis.NET `0.2.2-alpha.2` 统一面向 `net11.0`（SDK `11.0.100`，C# 14）。请在 `.NET 11` 工程中使用版本一致的 Cordis.NET 包：
 
 ```console
-dotnet add package Cordis.NET.Clr --version 0.2.2-alpha.1
+dotnet add package Cordis.NET.Clr --version 0.2.2-alpha.2
 ```
 
-**运行时推荐：**对于动态 CLR 插件及长期进程内热替换场景，推荐将 Host 实际运行于 **`.NET 11`**——优先在 Host 工程中直接设置 `<TargetFramework>net11.0</TargetFramework>`。对于既有 `net10.0` 可执行程序，`RollForward=Major` 在同时安装 `.NET 10` 与 `.NET 11` 时仍优先选择 `.NET 10`（仅在缺失 `.NET 10` 时回退到 `.NET 11`），而在受控运行时环境中需使用 `RollForward=LatestMajor` 才会选用最高已安装主版本；启动后请以 `RuntimeInformation.FrameworkDescription` 核对。`.NET 10` 支持部分动态加载与替换，但其 `TypeDescriptor` 静态缓存可能持有可回收类型（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)，已在 `.NET 11` 通过 [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619) 修复）。即使在 `.NET 11` 上，残留托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍会阻止 ALC 回收，操作系统文件句柄则会单独阻止回收后的物理文件删除。详见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)与[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md)。下一开发基线计划全面迁移至 `net11.0`（尚未发布）。
+**运行时基线：**`.NET 11` 修复了 `.NET 10` 中 `TypeDescriptor` 静态缓存持有可回收类型的问题（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)，已在 `.NET 11` 通过 [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619) 修复）。即使在 `.NET 11` 上，残留托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍会阻止 `AssemblyLoadContext` 回收，操作系统文件句柄则会单独阻止回收后的物理文件删除。详见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)、[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md#当前基线与作者迁移)（含历史 `0.2.2-alpha.1` `net10.0` 说明）与[发行与源码状态](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#当前支持与发行状态)。
 
 ## 按任务使用
 
 本地源码构建、`Prepare → Publish → Validate → LoadDirectory` 稳定制品交付、多入口 bundle 与代码替换均见 [CLR 制品指南](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md)。完整本地源安装见[独立插件](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedPlugin/README.zh.md)及[应用示例](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md)。准备插件源码需要选定的 .NET SDK 与显式源，启动已准备制品不重新构建。
 
-注册 `ClrModuleDefinition`，通过 `sharedContracts` 传入 Host 的精确附加合同程序集。托管安装使用 `session.ConfigurationOperations`，Host 将构建执行与安装分别授权。
+注册 `ClrModuleDefinition`，通过 `sharedContracts` 传入 Host 的精确附加合同程序集。托管安装使用 `session.ConfigurationOperations`，Host 将构建执行与安装分别授权。若开发 Host 希望在普通本地 `dotnet build` 完成后自动接管，可将 `toolchain.GetLocalBuildPointersAsync` 传给 `ProfileLaunch.GetLocalBuildPointersAsync`，配合 `PrepareProfileRoutesAsync`、`LocalSourcePolicy` 与 `enableHmr: true` 按需启用（默认关闭，显式 `RefreshAsync` 始终可用）。
 
 ## 生命周期与支持范围
 

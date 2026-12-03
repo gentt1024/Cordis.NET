@@ -16,11 +16,11 @@ Plugin<T>.Config remains the validation authority. If both Config and Configurat
 
 ## Run the live-field example
 
-Create a console application with the .NET 10 or .NET 11 SDK (`0.2.2-alpha.1` packages target `net10.0`; replace `-f net10.0` with `-f net11.0` when targeting `.NET 11`):
+Create a `.NET 11` console application (`0.2.2-alpha.2` packages target `net11.0`; see [release and source status](development.md#current-support-and-release-status) for publication status):
 
 ```console
-dotnet new console -n ConfigExample -f net10.0
-dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.2-alpha.1
+dotnet new console -n ConfigExample -f net11.0
+dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.2-alpha.2
 ```
 
 Replace ConfigExample/Program.cs with the following complete program. It validates limit/label, keeps limit live and treats label as an ordinary restart field. No Node or network Host is needed.
