@@ -67,7 +67,7 @@ public sealed partial class PackageManagementTests
                 "Offline.Private",
                 chunk => explanation.Append(chunk));
             Assert.Contains(package.Name, explanation.ToString());
-            Assert.Contains($"Offline.Private (v{expected})", explanation.ToString());
+            Assert.Contains($"Offline.Private@{expected} ", explanation.ToString());
         }
 
         // Repair a missing payload from its retained standard lock, even after another stable feed version appears.

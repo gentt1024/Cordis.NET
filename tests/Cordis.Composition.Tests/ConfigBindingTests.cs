@@ -62,13 +62,11 @@ public sealed class ConfigBindingTests
         Assert.Equal(direct.Label, bound.Label);
         Assert.Equal(direct.Optional, bound.Optional);
         Assert.Equal(direct.Children, bound.Children);
-        // .NET 10's generated object initializer writes missing init-only values too.
-        Assert.Equal(0, bound.Count);
-        Assert.False(bound.Enabled);
-        Assert.Null(bound.Label);
-        Assert.Null(bound.Optional);
-        Assert.Null(bound.Children);
-        Assert.Equal(9, new BindingOptions().Count);
+        Assert.Equal(9, bound.Count);
+        Assert.True(bound.Enabled);
+        Assert.Equal("initial", bound.Label);
+        Assert.Equal("optional", bound.Optional);
+        Assert.Empty(bound.Children);
 
         var setter = Resolve(
             ConfigBinding.FromJsonTypeInfo(BindingJsonContext.Default.SetterBindingOptions),
@@ -84,7 +82,7 @@ public sealed class ConfigBindingTests
         Assert.Contains("missing", Assert.Single(Reject(Bind, default(JsonElement)).Issues));
         using var nullDocument = JsonDocument.Parse("null");
         Assert.Contains("explicitly null", Assert.Single(Reject(Bind, nullDocument.RootElement).Issues));
-        Assert.Equal(0, Resolve(Bind, new EntryOptions()).Count);
+        Assert.Equal(9, Resolve(Bind, new EntryOptions()).Count);
         Func<object?, ConfigResult<BindingOptions>> withMissingDefault = raw => raw is Undefined
             ? ConfigResult<BindingOptions>.Success(
                 new BindingOptions
@@ -142,7 +140,7 @@ public sealed class ConfigBindingTests
                         })
                     .Issues));
         Assert.Equal(
-            0,
+            9,
             Resolve(
                     Bind,
                     new EntryOptions

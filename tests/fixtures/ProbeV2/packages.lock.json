@@ -5,13 +5,13 @@
       "Cordis.NET.Clr": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.2.local.net11.20261203.2, )"
+          "Cordis.NET.Composition": "[0.2.2-alpha.2.local.net11.20261203.3, )"
         }
       },
       "Cordis.NET.Composition": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2.local.net11.20261203.2, )",
+          "Cordis.NET.Core": "[0.2.2-alpha.2.local.net11.20261203.3, )",
           "YamlDotNet": "[16.3.0, )"
         }
       },
@@ -21,7 +21,7 @@
       "probes.contracts": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2.local.net11.20261203.2, )"
+          "Cordis.NET.Core": "[0.2.2-alpha.2.local.net11.20261203.3, )"
         }
       },
       "YamlDotNet": {

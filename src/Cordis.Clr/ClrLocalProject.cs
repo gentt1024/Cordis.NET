@@ -96,7 +96,9 @@ public sealed class ClrLocalProject
             await DotnetPackageProcess.RunAsync(
                 dotnet,
                 [
-                    "msbuild", project, "-noAutoResponse", "-nologo", "-p:Configuration=" + configuration,
+                    // The query owns its process group through exit. SDK 11 otherwise leaves an MSBuild server in it.
+                    "msbuild", project, "--disable-build-servers", "-noAutoResponse", "-nologo",
+                    "-p:Configuration=" + configuration,
                     "-getProperty:PackageId,Version,Configuration,TargetFramework,TargetFrameworks,RuntimeIdentifier",
                     "-getResultOutputFile:" + result
                 ],
