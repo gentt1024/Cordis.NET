@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The SDK, libraries and command-line tools now target .NET 11. Consumers upgrading from published 0.2.2-alpha.1 must retarget their projects to net11.0. Repository builds use SDK 11.0.100 and C# 14.
+
 ## [0.2.2-alpha.1]
 
 - Promoted the locked upstream behavior baseline in `upstream.lock.json` to DeepSeek Harness `0.2.2-rc.5` (`9c2670d3bce5275e0d1610272958121af87787bb`) with vendored Cordis `4.1.0`, Loader `1.1.0`, and Cosmokit `1.9.0`.

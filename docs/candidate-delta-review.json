@@ -258,7 +258,7 @@
     }
   },
   "nativeFiles": {
-    "clients/modules/package-lock.json": "3d9113ac25b96a80b7ac1b6fb9a116db9d1638983a88970274b49416622b0282",
+    "clients/modules/package-lock.json": "412649c131590aa142139e0fbcea6c24929fe2de4eb8ea885a7c1a17c657b1be",
     "clients/modules/src/access.ts": "8a31bf9e61045c7df40ad366675b00bf713beb5be009595b23917d7bf0960a8a",
     "clients/modules/src/index.ts": "0ffd516ae6aeec09984d789c9dc4e89c4f578c9a64426d901616ef10c3b6143e",
     "clients/modules/vendor/modules/release-change.ts": "3327808c3ca5c8ada4d22ff81572f91e54be32e908c05d3890253ec5992f85fa",

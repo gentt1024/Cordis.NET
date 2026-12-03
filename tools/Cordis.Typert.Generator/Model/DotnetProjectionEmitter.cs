@@ -394,7 +394,7 @@ internal sealed partial class DotnetProjectionEmitter
 
     private static NativeConstructor? DataConstructor(NativeTypeDeclaration type)
     {
-        // STJ's generated initializer path otherwise overwrites omitted init members with default(T).
+        // The projected public constructor binds required and init-only members using their declaration defaults.
         var bound = type
             .Members.Where(member => member.Required || member.WriteAccess == "init")
             .OrderByDescending(member => member.Required)
