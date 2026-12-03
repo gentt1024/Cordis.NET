@@ -277,6 +277,41 @@ if (automatic)
     Check(
         await ValueAsync() is null && !session.RequiresRestart,
         "Expected required activation failure without a service or restart");
+    var failedFiber = session.Loader.Resolve("root:workflowplugin").Fiber!;
+    var applyFailure = failedFiber.Error;
+
+    bool SameRequiredFailure(Exception error) =>
+        error is StartupException startup &&
+        startup.Diagnostics.Any(row => row.Id == "root:workflowplugin" && row.Required &&
+            row.State == FiberState.Failed && row.Phase == "apply" && ReferenceEquals(row.Error, applyFailure));
+
+    Check(
+        applyFailure is not null && SameRequiredFailure(session.LastError!),
+        "Missing original required Apply diagnostic");
+    try
+    {
+        await session.RefreshAsync();
+        throw new InvalidOperationException("An unchanged failed required entry passed explicit refresh");
+    }
+    catch (StartupException error) when (SameRequiredFailure(error))
+    {
+    }
+
+    var failedPointer = File.ReadAllText(pointer);
+    await ExpectFailureAsync(
+        () =>
+        {
+            WritePointer(failedPointer);
+            return Task.CompletedTask;
+        },
+        SameRequiredFailure);
+    Check(
+        ReferenceEquals(failedFiber, session.Loader.Resolve("root:workflowplugin").Fiber) &&
+        await ValueAsync() is null && !session.RequiresRestart &&
+        File
+            .ReadLines(Path.Combine(root, "activations.tsv"))
+            .Count(line => line.StartsWith("fail-activation\t", StringComparison.Ordinal)) == 1,
+        "Rechecking an unchanged failed output ran Apply again or changed the running facts");
     File.WriteAllText(source, healthySource);
     await BuildAsync("repaired", expectSuccess: true);
     await WaitForValueAsync(healthyValue!);

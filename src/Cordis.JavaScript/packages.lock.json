@@ -19,7 +19,7 @@
       "Cordis.NET.Composition": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2.local.complete.20261203.1, )",
+          "Cordis.NET.Core": "[0.2.2-alpha.2.local.complete.fiber.20261203.1, )",
           "YamlDotNet": "[16.3.0, )"
         }
       },
