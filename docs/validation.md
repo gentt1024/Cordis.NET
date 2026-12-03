@@ -24,6 +24,21 @@ In the regular Linux CI run, the portable job owns the CLR deployment, multi-ent
 
 Keep new package checks on the producer by default. Move a check into `consume_portable_packages` in `scripts/verify.py` only after confirming that `scripts/verify-portable-authoring.py` runs the same script on the downloaded Linux batch with equivalent inputs, RID, and AOT options.
 
+## Physical macOS acceptance
+
+For a platform or authoring candidate, the maintainer accepts the candidate after a physical Mac has consumed the verified Linux batch. For a release, the maintainer requires a new receipt from the **release tag and its release run** before approving `nuget-production`. A missing or failed Mac result holds that approval. Windows and Linux continue to run in GitHub Actions. Record the Mac result separately from hosted job conclusions.
+
+1. Check out the producer's actual commit on case-sensitive APFS. Use the SDK from `global.json`, the Node and Python versions from `portable-authoring.yml`, and real Chrome. Put the checkout, verification output and temporary files on the case-sensitive volume.
+2. Download the original package batch and `portable-authoring-inputs` from the same Linux run and attempt. Verify each downloaded ZIP against its GitHub SHA-256 before extracting it. Set `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` to the producer values so the script checks the producer receipt. From the checkout run:
+
+   ```sh
+   npm ci --prefix clients/modules --ignore-scripts
+   python3 scripts/verify-portable-authoring.py --packages "$packages" --inputs "$inputs" --output "$new_output"
+   ```
+
+   The two input paths are the extracted directories. The output directory must be new. On Mac the command uses JIT and headless Chrome. Native AOT and the Windows/Linux CLR deployment checks have separate coverage.
+3. Verify `results.json` reports `requested-checks-passed` and all requested steps exited zero. Record the checkout/tree, run/attempt/job, package version, both artifact IDs and ZIP digests, tool digest, environment, step and browser outcomes, and digests of the original results and evidence index. Keep those originals in maintainer-accessible storage beyond Actions retention. Link the sanitized receipt from the candidate review and include the tag-specific receipt with public release evidence. The [PR #43 receipt](../verification/net11-authoring-2026-12-03/macos-portable.json) gives a concrete example.
+
 ## Current U1 verification scope
 
 The current behavior baseline is DSH `0.2.2-rc.5` at `9c2670d3bce5275e0d1610272958121af87787bb`. The original upstream tests run on the recorded derived tree `f4f0f3f8bb6dfb5aebf7767f4a1550a0401d8fc6` (from [candidate-adaptation.json](../reference/candidate-adaptation.json)); Core/Loader originals come from `0b96d9fd517b998e44e2209560c9e5f0671ce933`. The [execution manifest](../reference/candidate-manifest.json) and [file counts](../reference/candidate-suite-counts.json) identify the selected source-suite scope. Original execution and native differential results have separate receipts.
@@ -45,12 +60,14 @@ Earlier release evidence remains attached to its respective tag and does not val
 
 - **Cold Jint startup latency:** Cold Jint construction and native initialization can delay HMR refresh, queued work, and draining shutdown. Historical timeouts remain recorded failures, and passing CI does not establish a product latency bound. The HMR reconciliation regression allows up to 30 seconds per refresh (including first Jint use) while still requiring error publication, retained state, recovery, and cleanup.
 - **Platform and IDE scope:**
-  - **Current U1 (`0.2.2-rc.5`) acceptance:** Covers Windows x64 and Linux x64 (runtime, upstream source shards, package/AOT, and .NET 10 / .NET 11 portable CLR consumption). macOS is not part of this U1 acceptance pass.
+  - **Original U1 (`0.2.2-rc.5`) integration acceptance:** Covers Windows x64 and Linux x64 (runtime, upstream source shards, package/AOT, and .NET 10 / .NET 11 portable CLR consumption). macOS is not part of this U1 acceptance pass.
   - **Historical macOS evidence:** Earlier published releases (`0.2.0-alpha.5.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`) included same-batch macOS authoring/browser consumer checks only (not full runtime, application, or AOT acceptance); `0.2.1-alpha.4` deferred macOS validation.
   - **IDE and UI boundaries:** Rider acceptance does not cover other IDEs. Windows document opening proves system handoff, not editor contents or other desktop platforms. WPF, Avalonia, Godot .NET, and Blazor remain named consumer integrations requiring their own evidence (see [remaining support boundaries](development.md#remaining-support-boundaries)).
 - **Author-directory protection:** Prevents accidental output/input overlap, not hostile concurrent filesystem modification.
 
 ## Historical evidence
+
+- [.NET 11 migration and explicit linked-author experiment](archive/net11-linked-authoring.md)
 
 - **Pre-promotion S1–S10 validation logs (`2026-10`):** [archive/2026-10-validation-log.md](archive/2026-10-validation-log.md)
 - **Historical `0.2.1-rc.2` capability coverage (`C01–C22`):** [archive/0.2.1-rc.2-candidate-coverage.md](archive/0.2.1-rc.2-candidate-coverage.md)

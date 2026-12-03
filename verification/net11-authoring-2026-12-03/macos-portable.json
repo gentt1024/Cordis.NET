@@ -1,0 +1,48 @@
+{
+  "candidate": "0.2.2-alpha.2.local.net11.20261203.5",
+  "scope": "Independent physical Mac portable-authoring JIT and Chrome",
+  "checkout": {
+    "sha": "ff5d63298a0720d9d6c66b4dd9b25a7c298385c3",
+    "tree": "faa65d228368242408a979aaa4d4433f51156659",
+    "branchHead": "4b0f695225b1ec66185c08d81eb22af9ef6ac459",
+    "base": "3beac50c6a7ecdca574a2dae2ef6192074aa937a"
+  },
+  "run": 47027992298,
+  "attempt": 1,
+  "linuxProducer": 143985598851,
+  "artifactSha256": {
+    "15683098746": "b4daf040323faa6cbff444aed819e417ca553472b93f300e9c8cc54d2aed7117",
+    "15682924691": "d4d7bec720ef08fedf239c786cc88880c072680300e9f07db0cb35f0d200610d"
+  },
+  "tool": {
+    "file": "cordis-net-client-tools-0.2.2-alpha.2.local.net11.20261203.5.tgz",
+    "sha256": "7622d64fe63ee11114170658e3300f40240bea33334a09dd17fac53efd8e4b0f"
+  },
+  "status": "passed",
+  "stepsPassed": 9,
+  "chrome": {
+    "clientSafety": 32,
+    "nativeHost": 38,
+    "authorPackage": 24
+  },
+  "typertDotnetSteps": 212,
+  "caseParts": "passed",
+  "environment": {
+    "model": "MacBook Pro M1 Max",
+    "OS": "macOS 27.3 arm64",
+    "SDK": "11.0.100",
+    "runtime": "11.0.0",
+    "aspnetRuntime": "11.0.0",
+    "node": "24.12.0",
+    "chrome": "158.0.8127.89",
+    "filesystem": "case-sensitive APFS"
+  },
+  "resultsSha256": "498ec15faff17af5841d07e06e4a8673c77ecef1264a3e249b168c9b64104018",
+  "evidenceIndexEntries": 583,
+  "indexSha256": "adbfbded069ec80a10c8656c4db49432f7b1435415e43c7016b43108ba5ea040",
+  "origin": "Physical Mac operator receipt; original results and index retained on the device. Producer identity and archive digests independently matched on Windows.",
+  "artifactNames": {
+    "15683098746": "validated-packages-ubuntu-24.04",
+    "15682924691": "portable-authoring-inputs"
+  }
+}
