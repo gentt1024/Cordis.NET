@@ -22,4 +22,5 @@
       <FileWrites Include="$(CordisTypertOutputDirectory)PluginManagerClient.Generated.g.cs" />
     </ItemGroup>
   </Target>
+  <ItemGroup><None Update="package-notices/*.txt" Pack="true" PackagePath="LICENSES/" /></ItemGroup>
 </Project>

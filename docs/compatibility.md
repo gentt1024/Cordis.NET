@@ -129,3 +129,7 @@ Key retained platform boundaries:
 - **Current verification status and checks:** [validation.md](validation.md)
 - **Machine-readable maps:** `docs/upstream-tests.json` (immutable historical candidate inventory), `docs/test-map.json` (dispositions), and `docs/scenario-map.json` (differential scenarios).
 - **Historical slice & pre-promotion compatibility logs (`2026-10`–`2026-11`):** [archive/2026-10-compatibility-log.md](archive/2026-10-compatibility-log.md)
+
+### NuGet sources and credentials
+
+The CLI uses the calling user’s NuGet settings. A Host may opt into trusted settings for its approved endpoints. An endpoint with multiple configured names is rejected before choosing credentials. NuGet applies source mapping across the full configuration before Host admission. See [package acquisition](clr-artifacts.md).

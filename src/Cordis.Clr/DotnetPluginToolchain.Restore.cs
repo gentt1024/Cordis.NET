@@ -84,7 +84,16 @@ public sealed partial class DotnetPluginToolchain
                 File.Move(copy, Path.Combine(feed, name + "." + specification + ".nupkg"));
             }
 
-            await WriteNuGetConfigAsync(work, name, feed, cancellationToken);
+            var settings = nugetSettings;
+            if (settings is null)
+                await WriteNuGetConfigAsync(work, name, feed, cancellationToken);
+            else if (feed is not null)
+            {
+                using var input = File.OpenRead(Path.Combine(feed, name + "." + specification + ".nupkg"));
+                await SeedInspectedRootAsync(settings, work, archive!, name, specification!, input, cancellationToken);
+            }
+
+            var sourceArguments = RestoreSourceArguments(work, settings, out var acquisitionEnvironment);
             var project = await WriteRestoreProjectAsync(work, name, requirement, cancellationToken);
             var locked = !update && savedLock is not null && File.Exists(savedLock);
             if (locked)
@@ -167,25 +176,21 @@ public sealed partial class DotnetPluginToolchain
             return deployed;
 
             Task RestoreAsync(bool useLock) => RunSdkAsync(
-            [
-                "restore", project, "--configfile", Path.Combine(work, "NuGet.Config"),
-                useLock ? "--locked-mode" : "--force-evaluate",
-                "-p:ExcludeRestorePackageImports=true"
-            ]);
-
-            Task RunSdkAsync(string[] arguments) => DotnetPackageProcess.RunAsync(
-                dotnet,
                 [
-                    .. arguments, "--disable-build-servers", "-p:ImportDirectoryBuildProps=false",
-                    "-p:ImportDirectoryBuildTargets=false", "-p:ImportDirectoryPackagesProps=false",
-                    "-p:ManagePackageVersionsCentrally=false",
-                    "-p:UseSharedCompilation=false"
+                    "restore", project, .. sourceArguments,
+                    useLock ? "--locked-mode" : "--force-evaluate",
+                    "-p:ExcludeRestorePackageImports=true"
                 ],
-                work,
-                Path.Combine(work, "package-run.json"),
-                output,
-                TimeSpan.FromMinutes(10),
-                cancellationToken);
+                acquisitionEnvironment);
+
+            Task RunSdkAsync(string[] arguments, IReadOnlyDictionary<string, string?>? environment = null) =>
+                RunPreparationSdkAsync(
+                    arguments,
+                    work,
+                    Path.Combine(work, "package-run.json"),
+                    output,
+                    cancellationToken,
+                    environment);
         }
         finally
         {
@@ -193,6 +198,28 @@ public sealed partial class DotnetPluginToolchain
                 Directory.Delete(work, recursive: true);
         }
     }
+
+    private Task RunPreparationSdkAsync(
+        string[] arguments,
+        string work,
+        string runRecord,
+        Action<string> output,
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string?>? environment = null) =>
+        DotnetPackageProcess.RunAsync(
+            dotnet,
+            [
+                .. arguments, "--disable-build-servers", "-noAutoResponse",
+                "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false",
+                "-p:ImportDirectoryPackagesProps=false", "-p:ManagePackageVersionsCentrally=false",
+                "-p:UseSharedCompilation=false"
+            ],
+            work,
+            runRecord,
+            output,
+            TimeSpan.FromMinutes(10),
+            cancellationToken,
+            environment: environment);
 
     private static void PublishGraph(string staging, string destination, string graph, string requirement)
     {

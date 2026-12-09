@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- CLR Hosts can opt into trusted native NuGet settings for approved feeds. The offline CLI uses the calling user's NuGet settings. Exact package preparation verifies the restored root before executing approved targets.
+
 ## [0.2.2-alpha.2]
 
 Prepared from frozen `main` (`0c36dca`) against the same locked DSH `0.2.2-rc.5` / Cordis `4.1.0` behavior baseline. Public package availability, exact artifact checksums, and tag-bound physical Mac evidence are established on the matching GitHub release once `v0.2.2-alpha.2` completes formal release validation and approval.

@@ -6,6 +6,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Cordis.Composition;
+using NuGet.Common;
+using NuGet.Protocol.Core.Types;
 
 namespace Cordis.Clr;
 
@@ -147,6 +149,18 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
     {
         ValidateIdentity(name, "0.0.0");
         source = SelectedSource(source);
+        if (nugetSettings is { } settings)
+        {
+            var resource = await FindPackagesAsync(QuerySource(settings, name, source), cancellationToken);
+            using var cache = new SourceCacheContext
+            {
+                NoCache = true,
+                DirectDownload = true
+            };
+            var versions = await resource.GetAllVersionsAsync(name, cache, NullLogger.Instance, cancellationToken);
+            return versions.Select(version => version.ToNormalizedString()).ToArray();
+        }
+
         if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.IsFile)
         {
             var versions = new List<string>();
@@ -193,56 +207,75 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
         try
         {
             // Every process writes its own staging tree. A crashed owner cannot leave a child writing a later operation's output.
-            var feed = Directory.CreateDirectory(Path.Combine(work, "feed")).FullName;
-            await File.WriteAllBytesAsync(
-                Path.Combine(feed, request.Name + "." + request.Version + ".nupkg"),
-                bytes,
-                cancellationToken);
+            var settings = nugetSettings;
+            if (settings is not null)
+            {
+                using var input = new MemoryStream(bytes, writable: false);
+                await SeedInspectedRootAsync(
+                    settings,
+                    work,
+                    request.Source,
+                    request.Name,
+                    request.Version,
+                    input,
+                    cancellationToken);
+            }
+            else
+            {
+                var feed = Directory.CreateDirectory(Path.Combine(work, "feed")).FullName;
+                await File.WriteAllBytesAsync(
+                    Path.Combine(feed, request.Name + "." + request.Version + ".nupkg"),
+                    bytes,
+                    cancellationToken);
+                await WriteNuGetConfigAsync(work, request.Name, feed, cancellationToken);
+            }
+
             var projectPath = await WriteRestoreProjectAsync(
                 work,
                 request.Name,
                 "[" + request.Version + "]",
                 cancellationToken);
-            await WriteNuGetConfigAsync(work, request.Name, feed, cancellationToken);
-            var outputDirectory = Path.Combine(work, "bundle");
-            await DotnetPackageProcess.RunAsync(
-                dotnet,
+            var sourceArguments = RestoreSourceArguments(work, settings, out var acquisitionEnvironment);
+            var runRecord = Path.Combine(profileDirectory, ".cordis", "package-run.json");
+            await RunPreparationSdkAsync(
                 [
-                    "publish",
-                    projectPath,
-                    "-c",
-                    "Release",
-                    "-o",
-                    outputDirectory,
-                    "--disable-build-servers",
-                    "--configfile",
-                    Path.Combine(work, "NuGet.Config"),
-                    "-p:ImportDirectoryBuildProps=false",
-                    "-p:ImportDirectoryBuildTargets=false",
-                    "-p:ImportDirectoryPackagesProps=false",
-                    "-p:ManagePackageVersionsCentrally=false",
-                    "-p:UseSharedCompilation=false"
+                    "restore", projectPath, .. sourceArguments,
+                    "-p:ExcludeRestorePackageImports=true"
                 ],
                 work,
-                Path.Combine(profileDirectory, ".cordis", "package-run.json"),
+                runRecord,
                 output,
-                TimeSpan.FromMinutes(10),
-                cancellationToken);
+                cancellationToken,
+                acquisitionEnvironment);
             var restoredArchive = Path.Combine(
                 work,
                 "cache",
                 request.Name.ToLowerInvariant(),
                 request.Version.ToLowerInvariant(),
                 request.Name.ToLowerInvariant() + "." + request.Version.ToLowerInvariant() + ".nupkg");
-            if (Convert.ToHexString(
-                    SHA256.HashData(await File.ReadAllBytesAsync(restoredArchive, cancellationToken))) !=
-                inspection.ContentHash)
-                throw new InvalidOperationException("The restored root package differs from the inspected archive.");
+            await VerifyInspectedRootAsync();
+            var outputDirectory = Path.Combine(work, "bundle");
+            await RunPreparationSdkAsync(
+                ["publish", projectPath, "--no-restore", "-c", "Release", "-o", outputDirectory],
+                work,
+                runRecord,
+                output,
+                cancellationToken);
+            await VerifyInspectedRootAsync();
             await WritePluginBundleAsync(outputDirectory, request, metadata, inspection.Description, cancellationToken);
             return new(request.Name, request.Version, outputDirectory)
             {
                 PublicationDirectory = PackageDirectory(request.Name, request.Version)
             };
+
+            async Task VerifyInspectedRootAsync()
+            {
+                using var restored = File.OpenRead(restoredArchive);
+                var hash = await SHA256.HashDataAsync(restored, cancellationToken);
+                if (Convert.ToHexString(hash) != inspection.ContentHash)
+                    throw new InvalidOperationException(
+                        "The restored root package differs from the inspected archive.");
+            }
         }
         catch (Exception error) when (error is not PackageToolException)
         {
@@ -614,6 +647,12 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
     private async Task<byte[]> AcquireAsync(PackageRequest request, CancellationToken token)
     {
         var source = SelectedSource(request.Source);
+        if (nugetSettings is { } settings)
+            return await ReadConfiguredPackageAsync(
+                QuerySource(settings, request.Name, source),
+                request.Name,
+                request.Version,
+                token);
         if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.IsFile)
         {
             foreach (var file in Directory.EnumerateFiles(source, "*.nupkg"))

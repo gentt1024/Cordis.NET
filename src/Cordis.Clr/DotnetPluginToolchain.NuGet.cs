@@ -1,0 +1,169 @@
+using NuGet.Common;
+using NuGet.Configuration;
+using NuGet.Packaging;
+using NuGet.Packaging.Core;
+using NuGet.Packaging.Signing;
+using NuGet.Protocol;
+using NuGet.Protocol.Core.Types;
+using NuGet.Versioning;
+
+namespace Cordis.Clr;
+
+public sealed partial class DotnetPluginToolchain
+{
+    private ISettings? nugetSettings;
+
+    /// <summary>Use the application's trusted standard NuGet settings for package acquisition within this toolchain's
+    /// existing source allowlist. Configure once at startup, before serving requests.</summary>
+    public void UseNuGetSettings(ISettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (Interlocked.CompareExchange(ref nugetSettings, settings, null) is not null)
+            throw new InvalidOperationException("NuGet settings have already been configured for this toolchain.");
+    }
+
+    private static PackageSource[] AdmittedSources(ISettings settings, IReadOnlyList<string> endpoints)
+    {
+        var configured = new PackageSourceProvider(settings).LoadPackageSources().ToArray();
+        return endpoints.Select(Resolve).ToArray();
+
+        PackageSource Resolve(string endpoint)
+        {
+            var matches = configured.Where(source => NormalizeSource(source.Source) == endpoint).ToArray();
+            if (matches.Length > 1)
+                throw new InvalidOperationException("Multiple NuGet source names identify the approved endpoint.");
+            var selected = matches.SingleOrDefault() ?? new PackageSource(endpoint, endpoint);
+            if (!selected.IsEnabled)
+                throw new InvalidOperationException("The selected NuGet source is disabled.");
+            if (selected.IsHttp && (selected.SourceUri.Scheme != Uri.UriSchemeHttps ||
+                    selected.DisableTLSCertificateValidation || selected.SourceUri.UserInfo.Length != 0))
+                throw new InvalidOperationException(
+                    "Configured network sources require HTTPS, certificate validation and credentials outside the URL.");
+            return selected;
+        }
+    }
+
+    private PackageSource QuerySource(ISettings settings, string name, string endpoint)
+    {
+        var source = AdmittedSources(settings, [SelectedSource(endpoint)]).Single();
+        var mapping = PackageSourceMapping.GetPackageSourceMapping(settings);
+        if (mapping.IsEnabled &&
+            !mapping.GetConfiguredPackageSources(name).Contains(source.Name, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Package source mapping does not admit " + name + " on this source.");
+        return source;
+    }
+
+    private static async Task<FindPackageByIdResource> FindPackagesAsync(PackageSource source, CancellationToken token)
+    {
+        var repo = new SourceRepository(source, Repository.Provider.GetCoreV3());
+        return await repo.GetResourceAsync<FindPackageByIdResource>(token) ??
+            throw new InvalidOperationException("The selected feed does not support exact package queries.");
+    }
+
+    private static async Task<byte[]> ReadConfiguredPackageAsync(
+        PackageSource source,
+        string name,
+        string version,
+        CancellationToken token)
+    {
+        var resource = await FindPackagesAsync(source, token);
+        using var cache = new SourceCacheContext
+        {
+            NoCache = true,
+            DirectDownload = true
+        };
+        using var stream = new MemoryStream();
+        if (!await resource.CopyNupkgToStreamAsync(
+                name,
+                NuGetVersion.Parse(version),
+                stream,
+                cache,
+                NullLogger.Instance,
+                token))
+            throw new FileNotFoundException($"Package {name}@{version} is absent from the selected feed.");
+        return stream.ToArray();
+    }
+
+    // Seed only the inspected root into this operation's empty packages folder. NuGet verifies signatures
+    // before extraction. The SDK resolves dependencies with the original mappings and trusted settings.
+    private static async Task SeedInspectedRootAsync(
+        ISettings settings,
+        string work,
+        string source,
+        string name,
+        string version,
+        Stream bytes,
+        CancellationToken token)
+    {
+        var context = new PackageExtractionContext(
+            PackageSaveMode.Defaultv3,
+            XmlDocFileSaveMode.None,
+            ClientPolicyContext.GetClientPolicy(settings, NullLogger.Instance),
+            NullLogger.Instance);
+        try
+        {
+            await PackageExtractor.InstallFromSourceAsync(
+                source,
+                new PackageIdentity(name, NuGetVersion.Parse(version)),
+                target => bytes.CopyToAsync(target, token),
+                new VersionFolderPathResolver(Path.Combine(work, "cache")),
+                context,
+                token,
+                Guid.NewGuid());
+        }
+        catch (SignatureException error)
+        {
+            // A NuGet signature result can carry its diagnostics only in Results, with an empty Message.
+            var issues = error
+                .Results?.SelectMany(result => result.GetErrorIssues())
+                .Select(issue => $"{issue.Code}: {issue.Message}") ?? [];
+            throw new InvalidDataException(
+                $"NuGet signature verification failed for {name}@{version}. {error.Message} {string.Join(" ", issues)}"
+                    .TrimEnd(),
+                error);
+        }
+    }
+
+    private string[] RestoreSourceArguments(
+        string work,
+        ISettings? settings,
+        out Dictionary<string, string?>? environment)
+    {
+        environment = null;
+        if (settings is null)
+            return ["--configfile", Path.Combine(work, "NuGet.Config")];
+        var files = settings.GetConfigFilePaths();
+        if (files.Count == 0)
+            throw new InvalidOperationException("SDK restore requires file-backed NuGet settings.");
+        List<string> args = [];
+        if (files.Count == 1)
+            args.AddRange(["--configfile", files[0]]);
+        else
+        {
+            var root = Path.GetDirectoryName(files[0])!;
+            if (!Settings.LoadDefaultSettings(root).GetConfigFilePaths().SequenceEqual(files, StringComparer.Ordinal))
+                throw new InvalidOperationException("SDK restore cannot reproduce this NuGet configuration hierarchy.");
+            args.Add("-p:RestoreRootConfigDirectory=" + root);
+        }
+
+        environment = new()
+        {
+            ["NUGET_HTTP_CACHE_PATH"] = Path.Combine(work, "http-cache")
+        };
+        // On Windows the SDK normalizes the entire --source list as a file path if it begins
+        // with a directory. Put URLs first so NuGet receives the approved endpoints verbatim.
+        foreach (var source in AdmittedSources(settings, sources).OrderByDescending(source => source.IsHttp))
+        {
+            args.AddRange(["--source", source.Source]);
+            var key = "NuGetPackageSourceCredentials_" + source.Name;
+            if (Environment.GetEnvironmentVariable(key) is { } credential)
+                environment.Add(key, credential);
+        }
+
+        // Never interpret an empty allowlist as the SDK's default list.
+        if (sources.Length == 0)
+            args.AddRange(["--source", Directory.CreateDirectory(Path.Combine(work, "empty-feed")).FullName]);
+        args.Add("-p:RestoreFallbackFolders=" + Directory.CreateDirectory(Path.Combine(work, "empty-feed")).FullName);
+        return args.ToArray();
+    }
+}

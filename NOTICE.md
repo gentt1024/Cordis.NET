@@ -47,3 +47,5 @@ recorded in `docs/validation.md`; this is not a whole-product wire compatibility
 `Cordis.Composition.Scope` and Peer registration routing adapt the fixed DSH
 `packages/core/scope` and `packages/client/connection/src/operator-peer.ts`.
 Their MIT notices remain in `LICENSES/deepseek-harness.LICENSE`.
+
+The CLR package adapter uses Microsoft NuGet.Client packages distributed under Apache-2.0. The CLI tool includes their license, plus the notices for bundled Json.NET and cryptography dependencies, under `LICENSES/`.
