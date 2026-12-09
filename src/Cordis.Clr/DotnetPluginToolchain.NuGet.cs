@@ -95,10 +95,21 @@ public sealed partial class DotnetPluginToolchain
         Stream bytes,
         CancellationToken token)
     {
+        var policy = ClientPolicyContext.GetClientPolicy(settings, NullLogger.Instance);
+        if (!policy.VerifierSettings.AllowUnsigned)
+        {
+            // On Unix NuGet's in-process extractor may skip verification when the host hasn't enabled it.
+            using (var reader = new PackageArchiveReader(bytes, leaveStreamOpen: true))
+                if (!reader.CanVerifySignedPackages(policy.VerifierSettings))
+                    throw new InvalidDataException(
+                        "NuGet signature verification is disabled in this Host. Enable DOTNET_NUGET_SIGNATURE_VERIFICATION before starting it.");
+            bytes.Position = 0;
+        }
+
         var context = new PackageExtractionContext(
             PackageSaveMode.Defaultv3,
             XmlDocFileSaveMode.None,
-            ClientPolicyContext.GetClientPolicy(settings, NullLogger.Instance),
+            policy,
             NullLogger.Instance);
         try
         {
@@ -150,6 +161,13 @@ public sealed partial class DotnetPluginToolchain
         {
             ["NUGET_HTTP_CACHE_PATH"] = Path.Combine(work, "http-cache")
         };
+        if (!ClientPolicyContext.GetClientPolicy(settings, NullLogger.Instance).VerifierSettings.AllowUnsigned ||
+            string.Equals(
+                Environment.GetEnvironmentVariable("DOTNET_NUGET_SIGNATURE_VERIFICATION"),
+                "true",
+                StringComparison.OrdinalIgnoreCase))
+            environment["DOTNET_NUGET_SIGNATURE_VERIFICATION"] = "true";
+
         // On Windows the SDK normalizes the entire --source list as a file path if it begins
         // with a directory. Put URLs first so NuGet receives the approved endpoints verbatim.
         foreach (var source in AdmittedSources(settings, sources).OrderByDescending(source => source.IsHttp))

@@ -89,7 +89,11 @@ public sealed partial class PackageManagementTests
             _ =>
             {
             }));
-        Assert.Contains("NU3004", error.Message);
+        var signatureVerificationEnabled = OperatingSystem.IsWindows() || string.Equals(
+            Environment.GetEnvironmentVariable("DOTNET_NUGET_SIGNATURE_VERIFICATION"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(signatureVerificationEnabled ? "NU3004" : "signature verification is disabled", error.Message);
         Assert.False(error.Published);
     }
 }

@@ -80,7 +80,7 @@ Host 选择 dotnet 工具和查询参数。`-noAutoResponse` 排除自动响应�
 
 创建 `ClrModuleResolver(sharedContracts: [...])`，传入 Host 的精确附加合同程序集，再创建 `DotnetPluginToolchain(profileDirectory, resolver, sources)`。将 `toolchain.Bundles` 交给 `ProfileLaunch.LocalBundles`，使用 `session.ConfigurationOperations`。toolchain 管理获取、准备、文件回执、发布和保留目录，应用管理源选择、构建审批与业务就绪。
 
-使用私有源时，Host 在接收请求前调用一次 `toolchain.UseNuGetSettings(NuGet.Configuration.Settings.LoadDefaultSettings(trustedApplicationDirectory))`。应用控制该配置层级，继续使用已有端点准入清单。NuGet 提供源名、凭据、禁用状态和最具体的映射。网络源使用 HTTPS，每个获准端点应对应明确的已启用来源。旧 Host 入口继续匿名。CLI 读取调用用户当前目录的配置层级，`--source` 可指定已启用的源名。 SDK 还原可以使用可信配置中保存的凭据，或获准源的标准 `NuGetPackageSourceCredentials_{name}` 环境变量。还原子进程只继承白名单内的变量，配置宏引用的任意环境变量不在此保证内。若要跨图复用已填充且可信的 NuGet 包目录，可将其作为本地源显式准入，并纳入适用的来源映射。各图分别保留还原结果和输出目录。
+使用私有源时，Host 在接收请求前调用一次 `toolchain.UseNuGetSettings(NuGet.Configuration.Settings.LoadDefaultSettings(trustedApplicationDirectory))`。应用控制该配置层级，继续使用已有端点准入清单。NuGet 提供源名、凭据、禁用状态和最具体的映射。网络源使用 HTTPS，每个获准端点应对应明确的已启用来源。旧 Host 入口继续匿名。CLI 读取调用用户当前目录的配置层级，`--source` 可指定已启用的源名。 SDK 还原可以使用可信配置中保存的凭据，或获准源的标准 `NuGetPackageSourceCredentials_{name}` 环境变量。还原子进程只继承白名单内的变量，配置宏引用的任意环境变量不在此保证内。若要跨图复用已填充且可信的 NuGet 包目录，可将其作为本地源显式准入，并纳入适用的来源映射。各图分别保留还原结果和输出目录。 签名策略要求包已签名时，Unix Host 需要启用 NuGet 进程内签名验证（`DOTNET_NUGET_SIGNATURE_VERIFICATION=true`）。NuGet 无法验证时，准备阶段拒绝将根包放入还原缓存。
 
 检查记录归档内容身份；准备阶段核对根归档后，使用 `publish --no-restore` 执行已批准的包 targets。传递 targets 同属本次批准。构建环境不接收获取阶段转发的源凭据，但构建代码仍可读取同一 OS 身份有权访问的文件。已覆盖具名凭据；Provider 登录和客户端证书需要独立验收。
 
