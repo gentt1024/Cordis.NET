@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Cordis.NET.Profiles</PackageId>
+    <Description>Profile selection, YAML includes, configuration editing and development sessions.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <CordisTypertCompiler>$(MSBuildProjectDirectory)/../../tools/Cordis.Typert.Compiler/bin/$(Configuration)/net11.0/Cordis.Typert.Compiler.dll</CordisTypertCompiler>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cordis.Loader/Cordis.Loader.csproj" />
+    <PackageReference Include="YamlDotNet" />
+    <ProjectReference Include="../../tools/Cordis.Typert.Compiler/Cordis.Typert.Compiler.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSelfContained;PublishSingleFile;PublishReadyToRun;PublishReadyToRunComposite;IsAotCompatible;EnableAotAnalyzer;TrimMode;UseAppHost" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Public data shapes consumed by the management Remote model. -->
+    <CordisTypertModelRoot Include="Cordis.Application.BundleConfigurationInfo" />
+    <CordisTypertModelRoot Include="Cordis.Application.DshCompatibilityRead" />
+    <CordisTypertModelRoot Include="Cordis.Application.LocalSourceInspection" />
+    <CordisTypertModelRoot Include="Cordis.Application.LocalSourceRegistration" />
+    <CordisTypertModelRoot Include="Cordis.Application.LocalSourceRequest" />
+    <CordisTypertModelRoot Include="Cordis.Application.PackageChange" />
+    <CordisTypertModelRoot Include="Cordis.Application.PackageInspection" />
+    <CordisTypertModelRoot Include="Cordis.Application.PackageProgress" />
+    <CordisTypertModelRoot Include="Cordis.Application.PackageRequest" />
+    <CordisTypertModelRoot Include="Cordis.Application.RegisteredLocalSource" />
+    <CordisTypertModelRoot Include="Cordis.Application.SettingsDescribeValue" />
+    <CordisTypertModelRoot Include="Cordis.Application.SettingsNamespaceView" />
+    <CordisTypertModelRoot Include="Cordis.Application.SettingsPathOp" />
+  </ItemGroup>
+  <Import Project="../../tools/Cordis.Typert.Build/build/Cordis.NET.Typert.Build.targets" />
+</Project>

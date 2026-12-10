@@ -1,4 +1,4 @@
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 internal static class ClrBundleMetadata
 {

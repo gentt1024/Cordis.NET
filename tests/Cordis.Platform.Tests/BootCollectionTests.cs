@@ -1,6 +1,7 @@
+using Cordis.Application;
+using Cordis.Loading;
 using System.Runtime.CompilerServices;
 using Cordis.Clr;
-using Cordis.Composition;
 using Xunit;
 
 namespace Cordis.Platform.Tests;

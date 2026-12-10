@@ -1,3 +1,4 @@
+using Cordis.Application;
 using Xunit;
 
 namespace Cordis.Extensions.Tests;

@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 // Installation receipts describe complete code artifacts, never per-ALC instances.
 internal static class BundleFiles

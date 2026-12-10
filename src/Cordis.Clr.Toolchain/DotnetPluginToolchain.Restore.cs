@@ -4,11 +4,12 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.IO.Compression;
 using System.Xml.Linq;
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
 using NuGet.Configuration;
 using NuGet.Packaging;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 /// <summary>The dependency declaration and immutable output of one profile-owned NuGet restore graph.</summary>
 public sealed record ProfileNuGetPackage(

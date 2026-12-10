@@ -52,36 +52,83 @@
       "Cordis.NET.AspNetCore": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Extensions": "[0.2.2-alpha.2, )"
+          "Cordis.NET.Remote": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.AspNetCore.Management": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.AspNetCore": "[0.2.2-alpha.2, )",
+          "Cordis.NET.ClientModules": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Management": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.ClientModules": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Profiles": "[0.2.2-alpha.2, )"
         }
       },
       "Cordis.NET.Clr": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.2, )"
+          "Cordis.NET.Clr.Abstractions": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Loader": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Clr.Abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
         }
       },
       "Cordis.NET.Clr.Toolchain": {
         "type": "Project",
         "dependencies": {
           "Cordis.NET.Clr": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Profiles": "[0.2.2-alpha.2, )",
           "NuGet.Protocol": "[8.0.0, )"
-        }
-      },
-      "Cordis.NET.Composition": {
-        "type": "Project",
-        "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2, )",
-          "YamlDotNet": "[16.3.0, )"
         }
       },
       "Cordis.NET.Core": {
         "type": "Project"
       },
-      "Cordis.NET.Extensions": {
+      "Cordis.NET.Loader": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Management": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Profiles": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Remote": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Profiles": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Loader": "[0.2.2-alpha.2, )",
+          "YamlDotNet": "[16.3.0, )"
+        }
+      },
+      "Cordis.NET.Remote": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Remote.Abstractions": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Remote.Abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Scope": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Scope": {
+        "type": "Project",
+        "dependencies": {
           "Cordis.NET.Core": "[0.2.2-alpha.2, )"
         }
       },

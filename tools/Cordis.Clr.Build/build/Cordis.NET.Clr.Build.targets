@@ -1,0 +1,45 @@
+<Project>
+  <PropertyGroup>
+    <CordisLocalPluginRoot Condition="'$(CordisLocalPluginRoot)' == ''">$(MSBuildProjectDirectory)</CordisLocalPluginRoot>
+    <_CordisPluginRoot>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(CordisLocalPluginRoot)'))</_CordisPluginRoot>
+    <_CordisPluginDeclaration Condition="Exists('$(_CordisPluginRoot)/cordis.plugin.json')">$([MSBuild]::NormalizePath('$(_CordisPluginRoot)', 'cordis.plugin.json'))</_CordisPluginDeclaration>
+    <_CordisClrBuildTool Condition="'$(_CordisClrBuildTool)' == ''">$(MSBuildThisFileDirectory)../tools/net11.0/build/Cordis.Clr.Build.dll</_CordisClrBuildTool>
+    <_CordisClrBuildHost Condition="'$(DotNetHostPath)' != ''">$(DotNetHostPath)</_CordisClrBuildHost>
+    <_CordisClrBuildHost Condition="'$(_CordisClrBuildHost)' == ''">dotnet</_CordisClrBuildHost>
+  </PropertyGroup>
+
+  <UsingTask TaskName="Cordis.Clr.Build.CompleteLocalOutput" AssemblyFile="$(_CordisClrBuildTool)" Condition="'$(MSBuildRuntimeType)' == 'Core'" />
+
+  <!-- Runtime files come from the SDK publish item graph, not a directory scan of stale build output.
+       Authors can add completed resources through CordisLocalFile with a relative TargetPath. -->
+  <Target Name="CordisCompleteLocalOutput" AfterTargets="Build"
+          DependsOnTargets="$(CordisLocalOutputDependsOn);ComputeFilesToPublish"
+          Condition="'$(_CordisPluginDeclaration)' != '' and '$(TargetFramework)' != '' and '$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true'">
+    <ItemGroup>
+      <_CordisLocalInputs Include="@(ResolvedFileToPublish)" />
+      <_CordisLocalInputs Include="@(CordisLocalFile)" RelativePath="%(CordisLocalFile.TargetPath)" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)cordis-local-files.txt"
+                      Lines="@(_CordisLocalInputs->'%(FullPath)|%(RelativePath)')" Overwrite="true" Encoding="UTF-8" WriteOnlyWhenDifferent="true" />
+    <ItemGroup><FileWrites Include="$(IntermediateOutputPath)cordis-local-files.txt" /></ItemGroup>
+    <Cordis.Clr.Build.CompleteLocalOutput Condition="'$(MSBuildRuntimeType)' == 'Core'"
+                         Project="$(MSBuildProjectFullPath)" Declaration="$(_CordisPluginDeclaration)"
+                         Configuration="$(Configuration)" Framework="$(TargetFramework)" Runtime="$(RuntimeIdentifier)"
+                         PackageId="$(PackageId)" Version="$(Version)" AssemblyFile="$(TargetFileName)"
+                         InputsFile="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)cordis-local-files.txt'))" />
+    <!-- Desktop MSBuild cannot load the .NET build tool into its CLR. -->
+    <Exec Condition="'$(MSBuildRuntimeType)' != 'Core'" Command="&quot;$(_CordisClrBuildHost)&quot; &quot;$(_CordisClrBuildTool)&quot; &quot;$(MSBuildProjectFullPath)&quot; &quot;$(_CordisPluginDeclaration)&quot; &quot;$(Configuration)&quot; &quot;$(TargetFramework)&quot; &quot;$(RuntimeIdentifier)&quot; &quot;$(PackageId)&quot; &quot;$(Version)&quot; &quot;$(TargetFileName)&quot; &quot;$(IntermediateOutputPath)cordis-local-files.txt&quot; complete" />
+  </Target>
+
+  <Target Name="CordisGetLocalOutput" Returns="@(_CordisLocalOutput)">
+    <Error Condition="'$(_CordisPluginDeclaration)' == '' or '$(TargetFramework)' == ''" Text="A local CLR plugin declaration and a single TargetFramework are required." />
+    <Exec ConsoleToMsBuild="true" Command="&quot;$(_CordisClrBuildHost)&quot; &quot;$(_CordisClrBuildTool)&quot; &quot;$(MSBuildProjectFullPath)&quot; &quot;$(_CordisPluginDeclaration)&quot; &quot;$(Configuration)&quot; &quot;$(TargetFramework)&quot; &quot;$(RuntimeIdentifier)&quot; &quot;$(PackageId)&quot; &quot;$(Version)&quot; &quot;$(TargetFileName)&quot; &quot;-&quot; query">
+      <Output TaskParameter="ConsoleOutput" ItemName="_CordisLocalOutputPath" />
+    </Exec>
+    <ItemGroup>
+      <_CordisLocalOutput Include="@(_CordisLocalOutputPath)" ProjectFile="$(MSBuildProjectFullPath)" PackageId="$(PackageId)"
+                          ProjectVersion="$(Version)" SourceRoot="$(_CordisPluginRoot)" Configuration="$(Configuration)" TargetFramework="$(TargetFramework)"
+                          CompletionId="$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(_CordisLocalOutputPath.Identity)'))))" />
+    </ItemGroup>
+  </Target>
+</Project>

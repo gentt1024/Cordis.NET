@@ -5,11 +5,12 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
 using NuGet.Common;
 using NuGet.Protocol.Core.Types;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 /// <summary>NuGet acquisition and SDK preparation for explicitly declared CLR plugins in one profile.</summary>
 /// <remarks>The resolver is borrowed and must outlive the session. Sources are host-selected local feeds or NuGet v3

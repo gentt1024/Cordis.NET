@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 // Ordinary descendants inherit this job even if they close or redirect their output.
 // Job-list creation avoids both the Start/Assign race and an orphaned suspended process

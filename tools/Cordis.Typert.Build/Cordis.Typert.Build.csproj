@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Cordis.NET.Typert.Build</PackageId>
+    <Description>Extract declaration models and generate .NET and Web projections at build time.</Description>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cordis.Typert.Generator/Cordis.Typert.Generator.csproj;../Cordis.Typert.Compiler/Cordis.Typert.Compiler.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all"
+                      GlobalPropertiesToRemove="PublishAot;PublishTrimmed;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSelfContained;PublishSingleFile;PublishReadyToRun;PublishReadyToRunComposite;IsAotCompatible;EnableAotAnalyzer;EnableTrimAnalyzer;TrimMode;UseAppHost" />
+    <None Update="build/Cordis.NET.Typert.Build.targets" Pack="true" PackagePath="build/Cordis.NET.Typert.Build.targets" />
+    <None Include="../Cordis.Typert.Generator/bin/$(Configuration)/net11.0/Cordis.Typert.Generator.dll;../Cordis.Typert.Generator/bin/$(Configuration)/net11.0/Cordis.Typert.Generator.pdb" Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+    <None Include="../Cordis.Typert.Compiler/bin/$(Configuration)/net11.0/Cordis.Typert.Compiler.dll;../Cordis.Typert.Compiler/bin/$(Configuration)/net11.0/Cordis.Typert.Compiler.pdb;../Cordis.Typert.Compiler/bin/$(Configuration)/net11.0/Cordis.Typert.Compiler.deps.json;../Cordis.Typert.Compiler/bin/$(Configuration)/net11.0/Cordis.Typert.Compiler.runtimeconfig.json" Pack="true" PackagePath="tools/net11.0/typert/" Visible="false" />
+  </ItemGroup>
+</Project>

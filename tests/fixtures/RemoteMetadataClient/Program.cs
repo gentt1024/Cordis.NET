@@ -1,6 +1,7 @@
+using Cordis.Remote;
+using Cordis.Scoping;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Cordis.Composition;
 
 var text = TypertCodec.Create(MetadataJson.Default.String, "string", Json("""{"type":"string"}"""));
 var payload = TypertCodec.Create(MetadataJson.Default.MetadataPayload, "MetadataPayload");
@@ -113,7 +114,7 @@ var methods = new[]
             """{"type":"object","properties":{"__proto__":{"type":"string"}},"required":["__proto__"]}""")),
     Method("binary", binary)
 };
-var artifact = TypertArtifacts.GenerateClient(TypertArtifacts.Contribution("metadata-package", "Metadata", methods));
+var artifact = TypertClientGenerator.GenerateClient(TypertArtifacts.Contribution("metadata-package", "Metadata", methods));
 Directory.CreateDirectory(args[0]);
 foreach (var (name, content) in new[]
          {

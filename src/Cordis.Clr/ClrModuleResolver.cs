@@ -5,26 +5,9 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Cordis.Composition;
+using Cordis.Loading;
 
 namespace Cordis.Clr;
-
-/// <summary>A shared contract implemented by an explicitly named DLL entry point.</summary>
-public interface IClrPluginModule
-{
-    /// <summary>
-    /// Creates plugin.
-    /// </summary>
-    IPlugin CreatePlugin();
-}
-
-/// <summary>Optional generated Typert artifact export of an explicitly named CLR module entry.</summary>
-/// <remarks>The factory runs in the same bundle load context as CreatePlugin. It does not activate a Fiber.</remarks>
-public interface IClrTypertModule
-{
-    /// <summary>Return this entry's generated package contribution.</summary>
-    TypertContribution CreateTypertContribution();
-}
 
 /// <summary>Controls the physical files used by an independent collectible load context.</summary>
 public enum ClrModuleLoadMode
@@ -151,7 +134,7 @@ public sealed class ClrUnloadObservation
 /// </remarks>
 [RequiresDynamicCode("Loading plugin DLLs requires the ordinary CLR; use static modules in Native AOT.")]
 [RequiresUnreferencedCode("Plugin entry point types are named explicitly in external DLLs.")]
-public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver, IAsyncDisposable
+public sealed class ClrModuleResolver : IModuleResolver, IModuleExportAccessor, IAsyncDisposable
 {
     private readonly Dictionary<string, ClrModuleDefinition> definitions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Lease> loaded = new(StringComparer.Ordinal);
@@ -193,8 +176,7 @@ public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver
         shared = new[]
             {
                 typeof(IPlugin).Assembly,
-                typeof(IClrPluginModule).Assembly,
-                typeof(ITypertArtifactResolver).Assembly
+                typeof(IClrPluginModule).Assembly
             }
             .Concat(sharedContracts ?? [])
             .Distinct()
@@ -305,11 +287,15 @@ public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver
         }
     }
 
-    async ValueTask<TypertContribution?> ITypertArtifactResolver.ResolveAsync(
+    /// <summary>Obtain the named export's facet for its current bundle generation. A successful factory
+    /// result, including an absent facet, is reused for aliases of the same entry and facet type.</summary>
+    public async ValueTask<T?> GetOrCreateExportFacetAsync<T>(
         string specifier,
         Uri baseUri,
-        CancellationToken cancellationToken)
+        Func<object, T?> factory,
+        CancellationToken cancellationToken = default) where T : class
     {
+        ArgumentNullException.ThrowIfNull(factory);
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -317,24 +303,12 @@ public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver
             var lease = GetLease(specifier);
             var definition = definitions[specifier];
             var key = DefinitionExport(definition);
-            return GetArtifact(lease.Bundle, key);
+            return (T?)lease.Bundle.GetOrCreateFacet(key, typeof(T), factory);
         }
         finally
         {
             gate.Release();
         }
-    }
-
-    private static TypertContribution? GetArtifact(Bundle bundle, (string Assembly, string Entry) key)
-    {
-        if (bundle.Artifacts.TryGetValue(key, out var artifact))
-            return artifact;
-        artifact = bundle.Modules[key] is IClrTypertModule module
-            ? module.CreateTypertContribution() ??
-            throw new InvalidOperationException("The CLR Typert module returned no contribution.")
-            : null;
-        bundle.Artifacts.Add(key, artifact);
-        return artifact;
     }
 
     private Lease GetLease(string specifier)
@@ -397,7 +371,7 @@ public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver
     /// The callback owns Fiber switching and recovery; only route publication is atomic. Candidate side effects
     /// and product-wide rollback are not a transaction. Registering another alias during the callback is refused.
     /// Admission runs before switchFibers, while old mappings and contracts remain available. Throwing rejects
-    /// the candidate. Suspend Typert imports only inside switchFibers, after admission has succeeded.</remarks>
+    /// the candidate. Suspend active imports only inside switchFibers, after admission has succeeded.</remarks>
     public async ValueTask<ClrUnloadObservation> ReplaceAsync(
         IReadOnlyDictionary<string, ClrModuleDefinition> replacements,
         Func<IReadOnlyList<ModuleReplacement>, ValueTask> switchFibers,
@@ -478,7 +452,8 @@ public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver
                     {
                         var view = new ClrReplacementCandidate(
                             candidates.Keys,
-                            name => GetArtifact(candidates[name].Bundle, DefinitionExport(replacements[name])));
+                            (name, type, factory) => candidates[name].Bundle.GetOrCreateFacet(
+                                DefinitionExport(replacements[name]), type, factory));
                         try
                         {
                             await admitCandidate(view).ConfigureAwait(false);
@@ -713,7 +688,7 @@ public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver
             bundles.Remove(bundle.Source);
         bundle.Plugins.Clear();
         bundle.Modules.Clear();
-        bundle.Artifacts.Clear();
+        bundle.ExportFacets.Clear();
         var context = bundle.Context!;
         bundle.Context = null;
         return RequestUnload(context, bundle.Directory, bundle.ShadowDirectory);
@@ -789,7 +764,17 @@ public sealed class ClrModuleResolver : IModuleResolver, ITypertArtifactResolver
         public string Directory = directory;
         public readonly Dictionary<(string Assembly, string Entry), IPlugin> Plugins = [];
         public readonly Dictionary<(string Assembly, string Entry), IClrPluginModule> Modules = [];
-        public readonly Dictionary<(string Assembly, string Entry), TypertContribution?> Artifacts = [];
+        public readonly Dictionary<((string Assembly, string Entry) Export, Type FacetType), object?> ExportFacets = [];
+
+        public object? GetOrCreateFacet((string Assembly, string Entry) export, Type type, Func<object, object?> factory)
+        {
+            if (ExportFacets.TryGetValue((export, type), out var facet))
+                return facet;
+            facet = factory(Modules[export]);
+            ExportFacets.Add((export, type), facet);
+            return facet;
+        }
+
         public int References;
         public bool Replacing;
         public string? ShadowDirectory = shadowDirectory;

@@ -1,6 +1,6 @@
+using Cordis.Configuration;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
 
 namespace Example.ManagedPlugin;
 

@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><IsPackable>false</IsPackable><IsTestProject>true</IsTestProject></PropertyGroup>
-<ItemGroup><ProjectReference Include="../../src/Cordis.Composition/Cordis.Composition.csproj"/><PackageReference Include="Microsoft.NET.Test.Sdk"/><PackageReference Include="xunit"/><PackageReference Include="xunit.runner.visualstudio"><PrivateAssets>all</PrivateAssets></PackageReference></ItemGroup>
+<ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk"/><PackageReference Include="xunit"/><PackageReference Include="xunit.runner.visualstudio"><PrivateAssets>all</PrivateAssets></PackageReference></ItemGroup>
 <ItemGroup><EmbeddedResource Include="Resources/*" LogicalName="Authoring.%(Filename)%(Extension)"/></ItemGroup>
 <ItemGroup><ProjectReference Include="../../examples/Probes.Plugin/Probes.Plugin.csproj"/></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cordis.Management/Cordis.Management.csproj" />
+    <ProjectReference Include="../../src/Cordis.Remote.Loader/Cordis.Remote.Loader.csproj" />
+    <ProjectReference Include="../../src/Cordis.ClientModules/Cordis.ClientModules.csproj" />
+    <ProjectReference Include="../../src/Cordis.Configuration/Cordis.Configuration.csproj" />
+  </ItemGroup>
 </Project>

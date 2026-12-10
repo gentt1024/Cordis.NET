@@ -1,12 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Cordis.Core/Cordis.Core.csproj"/>
-    <ProjectReference Include="../../src/Cordis.Composition/Cordis.Composition.csproj"/>
-    <ProjectReference Include="../../src/Cordis.Extensions/Cordis.Extensions.csproj"/>
-    <ProjectReference Include="../../src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj"/>
-    <ProjectReference Include="../../src/Cordis.Hosting/Cordis.Hosting.csproj"/>
-    <ProjectReference Include="../../src/Cordis.AspNetCore/Cordis.AspNetCore.csproj"/>
-    <ProjectReference Include="../../src/Cordis.JavaScript/Cordis.JavaScript.csproj"/>
+    <ProjectReference Include="../../src/Cordis.Core/Cordis.Core.csproj" />
+    <ProjectReference Include="../../src/Cordis.Scope/Cordis.Scope.csproj" />
+    <ProjectReference Include="../../src/Cordis.Services/Cordis.Services.csproj" />
+    <ProjectReference Include="../../src/Cordis.Configuration/Cordis.Configuration.csproj" />
+    <ProjectReference Include="../../src/Cordis.Loader/Cordis.Loader.csproj" />
+    <ProjectReference Include="../../src/Cordis.Clr.Abstractions/Cordis.Clr.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Cordis.Remote.Abstractions/Cordis.Remote.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Cordis.Profiles/Cordis.Profiles.csproj" />
+    <ProjectReference Include="../../src/Cordis.Remote/Cordis.Remote.csproj" />
+    <ProjectReference Include="../../src/Cordis.Remote.Loader/Cordis.Remote.Loader.csproj" />
+    <ProjectReference Include="../../src/Cordis.ClientModules/Cordis.ClientModules.csproj" />
+    <ProjectReference Include="../../src/Cordis.Management/Cordis.Management.csproj" />
+    <ProjectReference Include="../../src/Cordis.Clr/Cordis.Clr.csproj" />
+    <ProjectReference Include="../../src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj" />
+    <ProjectReference Include="../../src/Cordis.Hosting/Cordis.Hosting.csproj" />
+    <ProjectReference Include="../../src/Cordis.AspNetCore/Cordis.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Cordis.AspNetCore.Management/Cordis.AspNetCore.Management.csproj" />
+    <ProjectReference Include="../../src/Cordis.JavaScript/Cordis.JavaScript.csproj" />
   </ItemGroup>
 </Project>

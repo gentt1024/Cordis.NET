@@ -1,10 +1,14 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Loading;
+using Cordis.Management;
+using Cordis.Remote;
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Security;
 using System.Text.Json;
 using Cordis.AspNetCore;
 using Cordis.Clr;
-using Cordis.Composition;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +27,7 @@ public sealed partial class PackageManagementTests
             $$"""
               <Project>
                 <PropertyGroup><_CordisClrBuildTool>{{SecurityElement.Escape(Path.Combine(tools, "Cordis.Clr.Build.dll"))}}</_CordisClrBuildTool></PropertyGroup>
-                <Import Project="{{SecurityElement.Escape(Path.Combine(tools, "Cordis.NET.Clr.targets"))}}" />
+                <Import Project="{{SecurityElement.Escape(Path.Combine(tools, "Cordis.NET.Clr.Build.targets"))}}" />
                 <ItemGroup><CordisLocalFile Include="web.mjs" TargetPath="web/module.mjs" /></ItemGroup>
               </Project>
               """);

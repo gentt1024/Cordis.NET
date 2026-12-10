@@ -1,5 +1,6 @@
+using Cordis.Application;
+using Cordis.Loading;
 using Cordis;
-using Cordis.Composition;
 using Cordis.Example.Greeting;
 
 await using var context = new Context();

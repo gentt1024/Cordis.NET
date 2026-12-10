@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Cordis.NET.ClientModules</PackageId>
+    <Description>Host-side browser module discovery and artifact publication.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cordis.Profiles/Cordis.Profiles.csproj" />
+  </ItemGroup>
+</Project>

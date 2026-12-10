@@ -2,10 +2,18 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <UseAppHost>false</UseAppHost>
+    <IsPackable>true</IsPackable>
+    <PackageId>Cordis.NET.Clr.Build</PackageId>
+    <Description>Publish complete immutable plugin outputs from the author's SDK build.</Description>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.Build.Framework" HintPath="$(MSBuildBinPath)/Microsoft.Build.Framework.dll" Private="false" />
     <Reference Include="Microsoft.Build.Utilities.Core" HintPath="$(MSBuildBinPath)/Microsoft.Build.Utilities.Core.dll" Private="false" />
+    <None Update="build/Cordis.NET.Clr.Build.targets" Pack="true" PackagePath="build/Cordis.NET.Clr.Build.targets" />
+    <None Include="bin/$(Configuration)/net11.0/Cordis.Clr.Build.dll;bin/$(Configuration)/net11.0/Cordis.Clr.Build.deps.json;bin/$(Configuration)/net11.0/Cordis.Clr.Build.runtimeconfig.json;bin/$(Configuration)/net11.0/Cordis.Clr.Build.pdb" Pack="true" PackagePath="tools/net11.0/build/" Visible="false" />
     <Compile Include="../../src/Cordis.Clr.Toolchain/BundleFiles.cs;../../src/Cordis.Clr.Toolchain/LocalBuildFiles.cs;../../src/Cordis.Clr.Toolchain/ClrBundleMetadata.cs" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

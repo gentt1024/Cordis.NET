@@ -1,13 +1,16 @@
+using Cordis.Application;
+using Cordis.Configuration;
+using Cordis.Management;
+using Cordis.Remote;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
 
 namespace IndependentSettings;
 
-public sealed class First : IClrPluginModule, IClrTypertModule
+public sealed class First : IClrPluginModule, ITypertArtifactProvider
 {
     public IPlugin CreatePlugin() => Entries.Create(controller: true);
 

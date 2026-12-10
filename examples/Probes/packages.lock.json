@@ -11,23 +11,74 @@
       "Cordis.NET.AspNetCore": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Extensions": "[0.2.2-alpha.2, )"
+          "Cordis.NET.Remote": "[0.2.2-alpha.2, )"
         }
       },
-      "Cordis.NET.Composition": {
+      "Cordis.NET.AspNetCore.Management": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2, )",
-          "YamlDotNet": "[16.3.0, )"
+          "Cordis.NET.AspNetCore": "[0.2.2-alpha.2, )",
+          "Cordis.NET.ClientModules": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Management": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.ClientModules": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Profiles": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Configuration": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
         }
       },
       "Cordis.NET.Core": {
         "type": "Project"
       },
-      "Cordis.NET.Extensions": {
+      "Cordis.NET.Loader": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Management": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Profiles": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Remote": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Profiles": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Loader": "[0.2.2-alpha.2, )",
+          "YamlDotNet": "[16.3.0, )"
+        }
+      },
+      "Cordis.NET.Remote": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Remote.Abstractions": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Remote.Abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Scope": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Scope": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Services": {
+        "type": "Project",
+        "dependencies": {
           "Cordis.NET.Core": "[0.2.2-alpha.2, )"
         }
       },
@@ -40,7 +91,7 @@
       "probes.plugin": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Configuration": "[0.2.2-alpha.2, )",
           "Probes.Contracts": "[0.2.2-alpha.2, )"
         }
       },

@@ -2,6 +2,8 @@
   <PropertyGroup><AssemblyName>DeploymentPlugin</AssemblyName><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../../../../src/Cordis.Clr/Cordis.Clr.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/Cordis.Clr.Abstractions/Cordis.Clr.Abstractions.csproj" />
   </ItemGroup>
 </Project>

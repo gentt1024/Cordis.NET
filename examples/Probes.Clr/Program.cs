@@ -1,6 +1,6 @@
+using Cordis.Loading;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
 using Cordis.Example.Probes;
 
 if (args.Length == 1 && args[0] is "--help" or "-h" or "-?")

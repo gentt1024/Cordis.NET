@@ -1,6 +1,6 @@
+using Cordis.Remote;
 using Cordis;
 using Cordis.AspNetCore;
-using Cordis.Composition;
 #if CORDIS_READONLY_HOST
 using Author;
 using System.Collections.Immutable;
@@ -152,7 +152,7 @@ foreach (var bytes in new byte[][] { [1, 2, 3], [] })
         throw new Exception("Composed native output contract rejected valid bytes.");
 }
 
-var clientArtifact = TypertArtifacts.GenerateClient(
+var clientArtifact = TypertClientGenerator.GenerateClient(
     new(
         "IndependentData.Provider",
         [

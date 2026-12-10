@@ -1,6 +1,6 @@
+using Cordis.Loading;
 using System.Runtime.Loader;
 using Cordis.Clr;
-using Cordis.Composition;
 using Cordis.Fixtures;
 using Xunit;
 

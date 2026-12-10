@@ -77,7 +77,7 @@ internal sealed partial class SourceContractReader
                         $"Model root '{name}' must identify one authored declaration by CLR metadata name.");
                 for (var current = type;current is not null;current = current.ContainingType)
                     if (current.DeclaredAccessibility != Accessibility.Public &&
-                        Attribute(type, "Cordis.Composition.RemoteServiceAttribute") is null)
+                        Attribute(type, "Cordis.Remote.RemoteServiceAttribute") is null)
                         throw new InvalidDataException(
                             $"Model root '{name}' must be publicly accessible through its containing types.");
                 reader.DeclarationReference(type);
@@ -91,7 +91,7 @@ internal sealed partial class SourceContractReader
             .SelectMany(assembly => assembly
                 .GetAttributes()
                 .Where(attribute =>
-                    attribute.AttributeClass?.ToDisplayString() == "Cordis.Composition.TypertContextAttribute")
+                    attribute.AttributeClass?.ToDisplayString() == "Cordis.Remote.TypertContextAttribute")
                 .Select(attribute =>
                 {
                     if (attribute.ConstructorArguments.Length != 2 ||
@@ -564,7 +564,7 @@ internal sealed partial class SourceContractReader
 
     private static bool RetainedDeclarationMember(ISymbol member) => PublicDeclarationMember(member) ||
         member is IMethodSymbol { MethodKind: MethodKind.Constructor } ||
-        member is IMethodSymbol && Attribute(member, "Cordis.Composition.RemoteMethodAttribute") is not null ||
+        member is IMethodSymbol && Attribute(member, "Cordis.Remote.RemoteMethodAttribute") is not null ||
         member is IPropertySymbol or IFieldSymbol &&
         Attribute(member, JsonPrefix + "JsonIncludeAttribute") is not null ||
         member.DeclaringSyntaxReferences.Length > 0 &&

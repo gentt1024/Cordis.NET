@@ -1,3 +1,4 @@
+using Cordis.Remote;
 using Xunit;
 
 namespace Cordis.Composition.Tests;

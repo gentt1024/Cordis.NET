@@ -2,20 +2,20 @@
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile><OutputType>Exe</OutputType><IsPackable>true</IsPackable><PackAsTool>true</PackAsTool><ToolCommandName>cordis</ToolCommandName><PackageId>Cordis.NET.Tool</PackageId><Description>Validate configuration, run modular CLR applications, and manage plugins through Cordis.NET hosts.</Description></PropertyGroup>
   <PropertyGroup>
     <CordisTypertService>settingsController</CordisTypertService>
-    <CordisTypertClientModel>$(MSBuildProjectDirectory)/../../src/Cordis.Composition/obj/$(Configuration)/net11.0/cordis-typert/Cordis.Composition.cordis.model.json</CordisTypertClientModel>
+    <CordisTypertClientModel>$(MSBuildProjectDirectory)/../../src/Cordis.Management/obj/$(Configuration)/net11.0/cordis-typert/Cordis.Management.cordis.model.json</CordisTypertClientModel>
     <CordisTypertCompiler>$(MSBuildProjectDirectory)/../Cordis.Typert.Compiler/bin/$(Configuration)/net11.0/Cordis.Typert.Compiler.dll</CordisTypertCompiler>
     <CordisTypertClientNamespace>Cordis.Cli.Settings</CordisTypertClientNamespace>
     <CordisTypertClientName>SettingsClient</CordisTypertClientName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Cordis.AspNetCore/Cordis.AspNetCore.csproj"/>
+    <CordisTypertClientReferenceModel Include="$(MSBuildProjectDirectory)/../../src/Cordis.Profiles/obj/$(Configuration)/net11.0/cordis-typert/Cordis.Profiles.cordis.model.json" />
     <ProjectReference Include="../../src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj"/>
   </ItemGroup>
-  <Import Project="../../src/Cordis.Composition/buildTransitive/Cordis.NET.Composition.targets" />
+  <Import Project="../Cordis.Typert.Build/build/Cordis.NET.Typert.Build.targets" />
   <Target Name="GeneratePluginManagerClient" BeforeTargets="CoreCompile" DependsOnTargets="CordisTypertEmitDotnetClient"
           Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-          Command="&quot;$(CordisTypertDotnetHost)&quot; &quot;$(CordisTypertCompiler)&quot; --roslyn-directory &quot;$(_CordisTypertRoslynDirectory)&quot; emit-dotnet --model &quot;$(CordisTypertClientModel)&quot; --namespace Cordis.Cli.Management --service pluginManager --client PluginManagerClient --output &quot;$(CordisTypertOutputDirectory)PluginManagerClient.Generated.g.cs&quot;" />
+          Command="&quot;$(CordisTypertDotnetHost)&quot; &quot;$(CordisTypertCompiler)&quot; --roslyn-directory &quot;$(_CordisTypertRoslynDirectory)&quot; emit-dotnet --model &quot;$(CordisTypertClientModel)&quot; --reference-models &quot;$(_CordisTypertProjectionDirectory)client-reference-models.rsp&quot; --namespace Cordis.Cli.Management --service pluginManager --client PluginManagerClient --output &quot;$(CordisTypertOutputDirectory)PluginManagerClient.Generated.g.cs&quot;" />
     <ItemGroup>
       <Compile Remove="$(CordisTypertOutputDirectory)PluginManagerClient.Generated.g.cs" />
       <Compile Include="$(CordisTypertOutputDirectory)PluginManagerClient.Generated.g.cs" />
@@ -23,4 +23,8 @@
     </ItemGroup>
   </Target>
   <ItemGroup><None Update="package-notices/*.txt" Pack="true" PackagePath="LICENSES/" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cordis.AspNetCore.Management/Cordis.AspNetCore.Management.csproj" />
+    <ProjectReference Include="../../src/Cordis.Remote.Loader/Cordis.Remote.Loader.csproj" />
+  </ItemGroup>
 </Project>

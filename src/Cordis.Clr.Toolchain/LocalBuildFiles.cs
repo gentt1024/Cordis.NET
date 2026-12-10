@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 internal static class LocalBuildFiles
 {

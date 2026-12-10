@@ -1,20 +1,23 @@
-using PackageProgress = Cordis.Composition.PackageProgress;
-using PluginManagerJson = Cordis.Composition.PluginManagerJson;
-using PluginInstallLogEventTypert = Cordis.Composition.PluginInstallLogEventTypert;
-using PluginInstallStateEventTypert = Cordis.Composition.PluginInstallStateEventTypert;
-using TypertRegistry = Cordis.Composition.TypertRegistry;
-using TypertRemoteEventsClient = Cordis.Composition.TypertRemoteEventsClient;
+using Cordis.Application;
+using Cordis.Management;
+using Cordis.Remote;
+using PackageProgress = Cordis.Application.PackageProgress;
+using PluginManagerJson = Cordis.Management.PluginManagerJson;
+using PluginInstallLogEventTypert = Cordis.Management.PluginInstallLogEventTypert;
+using PluginInstallStateEventTypert = Cordis.Management.PluginInstallStateEventTypert;
+using TypertRegistry = Cordis.Remote.TypertRegistry;
+using TypertRemoteEventsClient = Cordis.Remote.TypertRemoteEventsClient;
 using Cordis;
 using System.Threading.Channels;
-using RemoteStreamCarrierException = Cordis.Composition.RemoteStreamCarrierException;
-using TypertConnection = Cordis.Composition.TypertConnection;
+using RemoteStreamCarrierException = Cordis.Remote.RemoteStreamCarrierException;
+using TypertConnection = Cordis.Remote.TypertConnection;
 using System.Text.Json;
 using IndependentManagement.Manager;
 using IndependentManagement.Notifications;
 using IndependentManagement.Collections;
 using IndependentManagement.Nested;
 using SettingsClient = IndependentManagement.Settings.SettingsClient;
-using RemoteError = Cordis.Composition.RemoteError;
+using RemoteError = Cordis.Remote.RemoteError;
 
 using var http = new HttpClient
 {
@@ -396,7 +399,7 @@ static async Task ReadUntilEnd(IAsyncEnumerator<ObservedEvent> reader)
     }
 }
 
-static async Task<RemoteError> Failure<T>(Func<Task<Cordis.Composition.RemoteResult<T>>> call, string code)
+static async Task<RemoteError> Failure<T>(Func<Task<Cordis.Remote.RemoteResult<T>>> call, string code)
 {
     var result = await call().WaitAsync(TimeSpan.FromSeconds(20));
     Assert(!result.Ok, "Expected Remote failure: " + code);

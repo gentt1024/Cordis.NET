@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Cordis.Extensions;
+using Cordis.Services;
 using Xunit;
 
 namespace Cordis.Extensions.Tests;

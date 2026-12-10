@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Cordis.NET.Clr" Version="[$(CordisPackageVersion)]" />
+    <PackageReference Include="Cordis.NET.Profiles" Version="[$(CordisPackageVersion)]" />
+  </ItemGroup>
+</Project>

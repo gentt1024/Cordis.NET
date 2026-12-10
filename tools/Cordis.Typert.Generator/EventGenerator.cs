@@ -20,7 +20,7 @@ public sealed class EventGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var events = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "Cordis.Composition.RemoteEventAttribute",
+            "Cordis.Remote.RemoteEventAttribute",
             static (node, _) => node is DelegateDeclarationSyntax,
             static (syntax, _) => (INamedTypeSymbol)syntax.TargetSymbol);
         var artifacts = context
@@ -29,14 +29,17 @@ public sealed class EventGenerator : IIncrementalGenerator
             .Select(static (file, token) => file.GetText(token)?.ToString() ?? "")
             .Collect();
         context.RegisterSourceOutput(
-            events.Collect().Combine(context.CompilationProvider).Combine(artifacts),
+            events.Collect().Combine(context.CompilationProvider).Combine(artifacts)
+                .Combine(GeneratorReferenceInputs.ProjectDirectory(context))
+                .Combine(GeneratorReferenceInputs.Documentation(context)),
             static (output, input) =>
             {
-                var ((symbols, compilation), saved) = input;
+                var ((((symbols, compilation), saved), directory), documentation) = input;
                 if (symbols.IsEmpty)
                     return;
                 var prepared = new Lazy<SourceContractReader.PreparedCompilation>(() =>
                     SourceContractReader.Prepare((CSharpCompilation)compilation));
+                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() => GeneratorReferenceInputs.Read(documentation, output.CancellationToken));
                 var models = saved
                     .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
                     .ToArray();
@@ -46,8 +49,8 @@ public sealed class EventGenerator : IIncrementalGenerator
                     {
                         var model = SourceContractReader.ReadDeclarations(
                             prepared.Value,
-                            Directory.GetCurrentDirectory(),
-                            [symbol.ToDisplayString()]);
+                            directory,
+                            [SourceContractReader.MetadataName(symbol)], referenceDocumentation: docs.Value);
                         var contract = DeclarationEventContract.Read(model, model.Roots.Single());
                         foreach (var savedModel in models)
                         {
@@ -95,8 +98,8 @@ public sealed class EventGenerator : IIncrementalGenerator
         string Codec(DeclarationReference reference)
         {
             if (reference.Kind == "named" && reference.Arguments.Length == 1 && model.Declarations.Any(type =>
-                    type.Id == reference.Name && type.MetadataName == "Cordis.Composition.RemoteOptional`1"))
-                return "global::Cordis.Composition.TypertCodec.CreateOptional<" + Type(reference.Arguments[0]) + ">(" +
+                    type.Id == reference.Name && type.MetadataName == "Cordis.Remote.RemoteOptional`1"))
+                return "global::Cordis.Remote.TypertCodec.CreateOptional<" + Type(reference.Arguments[0]) + ">(" +
                     Codec(reference.Arguments[0]) + ")";
             var type = Type(reference);
             var native = RemoteGenerator.Resolve(reference, compilation, model);
@@ -106,7 +109,7 @@ public sealed class EventGenerator : IIncrementalGenerator
                 .WithNullableAnnotation(NullableAnnotation.NotAnnotated)
                 .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             var metadataType = native.IsReferenceType ? runtimeType : type;
-            return "global::Cordis.Composition.TypertCodec.CreateDeclared" +
+            return "global::Cordis.Remote.TypertCodec.CreateDeclared" +
                 "((global::System.Text.Json.Serialization.Metadata.JsonTypeInfo<" + metadataType + ">)" +
                 Type(contract.JsonContext) + ".Default.GetTypeInfo(typeof(" + runtimeType + "))!, " + query + ")";
         }
@@ -120,13 +123,13 @@ public sealed class EventGenerator : IIncrementalGenerator
         {
             output
                 .Append(
-                    "public static global::Cordis.Composition.TypertRemoteEventDefinition Definition { get; } = new(")
+                    "public static global::Cordis.Remote.TypertRemoteEventDefinition Definition { get; } = new(")
                 .Append(name)
                 .Append(", [")
                 .Append(string.Join(",", contract.Parameters.Select(p => Codec(p.Type))))
                 .Append("]);\n")
                 .Append(
-                    "public static global::Cordis.EffectHandle On(global::Cordis.Composition.TypertRemoteEventsClient client, global::Cordis.Context owner, ")
+                    "public static global::Cordis.EffectHandle On(global::Cordis.Remote.ITypertEventSubscriptions client, global::Cordis.Context owner, ")
                 .Append(symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
                 .Append(" listener) => client.On(owner, ")
                 .Append(name)
@@ -148,17 +151,17 @@ public sealed class EventGenerator : IIncrementalGenerator
             var request = Type(contract.Request!);
             var result = Type(contract.Result!);
             output
-                .Append("private static readonly global::Cordis.Composition.TypertCodec Request = ")
+                .Append("private static readonly global::Cordis.Remote.TypertCodec Request = ")
                 .Append(Codec(contract.Request!))
                 .Append(";\n")
-                .Append("private static readonly global::Cordis.Composition.TypertCodec Result = ")
+                .Append("private static readonly global::Cordis.Remote.TypertCodec Result = ")
                 .Append(Codec(contract.Result!))
                 .Append(";\n")
                 .Append(
-                    "public static global::Cordis.Composition.TypertRemoteEventDefinition Forward(global::System.Func<")
+                    "public static global::Cordis.Remote.TypertRemoteEventDefinition Forward(global::System.Func<")
                 .Append(subject)
                 .Append(
-                    ", global::Cordis.Composition.TypertRemoteEventTarget> project) => global::Cordis.Composition.TypertRemoteEvents.Waterfall<")
+                    ", global::Cordis.Remote.TypertRemoteEventTarget> project) => global::Cordis.Remote.TypertEventListeners.Waterfall<")
                 .Append(subject)
                 .Append(',')
                 .Append(request)
@@ -168,15 +171,15 @@ public sealed class EventGenerator : IIncrementalGenerator
                 .Append(name)
                 .Append(", Request, Result, project);\n")
                 .Append(
-                    "public static global::Cordis.EffectHandle On(global::Cordis.Composition.TypertRemoteEventsClient client, global::Cordis.Context owner, global::System.Func<global::Cordis.Context,")
+                    "public static global::Cordis.EffectHandle On(global::Cordis.Remote.ITypertEventSubscriptions client, global::Cordis.Context owner, global::System.Func<global::Cordis.Context,")
                 .Append(request)
                 .Append(
-                    ",global::System.Func<global::System.Threading.Tasks.Task<global::Cordis.Composition.RemoteEventResult<")
+                    ",global::System.Func<global::System.Threading.Tasks.Task<global::Cordis.Remote.RemoteEventResult<")
                 .Append(result)
                 .Append(
-                    ">>>,global::System.Threading.CancellationToken,global::System.Threading.Tasks.Task<global::Cordis.Composition.RemoteEventResult<")
+                    ">>>,global::System.Threading.CancellationToken,global::System.Threading.Tasks.Task<global::Cordis.Remote.RemoteEventResult<")
                 .Append(result)
-                .Append(">>> listener) => global::Cordis.Composition.TypertEventListeners.On(client, owner, ")
+                .Append(">>> listener) => global::Cordis.Remote.TypertEventListeners.On(client, owner, ")
                 .Append(name)
                 .Append(", Request, Result, listener);\n")
                 .Append("public static global::System.Threading.Tasks.Task<")
@@ -188,9 +191,9 @@ public sealed class EventGenerator : IIncrementalGenerator
                 .Append(" request, global::System.Func<global::System.Threading.Tasks.Task<")
                 .Append(result)
                 .Append(
-                    ">> next, global::System.Threading.CancellationToken signal = default) => global::Cordis.Composition.TypertRemoteEvents.AwaitResult<")
+                    ">> next, global::System.Threading.CancellationToken signal = default) => global::Cordis.Remote.TypertEventListeners.AwaitResult<")
                 .Append(result)
-                .Append(">(caller.Events.WaterfallWith(global::Cordis.Composition.Scope.Target(agent, agent), ")
+                .Append(">(caller.Events.WaterfallWith(global::Cordis.Scoping.Scope.Target(agent, agent), ")
                 .Append(name)
                 .Append(", () => BoxNext(next), (agent, request, signal)));\n")
                 .Append(

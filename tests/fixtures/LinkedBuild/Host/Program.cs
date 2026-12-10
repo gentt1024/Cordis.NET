@@ -1,10 +1,11 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Loading;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
-using Cordis.Extensions;
 
 var automatic = args[0] == "automatic";
 var feed = args[1];
@@ -60,7 +61,7 @@ var policy = new LocalSourcePolicy(
             throw new TimeoutException("The fixture's author policy is temporarily unavailable");
         return Task.FromResult(access.SourceRoot == author || access.SourceRoot == other);
     });
-await using var resolver = new ClrModuleResolver(Path.Combine(root, "shadow"), [typeof(ConfigObject<>).Assembly]);
+await using var resolver = new ClrModuleResolver(Path.Combine(root, "shadow"));
 using var toolchain =
     await DotnetPluginToolchain.OpenForRunAsync(profile, resolver, [feed], policy, dotnetCommand: dotnet);
 var install = new Dictionary<string, string>();

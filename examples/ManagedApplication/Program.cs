@@ -1,8 +1,11 @@
+using Cordis.Application;
+using Cordis.ClientModules;
+using Cordis.Clr.Toolchain;
+using Cordis.Management;
+using Cordis.Remote;
 using System.Net;
 using Cordis.AspNetCore;
 using Cordis.Clr;
-using Cordis.Composition;
-using Cordis.Extensions;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -44,7 +47,7 @@ if (!File.Exists(Path.Combine(profile, "package.json")))
 var configuration = Path.Combine(profile, "cordis.yml");
 if (!File.Exists(configuration))
     await File.WriteAllTextAsync(configuration, "[]\n");
-await using var resolver = new ClrModuleResolver([typeof(ConfigObject<>).Assembly]);
+await using var resolver = new ClrModuleResolver([.. CordisRemote.SharedContracts, typeof(IApplicationReady).Assembly]);
 using var packages = new DotnetPluginToolchain(profile, resolver, [feed]);
 var launch = new ProfileLaunch(
     await Profiles.LoadAsync(profile, clientPackages, packages.Bundles),
@@ -150,12 +153,12 @@ app.MapCordisRemote(
     (http, _) => Task.FromResult(Authorized(http)));
 app.MapGet("/client-runtime/cordis-remote.mjs", () => Results.Text(TypertClientRuntime.Module, "text/javascript"));
 app.MapGet("/client-runtime/cordis-remote.d.mts", () => Results.Text(TypertClientRuntime.Declaration, "text/plain"));
-var eventArtifact = TypertArtifacts.GenerateEvents(StandardRemoteEvents.Definitions);
+var eventArtifact = TypertClientGenerator.GenerateEvents(StandardRemoteEvents.Definitions);
 app.MapGet("/client-runtime/events.mjs", () => Results.Text(eventArtifact.Module, "text/javascript"));
 app.MapGet("/client-runtime/events.d.ts", () => Results.Text(eventArtifact.Declaration, "text/plain"));
 foreach (var (name, contracts) in new[] { ("settings", settingsContracts), ("management", managerContracts) })
 {
-    var client = TypertArtifacts.GenerateClient(contracts);
+    var client = TypertClientGenerator.GenerateClient(contracts);
     app.MapGet("/client-runtime/" + name + ".mjs", () => Results.Text(client.Module, "text/javascript"));
     app.MapGet("/client-runtime/" + name + ".d.ts", () => Results.Text(client.Declaration, "text/plain"));
 }

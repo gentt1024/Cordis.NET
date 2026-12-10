@@ -1,3 +1,4 @@
+using Cordis.Scoping;
 using Xunit;
 
 namespace Cordis.Composition.Tests;

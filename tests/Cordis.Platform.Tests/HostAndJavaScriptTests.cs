@@ -1,5 +1,5 @@
+using Cordis.Loading;
 using Cordis.Hosting;
-using Cordis.Composition;
 using Cordis.JavaScript;
 using Jint.Runtime;
 using Microsoft.Extensions.DependencyInjection;

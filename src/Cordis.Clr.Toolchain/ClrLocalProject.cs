@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 /// <summary>One local source project selected by its manifest and standard MSBuild properties.</summary>
 public sealed class ClrLocalProject

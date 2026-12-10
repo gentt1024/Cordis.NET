@@ -339,7 +339,7 @@ internal sealed class NullabilityProjection
             .SelectMany((node, id) => node!.Defaults.Select(pair => (Id: id, Name: pair.Key, Json: pair.Value)))
             .ToArray();
         var code = new StringBuilder(
-            "private static global::Cordis.Composition.TypertInputDefault? " + method + "Defaults => ");
+            "private static global::Cordis.Remote.TypertInputDefault? " + method + "Defaults => ");
         if (values.Length == 0)
             return code.Append("null;\n").ToString();
         code.Append(method).Append("DefaultCore;\nprivate static class ").Append(method).Append("DefaultValues {\n");
@@ -379,11 +379,11 @@ internal sealed class NullabilityProjection
     private string EmitNullability(string method)
     {
         if (nodes.All(node => node!.Properties.Count == 0 && node.Item is null))
-            return "private static global::Cordis.Composition.TypertNullabilityInfo? " + method +
-                "(global::System.ReadOnlySpan<string> path) => path.IsEmpty ? new global::Cordis.Composition.TypertNullabilityInfo(0, " +
+            return "private static global::Cordis.Remote.TypertNullabilityInfo? " + method +
+                "(global::System.ReadOnlySpan<string> path) => path.IsEmpty ? new global::Cordis.Remote.TypertNullabilityInfo(0, " +
                 (nodes[0]!.Nullable is { } value ? value ? "true" : "false" : "null") + ") : null;\n";
         var code = new StringBuilder(
-            "private static global::Cordis.Composition.TypertNullabilityInfo? " + method +
+            "private static global::Cordis.Remote.TypertNullabilityInfo? " + method +
             "(global::System.ReadOnlySpan<string> path) {\nint state = 0;\nfor (int i = 0; i < path.Length; i++) {\nswitch (state) {\n");
         for (var id = 0;id < nodes.Count;id++)
         {
@@ -413,7 +413,7 @@ internal sealed class NullabilityProjection
         }
 
         code.Append(
-            "default: return null;\n}\n}\nreturn new global::Cordis.Composition.TypertNullabilityInfo(state, state switch {\n");
+            "default: return null;\n}\n}\nreturn new global::Cordis.Remote.TypertNullabilityInfo(state, state switch {\n");
         for (var id = 0;id < nodes.Count;id++)
             if (nodes[id]!.Nullable is { } nullable)
                 code.Append(id).Append(" => ").Append(nullable ? "true" : "false").Append(",\n");

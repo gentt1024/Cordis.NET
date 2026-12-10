@@ -1,4 +1,4 @@
-using Cordis.Composition;
+using Cordis.Application;
 
 /// <summary>One launcher commit; plugins borrow only the subscription contract.</summary>
 internal sealed class ApplicationReadiness : IApplicationReady

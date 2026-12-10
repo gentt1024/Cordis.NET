@@ -3,13 +3,13 @@
   <PropertyGroup><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../tools/Cordis.Typert.Generator/Cordis.Typert.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../src/Cordis.AspNetCore/Cordis.AspNetCore.csproj" />
+
     <ProjectReference Include="../../tools/Cordis.Cli/Cordis.Cli.csproj" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio"><PrivateAssets>all</PrivateAssets></PackageReference>
     <ProjectReference Include="../../src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj" />
-    <ProjectReference Include="../../src/Cordis.Extensions/Cordis.Extensions.csproj" />
+
     <ProjectReference Include="../../src/Cordis.Hosting/Cordis.Hosting.csproj" />
     <ProjectReference Include="../../src/Cordis.JavaScript/Cordis.JavaScript.csproj" />
     <ProjectReference Include="../fixtures/Shared/Shared.csproj" />
@@ -28,7 +28,7 @@
       <ProbeV1Fixture Include="../fixtures/ProbeV1/bin/$(Configuration)/net11.0/**/*" />
       <ProbeV2Fixture Include="../fixtures/ProbeV2/bin/$(Configuration)/net11.0/**/*" />
       <CliFixture Include="../../tools/Cordis.Cli/bin/$(Configuration)/net11.0/**/*" />
-      <ClrBuildFixture Include="../../src/Cordis.Clr/buildTransitive/Cordis.NET.Clr.targets;../../tools/Cordis.Clr.Build/bin/$(Configuration)/net11.0/Cordis.Clr.Build.*" />
+      <ClrBuildFixture Include="../../tools/Cordis.Clr.Build/build/Cordis.NET.Clr.Build.targets;../../tools/Cordis.Clr.Build/bin/$(Configuration)/net11.0/Cordis.Clr.Build.*" />
     </ItemGroup>
     <Copy SourceFiles="@(V1Fixture)" DestinationFiles="@(V1Fixture->'$(OutDir)fixtures/v1/%(RecursiveDir)%(Filename)%(Extension)')" />
     <Copy SourceFiles="@(V1Fixture)" DestinationFiles="@(V1Fixture->'$(OutDir)fixtures/other-v1/%(RecursiveDir)%(Filename)%(Extension)')" />
@@ -39,4 +39,10 @@
     <Copy SourceFiles="@(CliFixture)" DestinationFiles="@(CliFixture->'$(OutDir)fixtures/cli/%(RecursiveDir)%(Filename)%(Extension)')" />
     <Copy SourceFiles="@(ClrBuildFixture)" DestinationFolder="$(OutDir)fixtures/local-build/" />
   </Target>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cordis.AspNetCore.Management/Cordis.AspNetCore.Management.csproj" />
+    <ProjectReference Include="../../src/Cordis.Remote.Loader/Cordis.Remote.Loader.csproj" />
+    <ProjectReference Include="../../src/Cordis.Services/Cordis.Services.csproj" />
+    <ProjectReference Include="../../src/Cordis.Configuration/Cordis.Configuration.csproj" />
+  </ItemGroup>
 </Project>

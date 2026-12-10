@@ -9,7 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Cordis.Clr/Cordis.Clr.csproj" />
-    <Compile Include="../Cordis.Composition/LocalPath.cs" Link="LocalPath.cs" />
+    <ProjectReference Include="../Cordis.Profiles/Cordis.Profiles.csproj" />
+    <Compile Include="../Cordis.Profiles/LocalPath.cs" Link="LocalPath.cs" />
     <PackageReference Include="NuGet.Protocol" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>

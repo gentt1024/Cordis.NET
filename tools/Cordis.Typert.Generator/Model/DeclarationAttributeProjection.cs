@@ -89,7 +89,7 @@ internal static class DeclarationAttributeProjection
     private static DeclarationAttribute Checked(DeclarationAttribute attribute)
     {
         var assembly = attribute.Name.StartsWith(JsonPrefix, StringComparison.Ordinal) ? "System.Text.Json" :
-            attribute.Name.StartsWith("Cordis.Composition.Remote", StringComparison.Ordinal) ? "Cordis.Composition" :
+            attribute.Name.StartsWith("Cordis.Remote.Remote", StringComparison.Ordinal) ? "Cordis.Remote.Abstractions" :
             null;
         if (assembly is not null && (attribute.Type.Kind != "named" ||
                 !attribute.Type.Name.StartsWith(assembly + ",", StringComparison.Ordinal) ||

@@ -11,13 +11,23 @@
   </Folder>
   <Folder Name="/Libraries/">
     <Project Path="src/Cordis.AspNetCore/Cordis.AspNetCore.csproj" />
+    <Project Path="src/Cordis.AspNetCore.Management/Cordis.AspNetCore.Management.csproj" />
+    <Project Path="src/Cordis.ClientModules/Cordis.ClientModules.csproj" />
     <Project Path="src/Cordis.Clr/Cordis.Clr.csproj" />
+    <Project Path="src/Cordis.Clr.Abstractions/Cordis.Clr.Abstractions.csproj" />
     <Project Path="src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj" />
-    <Project Path="src/Cordis.Composition/Cordis.Composition.csproj" />
+    <Project Path="src/Cordis.Configuration/Cordis.Configuration.csproj" />
     <Project Path="src/Cordis.Core/Cordis.Core.csproj" />
-    <Project Path="src/Cordis.Extensions/Cordis.Extensions.csproj" />
     <Project Path="src/Cordis.Hosting/Cordis.Hosting.csproj" />
     <Project Path="src/Cordis.JavaScript/Cordis.JavaScript.csproj" />
+    <Project Path="src/Cordis.Loader/Cordis.Loader.csproj" />
+    <Project Path="src/Cordis.Management/Cordis.Management.csproj" />
+    <Project Path="src/Cordis.Profiles/Cordis.Profiles.csproj" />
+    <Project Path="src/Cordis.Remote/Cordis.Remote.csproj" />
+    <Project Path="src/Cordis.Remote.Abstractions/Cordis.Remote.Abstractions.csproj" />
+    <Project Path="src/Cordis.Remote.Loader/Cordis.Remote.Loader.csproj" />
+    <Project Path="src/Cordis.Scope/Cordis.Scope.csproj" />
+    <Project Path="src/Cordis.Services/Cordis.Services.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/Cordis.Composition.Tests/Cordis.Composition.Tests.csproj" />
@@ -40,6 +50,7 @@
     <Project Path="tests/fixtures/Shared/Shared.csproj" />
   </Folder>
   <Folder Name="/Tools/">
+    <Project Path="tools/Cordis.Typert.Build/Cordis.Typert.Build.csproj" />
     <Project Path="tools/Cordis.ClientAssets/Cordis.ClientAssets.csproj" />
     <Project Path="tools/Cordis.Clr.Build/Cordis.Clr.Build.csproj" />
     <Project Path="tools/Cordis.Typert.Compiler/Cordis.Typert.Compiler.csproj" />

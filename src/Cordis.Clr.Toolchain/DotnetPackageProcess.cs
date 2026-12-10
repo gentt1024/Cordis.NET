@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using System.Text;
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 internal static class DotnetPackageProcess
 {

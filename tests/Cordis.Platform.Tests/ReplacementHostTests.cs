@@ -1,6 +1,6 @@
+using Cordis.Loading;
 using System.Net;
 using Cordis.Clr;
-using Cordis.Composition;
 using Cordis.Fixtures;
 using Cordis.Hosting;
 using Microsoft.AspNetCore.Builder;

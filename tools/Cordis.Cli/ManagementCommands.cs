@@ -1,9 +1,11 @@
+using Cordis.Application;
+using Cordis.Loading;
+using Cordis.Remote;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using SettingsClient = Cordis.Cli.Settings.SettingsClient;
 using SettingsClientJson = Cordis.Cli.Settings.SettingsClientJson;
-using Cordis.Composition;
 using PluginManagerClient = Cordis.Cli.Management.PluginManagerClient;
 using PluginManagerClientJson = Cordis.Cli.Management.PluginManagerClientJson;
 using ManagerRequest = Cordis.Cli.Management.PackageRequest;

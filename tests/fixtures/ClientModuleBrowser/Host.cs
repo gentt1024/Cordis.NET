@@ -1,6 +1,6 @@
+using Cordis.Remote;
 using Cordis;
 using Cordis.AspNetCore;
-using Cordis.Composition;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;

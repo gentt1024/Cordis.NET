@@ -1,5 +1,5 @@
+using Cordis.Remote;
 using System.Text.Json;
-using Cordis.Composition;
 using IndependentDeclarations.RemoteReference;
 
 if (JsonSerializer.IsReflectionEnabledByDefault)

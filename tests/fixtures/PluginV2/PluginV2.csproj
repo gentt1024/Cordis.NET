@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><AssemblyName>VersionedPlugin</AssemblyName><IsPackable>false</IsPackable><DefineConstants>$(DefineConstants);VERSION_TWO</DefineConstants></PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../src/Cordis.Clr/Cordis.Clr.csproj" />
     <ProjectReference Include="../Shared/Shared.csproj" />
     <ProjectReference Include="../Dependency/Dependency.csproj" />
     <Compile Include="../PluginEntry.cs" Link="PluginEntry.cs" />
     <None Include="../resource.txt" Link="assets/resource.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Cordis.Clr.Abstractions/Cordis.Clr.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/Cordis.Configuration/Cordis.Configuration.csproj" />
+    <ProjectReference Include="../../../src/Cordis.Remote.Abstractions/Cordis.Remote.Abstractions.csproj" />
   </ItemGroup>
 </Project>

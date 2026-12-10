@@ -1,3 +1,9 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Loading;
+using Cordis.Remote;
+using Cordis.Remote.Loader;
+using Cordis.Scoping;
 using System.Reflection;
 using System.Diagnostics;
 using System.Runtime.Loader;
@@ -5,8 +11,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
-using Cordis.Extensions;
 using Cordis.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -17,7 +21,7 @@ using Microsoft.Extensions.Logging;
 
 var bundle = Path.GetFullPath(args[0]);
 var shadow = Path.Combine(Path.GetTempPath(), "cordis-multi-entry-shadow-" + Guid.NewGuid().ToString("N"));
-await using var resolver = new ClrModuleResolver(shadow);
+await using var resolver = new ClrModuleResolver(shadow, CordisRemote.SharedContracts);
 resolver.Register("first-module", new(bundle, "IndependentMultiEntry.dll", "IndependentMultiEntry.First"));
 resolver.Register("second-module", new(bundle, "IndependentMultiEntry.dll", "IndependentMultiEntry.Second"));
 resolver.Register("first-alias", new(bundle, "IndependentMultiEntry.dll", "IndependentMultiEntry.First"));
@@ -60,6 +64,12 @@ await root.RunAsync(async context =>
             "Two exports of the same CLR bundle lost their shared assembly/ALC identity.");
     if ((int)context.Get("first.value")! != 7 || (int)context.Get("second.value")! != 11)
         throw new InvalidOperationException("Entries did not retain their separate configurations.");
+    var pluginContext = AssemblyLoadContext.GetLoadContext(first)!;
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        pluginAssemblies = pluginContext.Assemblies.Select(a => a.GetName().Name).Order().ToArray(),
+        defaultAssemblies = AssemblyLoadContext.Default.Assemblies.Select(a => a.GetName().Name).Order().ToArray()
+    }));
     var plugin = await resolver.ResolveAsync("first-module", new Uri("file:///"));
     var alias = await resolver.ResolveAsync("first-alias", new Uri("file:///"));
     if (!ReferenceEquals(plugin.Plugin, alias.Plugin))
@@ -175,7 +185,7 @@ await root.RunAsync(async context =>
 });
 var profile = Directory.CreateTempSubdirectory("cordis-multi-entry-profile-").FullName;
 File.WriteAllText(Path.Combine(profile, "package.json"), "{\"name\":\"host\",\"version\":\"1.0.0\"}");
-await using var installedResolver = new ClrModuleResolver(Path.Combine(profile, "shadows"));
+await using var installedResolver = new ClrModuleResolver(Path.Combine(profile, "shadows"), CordisRemote.SharedContracts);
 using var toolchain = new DotnetPluginToolchain(
     profile,
     installedResolver,
@@ -214,7 +224,7 @@ await installedRoot.RunAsync(async context =>
             Apply = (owner, _) => owner.Provide("unaffected.remote", unaffectedService)
         });
     await unaffectedOwner.WaitAsync();
-    var artifactResolver = new FixtureArtifacts(installedResolver);
+    var artifactResolver = new FixtureArtifacts(new ModuleExportTypertArtifactResolver(installedResolver));
     TypertLoader? artifacts = null;
     var contractPlugin = new Plugin<object?>
     {
@@ -287,7 +297,7 @@ await installedRoot.RunAsync(async context =>
         observed.Clear();
         foreach (var name in candidate.Specifiers)
         {
-            var artifact = candidate.GetContribution(name);
+            var artifact = candidate.GetOrCreateExportFacet(name, ModuleExportTypertArtifactResolver.ExtractContribution);
             if (artifact is null)
             {
                 if (!name.EndsWith("/native", StringComparison.Ordinal))
@@ -323,7 +333,7 @@ await installedRoot.RunAsync(async context =>
     var clientDirectory = Directory.CreateDirectory(Path.Combine(profile, "clients")).FullName;
     foreach (var name in new[] { "first", "second" })
     {
-        var client = TypertArtifacts.GenerateClient(registry.GetPackage("multi-entry." + name)!);
+        var client = TypertClientGenerator.GenerateClient(registry.GetPackage("multi-entry." + name)!);
         await File.WriteAllTextAsync(Path.Combine(clientDirectory, "cordis-remote.mjs"), TypertClientRuntime.Module);
         await File.WriteAllTextAsync(
             Path.Combine(clientDirectory, "cordis-remote.d.mts"),
@@ -438,7 +448,7 @@ await installedRoot.RunAsync(async context =>
             foreach (var (name, artifact) in observed)
                 if (!ReferenceEquals(
                         artifact,
-                        await ((ITypertArtifactResolver)installedResolver).ResolveAsync(name, new Uri("file:///"))))
+                        await new ModuleExportTypertArtifactResolver(installedResolver).ResolveAsync(name, new Uri("file:///"))))
                     throw new InvalidOperationException(
                         "Commit replaced the candidate contribution read during admission.");
             await artifacts!.ResumeAsync(affectedRequests);

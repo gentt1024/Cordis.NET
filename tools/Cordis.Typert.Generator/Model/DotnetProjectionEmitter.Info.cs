@@ -7,18 +7,18 @@ internal sealed partial class DotnetProjectionEmitter
         output
             .AppendLine("    /// <summary>Reusable metadata for this declaration's assembly package.</summary>")
             .AppendLine(
-                "    public static global::Cordis.Composition.TypertRemoteInfo Info { get; } = CreateInfo(" +
+                "    public static global::Cordis.Remote.TypertRemoteInfo Info { get; } = CreateInfo(" +
                 Literal(model!.Compilation.AssemblyName) + ");")
             .AppendLine("    /// <summary>Creates metadata for an explicitly selected package identity.</summary>")
             .AppendLine(
-                "    public static global::Cordis.Composition.TypertRemoteInfo CreateInfo(string package) => new(package, [");
+                "    public static global::Cordis.Remote.TypertRemoteInfo CreateInfo(string package) => new(package, [");
         foreach (var method in service.Methods)
         {
             var parameters = method
                 .Parameters.Where(parameter => method.Context is null || parameter.Wire != method.ContextWire)
                 .ToArray();
             output
-                .Append("        new global::Cordis.Composition.TypertInvocationDescriptor(package + ")
+                .Append("        new global::Cordis.Remote.TypertInvocationDescriptor(package + ")
                 .Append(Literal("#" + service.Namespace + "/" + method.Name))
                 .Append(", ")
                 .Append(Literal(service.Key))
@@ -32,7 +32,7 @@ internal sealed partial class DotnetProjectionEmitter
                 var disallowNull = parameter.Attributes.Any(attribute =>
                     attribute.Name == "System.Diagnostics.CodeAnalysis.DisallowNullAttribute");
                 output
-                    .Append("new global::Cordis.Composition.TypertInvocationParameter(")
+                    .Append("new global::Cordis.Remote.TypertInvocationParameter(")
                     .Append(Literal(parameter.Name))
                     .Append(", ")
                     .Append(Literal(parameter.Wire))
@@ -63,7 +63,7 @@ internal sealed partial class DotnetProjectionEmitter
                 output.Append(", ResultDescription = ").Append(Literal(resultDescription));
             if (method.Context is { } context)
                 output
-                    .Append(", Invocation = new global::Cordis.Composition.TypertContextInvocation(")
+                    .Append(", Invocation = new global::Cordis.Remote.TypertContextInvocation(")
                     .Append(Literal(context))
                     .Append(", ")
                     .Append(Literal(method.ContextWire))
@@ -72,7 +72,7 @@ internal sealed partial class DotnetProjectionEmitter
                     .Append(')');
             if (method.Scope is { } scope)
                 output
-                    .Append(", Scope = new global::Cordis.Composition.TypertScopeProjection(")
+                    .Append(", Scope = new global::Cordis.Remote.TypertScopeProjection(")
                     .Append(Literal(scope.Context))
                     .Append(", ")
                     .Append(Literal(scope.Wire))
@@ -81,7 +81,7 @@ internal sealed partial class DotnetProjectionEmitter
             {
                 var codec = Codec(uplink.Type);
                 if (uplink.Optional)
-                    codec = "global::Cordis.Composition.TypertCodec.CreateOptional<" + TypeName(uplink.Type) + ">(" +
+                    codec = "global::Cordis.Remote.TypertCodec.CreateOptional<" + TypeName(uplink.Type) + ">(" +
                         codec + ")";
                 output.Append(", Uplink = ").Append(codec);
             }
@@ -92,7 +92,7 @@ internal sealed partial class DotnetProjectionEmitter
         output
             .AppendLine("    ]);")
             .AppendLine(
-                "    object global::Cordis.Composition.ITypertNamedRemote.Invoke(string endpoint, global::System.Collections.Generic.IReadOnlyDictionary<string, object?> arguments, CancellationToken cancellationToken)")
+                "    object global::Cordis.Remote.ITypertNamedRemote.Invoke(string endpoint, global::System.Collections.Generic.IReadOnlyDictionary<string, object?> arguments, CancellationToken cancellationToken)")
             .AppendLine("    {")
             .AppendLine("        global::System.ArgumentNullException.ThrowIfNull(arguments);")
             .AppendLine("        return endpoint switch")

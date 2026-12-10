@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 // The profile lock can be released by a crashed host before its SDK process exits.
 // This is a single run record, not a durable task/result store. An ambiguous record blocks takeover.

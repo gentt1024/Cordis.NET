@@ -1,3 +1,8 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Configuration;
+using Cordis.Loading;
+using Cordis.Management;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
@@ -9,8 +14,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Cordis.AspNetCore;
 using Cordis.Clr;
-using Cordis.Composition;
-using Cordis.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,15 +71,16 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
         var author = Directory.CreateDirectory(Path.Combine(directory, "author")).FullName;
         var feed = Directory.CreateDirectory(Path.Combine(directory, "feed")).FullName;
 
-        string Reference(Type type) =>
-            $"<Reference Include=\"{type.Assembly.GetName().Name}\"><HintPath>{SecurityElement.Escape(type.Assembly.Location)}</HintPath><Private>false</Private></Reference>";
+        string Reference(Type type, bool copyLocal = false) =>
+            $"<Reference Include=\"{type.Assembly.GetName().Name}\"><HintPath>{SecurityElement.Escape(type.Assembly.Location)}</HintPath><Private>{copyLocal}</Private></Reference>";
 
         await File.WriteAllTextAsync(
             Path.Combine(author, "IndependentPlugin.csproj"),
             $$"""
               <Project Sdk="Microsoft.NET.Sdk">
                 <PropertyGroup><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PackageId>IndependentPlugin</PackageId><Version>1.0.0</Version></PropertyGroup>
-                <ItemGroup>{{Reference(typeof(IPlugin))}}{{Reference(typeof(IClrPluginModule))}}{{Reference(typeof(ConfigObject<>))}}
+                <ItemGroup>{{Reference(typeof(IPlugin))}}{{Reference(typeof(IClrPluginModule))}}{{Reference(typeof(ConfigObject<>), copyLocal: true)}}
+                  <None Include="{{SecurityElement.Escape(typeof(ConfigObject<>).Assembly.Location)}}" Pack="true" PackagePath="lib/net11.0/" />
                   <None Include="cordis.plugin.json" Pack="true" PackagePath="/" />
                 </ItemGroup>
               </Project>
@@ -86,7 +90,7 @@ public sealed partial class PackageManagementTests(PackageManagementTests.Indepe
             """
             using Cordis;
             using Cordis.Clr;
-            using Cordis.Composition;
+            using Cordis.Configuration;
             public sealed class Entry : IClrPluginModule
             {
                 public IPlugin CreatePlugin() => new Plugin<int>

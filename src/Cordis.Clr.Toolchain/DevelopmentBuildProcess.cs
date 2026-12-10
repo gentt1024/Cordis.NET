@@ -1,7 +1,7 @@
 using System.Text;
 using System.Threading.Channels;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 /// <summary>One complete output line from an explicitly requested development compiler.</summary>
 public sealed record DevelopmentBuildLine(string Text, bool StandardError);

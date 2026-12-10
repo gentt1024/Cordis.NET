@@ -1,5 +1,5 @@
+using Cordis.Remote;
 using System.Text.Json;
-using Cordis.Composition;
 
 namespace IndependentRemote;
 
@@ -25,7 +25,7 @@ public static class TupleContract
     public static IReadOnlyDictionary<string, TypertClientArtifact> ClientContracts(TypertContribution contribution) =>
         Variants.ToDictionary(
             pair => pair.Key,
-            pair => TypertArtifacts.GenerateClient(Replace(contribution, pair.Key, pair.Value)));
+            pair => TypertClientGenerator.GenerateClient(Replace(contribution, pair.Key, pair.Value)));
 
     public static void Verify(TypertContribution contribution)
     {
@@ -45,7 +45,7 @@ public static class TupleContract
         {
             try
             {
-                TypertArtifacts.GenerateClient(Replace(contribution, "unsupported", schema));
+                TypertClientGenerator.GenerateClient(Replace(contribution, "unsupported", schema));
             }
             catch (NotSupportedException)
             {

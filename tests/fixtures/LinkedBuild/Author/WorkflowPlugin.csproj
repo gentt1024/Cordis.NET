@@ -5,7 +5,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Cordis.NET.Clr" Version="[$(CordisTestVersion)]" />
+    <PackageReference Include="Cordis.NET.Clr.Abstractions" Version="[$(CordisTestVersion)]" />
+    <PackageReference Include="Cordis.NET.Clr.Build" Version="[$(CordisTestVersion)]" PrivateAssets="all" />
   </ItemGroup>
   <!-- The package owns publication. These two probe timestamps bound the atomic move. -->
   <Target Name="BeforeCompleteProbe" BeforeTargets="CordisCompleteLocalOutput">

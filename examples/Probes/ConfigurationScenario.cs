@@ -1,5 +1,6 @@
+using Cordis.Configuration;
+using Cordis.Loading;
 using Cordis;
-using Cordis.Composition;
 
 namespace Cordis.Example.Probes;
 

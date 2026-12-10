@@ -1,6 +1,6 @@
+using Cordis.Remote;
 using System.Text.Json.Serialization;
 using System.Diagnostics.CodeAnalysis;
-using Cordis.Composition;
 
 namespace Cordis.Platform.Tests.EventAlpha
 {

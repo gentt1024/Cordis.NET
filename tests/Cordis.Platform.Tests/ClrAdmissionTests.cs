@@ -1,27 +1,62 @@
 using Cordis.Clr;
-using Cordis.Composition;
+using Cordis.Remote;
+using Cordis.Remote.Loader;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace Cordis.Platform.Tests;
 
+[Collection("Collectible CLR")]
 public sealed class ClrAdmissionTests
 {
     [Theory]
-    [InlineData("AdmissionEntry", false, false)]
-    [InlineData("AdmissionFailureEntry", false, false)]
-    [InlineData("AdmissionSchemaFailureEntry", false, false)]
-    [InlineData("AdmissionEntry", true, false)]
-    [InlineData("AdmissionEntry", false, true)]
+    [InlineData("AdmissionEntry", false, false, false)]
+    [InlineData("AdmissionFailureEntry", false, false, false)]
+    [InlineData("AdmissionSchemaFailureEntry", false, false, false)]
+    [InlineData("AdmissionEntry", true, false, false)]
+    [InlineData("AdmissionEntry", false, true, false)]
+    [InlineData("AdmissionEntry", true, false, true)]
     public async Task Admission_precedes_switching_and_caches_the_actual_candidate(
         string entry,
         bool accept,
-        bool cancel)
+        bool cancel,
+        bool failSwitch)
+    {
+        await using var resolver = new ClrModuleResolver(CordisRemote.SharedContracts);
+        try
+        {
+            await ReplaceAndRelease(resolver, entry, accept, cancel, failSwitch);
+            await AssertRetired(Assert.Single(resolver.Unloads));
+        }
+        finally
+        {
+            await resolver.DisposeAsync();
+            foreach (var observation in resolver.Unloads)
+                await AssertRetired(observation);
+        }
+    }
+
+    private static async Task AssertRetired(ClrUnloadObservation observation)
+    {
+        for (var attempt = 0;attempt < 12 && !observation.IsCollected;attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            await Task.Yield();
+        }
+        Assert.True(observation.IsCollected);
+        Assert.True(observation.TryDeleteShadow());
+        Assert.True(observation.ShadowDeleted);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task ReplaceAndRelease(ClrModuleResolver resolver, string entry, bool accept, bool cancel, bool failSwitch)
     {
         await using var root = new Context();
-        await using var resolver = new ClrModuleResolver();
         using var cancellation = new CancellationTokenSource();
         var uri = new Uri("file:///");
-        var artifacts = (ITypertArtifactResolver)resolver;
+        var artifacts = new ModuleExportTypertArtifactResolver(resolver);
         var oldDefinition = Definition("v1", "AdmissionEntry");
         resolver.Register("one", oldDefinition);
         resolver.Register("alias", oldDefinition);
@@ -55,7 +90,9 @@ public sealed class ClrAdmissionTests
                 async pairs =>
                 {
                     switched = true;
-                    Assert.Throws<ObjectDisposedException>(() => escaped!.GetContribution("one"));
+                    Assert.Throws<ObjectDisposedException>(() => escaped!.GetOrCreateExportFacet("one", ModuleExportTypertArtifactResolver.ExtractContribution));
+                    if (failSwitch)
+                        throw rejection;
                     await oldRegistration.DisposeAsync();
                     await active!.DisposeAsync();
                     await root.RunAsync(async context =>
@@ -74,14 +111,18 @@ public sealed class ClrAdmissionTests
                     Assert.Same(other, await resolver.ResolveAsync("other", uri));
                     Assert.Equal(oldIdentity, root.Get<string>("candidate-identity"));
                     Assert.NotNull(registry.GetPackage(previous!.Package));
-                    Assert.Null(candidate.GetContribution("inactive"));
+                    Assert.Null(candidate.GetOrCreateExportFacet("inactive", ModuleExportTypertArtifactResolver.ExtractContribution));
                     await Assert.ThrowsAsync<InvalidOperationException>(() => resolver.DisposeAsync().AsTask());
                     await Assert.ThrowsAsync<InvalidOperationException>(() =>
                         resolver
                             .ReplaceAsync("one", Definition("v2", entry), _ => ValueTask.CompletedTask)
                             .AsTask());
-                    read = candidate.GetContribution("one");
-                    Assert.Same(read, candidate.GetContribution("alias"));
+                    var absentCalls = 0;
+                    Assert.Null(candidate.GetOrCreateExportFacet<string>("one", _ => { absentCalls++; return null; }));
+                    Assert.Null(candidate.GetOrCreateExportFacet<string>("alias", _ => throw new InvalidOperationException()));
+                    Assert.Equal(1, absentCalls);
+                    read = candidate.GetOrCreateExportFacet("one", ModuleExportTypertArtifactResolver.ExtractContribution);
+                    Assert.Same(read, candidate.GetOrCreateExportFacet("alias", ModuleExportTypertArtifactResolver.ExtractContribution));
                     foreach (var schema in read!.Schemas)
                         _ = schema.Create();
                     if (cancel)
@@ -91,9 +132,9 @@ public sealed class ClrAdmissionTests
                 },
                 cancellation.Token));
             Assert.NotNull(escaped);
-            Assert.Throws<ObjectDisposedException>(() => escaped.GetContribution("one"));
+            Assert.Throws<ObjectDisposedException>(() => escaped.GetOrCreateExportFacet("one", ModuleExportTypertArtifactResolver.ExtractContribution));
             Assert.Same(other, await resolver.ResolveAsync("other", uri));
-            if (accept)
+            if (accept && !failSwitch)
             {
                 Assert.Null(failure);
                 Assert.True(switched);
@@ -103,7 +144,7 @@ public sealed class ClrAdmissionTests
             }
             else
             {
-                Assert.False(switched);
+                Assert.Equal(failSwitch, switched);
                 if (cancel)
                     Assert.IsAssignableFrom<OperationCanceledException>(failure);
                 else if (entry == "AdmissionEntry")
@@ -114,6 +155,7 @@ public sealed class ClrAdmissionTests
                             ? "Candidate contribution refused."
                             : "Candidate schema refused.",
                         failure!.Message);
+                Assert.Same(previous, await artifacts.ResolveAsync("one", uri));
                 Assert.Same(old, await resolver.ResolveAsync("one", uri));
                 Assert.Equal(oldIdentity, root.Get<string>("candidate-identity"));
                 Assert.NotNull(registry.GetPackage(previous!.Package));
@@ -129,5 +171,8 @@ public sealed class ClrAdmissionTests
         new(
             Path.Combine(AppContext.BaseDirectory, "fixtures", version),
             "VersionedPlugin.dll",
-            "VersionedPlugin." + entry);
+            "VersionedPlugin." + entry)
+        {
+            LoadMode = ClrModuleLoadMode.ShadowCopy
+        };
 }

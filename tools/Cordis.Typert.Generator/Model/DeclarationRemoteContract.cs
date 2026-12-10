@@ -62,7 +62,7 @@ internal static class DeclarationRemoteContract
 
         var selected = model
             .Roots.Select(id => declarations[id])
-            .Where(type => Attribute(type.Attributes, "Cordis.Composition.RemoteServiceAttribute") is not null)
+            .Where(type => Attribute(type.Attributes, "Cordis.Remote.RemoteServiceAttribute") is not null)
             .Where(type => service is null or "*" || Matches(type, service))
             .OrderBy(type => type.Id, StringComparer.Ordinal)
             .ToArray();
@@ -78,11 +78,11 @@ internal static class DeclarationRemoteContract
         RemoteServiceContract Service(DeclarationType type)
         {
             var diagnostics = new List<NativeDiagnostic>();
-            var marker = Attribute(type.Attributes, "Cordis.Composition.RemoteServiceAttribute")!;
+            var marker = Attribute(type.Attributes, "Cordis.Remote.RemoteServiceAttribute")!;
             var key = String(marker.Arguments.FirstOrDefault()) ?? "";
             var methods = type
                 .Members.Where(member =>
-                    Attribute(member.Attributes, "Cordis.Composition.RemoteMethodAttribute") is not null)
+                    Attribute(member.Attributes, "Cordis.Remote.RemoteMethodAttribute") is not null)
                 .OrderBy(member => member.Location?.Line ?? 0)
                 .ThenBy(member => member.Location?.Column ?? 0)
                 .ThenBy(member => member.Id, StringComparer.Ordinal)
@@ -100,7 +100,7 @@ internal static class DeclarationRemoteContract
 
             RemoteMethodContract Method(DeclarationMember method)
             {
-                var annotation = Attribute(method.Attributes, "Cordis.Composition.RemoteMethodAttribute")!;
+                var annotation = Attribute(method.Attributes, "Cordis.Remote.RemoteMethodAttribute")!;
                 var stream = Boolean(Named(annotation, "Stream"));
                 var cancellation = method.Parameters.LastOrDefault() is { } last && Is(
                     last.Type,
@@ -108,11 +108,11 @@ internal static class DeclarationRemoteContract
                 var parameters = cancellation ? method.Parameters[..^1] : method.Parameters;
                 if (cancellation && Attribute(
                         method.Parameters[^1].Attributes,
-                        "Cordis.Composition.RemoteUplinkAttribute") is not null)
+                        "Cordis.Remote.RemoteUplinkAttribute") is not null)
                     Diagnose("TYPM012", "A CancellationToken cannot be the Remote uplink.", method.Id);
                 var uplinks = parameters
                     .Where(parameter =>
-                        Attribute(parameter.Attributes, "Cordis.Composition.RemoteUplinkAttribute") is not null)
+                        Attribute(parameter.Attributes, "Cordis.Remote.RemoteUplinkAttribute") is not null)
                     .ToArray();
                 RemoteUplinkContract? uplink = null;
                 if (uplinks.Length > 0)
@@ -122,7 +122,7 @@ internal static class DeclarationRemoteContract
                         source.Type.Nullability == "Annotated" ||
                         !Is(source.Type, "System.Collections.Generic.IAsyncEnumerable`1") ||
                         source.Type.Arguments.Length != 1 ||
-                        Attribute(source.Attributes, "Cordis.Composition.RemoteLookupAttribute") is not null)
+                        Attribute(source.Attributes, "Cordis.Remote.RemoteLookupAttribute") is not null)
                         Diagnose(
                             "TYPM012",
                             "Remote uplink requires one non-optional IAsyncEnumerable<T> parameter on a streaming method, without a lookup marker.",
@@ -131,8 +131,8 @@ internal static class DeclarationRemoteContract
                     {
                         var item = source.Type.Arguments[0];
                         var optional = item.Kind == "named" && declarations.TryGetValue(item.Name, out var declared) &&
-                            declared.Assembly.StartsWith("Cordis.Composition,", StringComparison.Ordinal) &&
-                            declared.MetadataName == "Cordis.Composition.RemoteOptional`1" &&
+                            declared.Assembly.StartsWith("Cordis.Remote,", StringComparison.Ordinal) &&
+                            declared.MetadataName == "Cordis.Remote.RemoteOptional`1" &&
                             item.Arguments.Length == 1;
                         uplink = new(source.Name, optional ? item.Arguments[0] : item, optional);
                     }
@@ -159,7 +159,7 @@ internal static class DeclarationRemoteContract
                     Diagnose("TYPM007", "An authored Remote method must have a source implementation body.", method.Id);
                 if (method.Parameters.Any(parameter => parameter.RefKind != "None" || parameter.Params ||
                         parameter.Optional && parameter.Default is null || parameter.Default is not null &&
-                        Attribute(parameter.Attributes, "Cordis.Composition.RemoteLookupAttribute") is not null) ||
+                        Attribute(parameter.Attributes, "Cordis.Remote.RemoteLookupAttribute") is not null) ||
                     parameters.Any(parameter => Is(parameter.Type, "System.Threading.CancellationToken")))
                     Diagnose(
                         "TYPM008",
@@ -175,7 +175,7 @@ internal static class DeclarationRemoteContract
                 var input = parameters
                     .Select(parameter =>
                     {
-                        var lookup = Attribute(parameter.Attributes, "Cordis.Composition.RemoteLookupAttribute");
+                        var lookup = Attribute(parameter.Attributes, "Cordis.Remote.RemoteLookupAttribute");
                         return new RemoteParameterContract(
                             parameter,
                             String(lookup?.Arguments.ElementAtOrDefault(1)) ?? parameter.Name,
@@ -243,7 +243,7 @@ internal static class DeclarationRemoteContract
 
     internal static bool Matches(DeclarationType type, string service) =>
         type.MetadataName.Replace('+', '.') == service ||
-        String(Attribute(type.Attributes, "Cordis.Composition.RemoteServiceAttribute")?.Arguments.FirstOrDefault()) ==
+        String(Attribute(type.Attributes, "Cordis.Remote.RemoteServiceAttribute")?.Arguments.FirstOrDefault()) ==
         service;
 
     internal static bool HasAuthoredMetadata(DeclarationType context) => context.Members.Any(member => member.Source &&

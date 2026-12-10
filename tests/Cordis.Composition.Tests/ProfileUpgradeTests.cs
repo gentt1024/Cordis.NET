@@ -1,4 +1,5 @@
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
 using Xunit;
 
 namespace Cordis.Composition.Tests;
@@ -30,13 +31,13 @@ public sealed class ProfileUpgradeTests : IDisposable
         }
     ];
 
-    private Profile FromBundle(Cordis.Composition.Bundle bundle) =>
+    private Profile FromBundle(Cordis.Application.Bundle bundle) =>
         new("record", directory, [bundle], new("user.yml", []));
 
     [Fact]
     public void BundleRecordPatchReplacementChangesEffectiveCompositionWithoutChangingOriginal()
     {
-        var original = new Cordis.Composition.Bundle("record", directory, "original.yml", Insert("before"));
+        var original = new Cordis.Application.Bundle("record", directory, "original.yml", Insert("before"));
         var changed = original with
         {
             Patches = Insert("after")
@@ -56,7 +57,7 @@ public sealed class ProfileUpgradeTests : IDisposable
     [Fact]
     public void BundleRecordPathReplacementChangesEffectiveSourceWithoutChangingOriginal()
     {
-        var original = new Cordis.Composition.Bundle("record", directory, "original.yml", Insert("before"));
+        var original = new Cordis.Application.Bundle("record", directory, "original.yml", Insert("before"));
         var changed = original with
         {
             PatchPath = "replacement.yml"
@@ -70,7 +71,7 @@ public sealed class ProfileUpgradeTests : IDisposable
     [Fact]
     public void BundleLayerReplacementKeepsLegacyAndMultipleFileViewsConsistent()
     {
-        var original = new Cordis.Composition.Bundle("record", directory, "original.yml", Insert("before"));
+        var original = new Cordis.Application.Bundle("record", directory, "original.yml", Insert("before"));
         var changed = original with
         {
             PatchLayers =
@@ -247,7 +248,7 @@ public sealed class ProfileUpgradeTests : IDisposable
         var basePath = Path.Combine(directory, "base.yml");
         File.WriteAllText(basePath, "[]\n");
         await using var context = new Cordis.Context();
-        Cordis.Composition.Include include = null!;
+        Cordis.Application.Include include = null!;
         await context.RunAsync(async ctx =>
         {
             var resolver = new StaticModuleResolver().Register(

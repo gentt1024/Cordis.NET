@@ -1,4 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../src/Cordis.Composition/Cordis.Composition.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cordis.Management/Cordis.Management.csproj" />
+  </ItemGroup>
 </Project>

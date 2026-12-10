@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 // Spawn into a new group before any author code runs. Suspension keeps the leader
 // available while its recovery record is written; ordinary descendants retain the group.

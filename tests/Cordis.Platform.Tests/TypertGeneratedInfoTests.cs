@@ -1,6 +1,6 @@
+using Cordis.Remote;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Cordis.Composition;
 using Xunit;
 
 namespace Cordis.Platform.Tests;

@@ -1,4 +1,5 @@
-using Cordis.Composition;
+using Cordis.Management;
+using Cordis.Remote;
 
 if (args.Length != 2 || args[0] != "--output")
     throw new ArgumentException("Usage: Cordis.ClientAssets --output <directory>");
@@ -8,14 +9,14 @@ Save("cordis-remote.mjs", TypertClientRuntime.Module);
 Save("cordis-remote.d.mts", TypertClientRuntime.Declaration);
 Write("access-remote", TypertRemoteAccess.Contribution());
 Write("management", PluginManagerTypert.Contribution("Cordis.NET.PluginManager"));
-var events = TypertArtifacts.GenerateEvents(StandardRemoteEvents.Definitions);
+var events = TypertClientGenerator.GenerateEvents(StandardRemoteEvents.Definitions);
 Save("events.mjs", events.Module);
 Save("events.d.ts", events.Declaration);
 Write("settings", SettingsControllerTypert.Contribution("Cordis.NET.Settings"));
 
 void Write(string name, TypertContribution contribution)
 {
-    var artifact = TypertArtifacts.GenerateClient(contribution);
+    var artifact = TypertClientGenerator.GenerateClient(contribution);
     Save(name + ".mjs", artifact.Module);
     Save(name + ".d.ts", artifact.Declaration);
 }

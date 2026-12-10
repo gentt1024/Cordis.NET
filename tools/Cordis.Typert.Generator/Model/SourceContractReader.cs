@@ -28,7 +28,7 @@ internal sealed partial class SourceContractReader
     }
 
     internal static string? ServiceKey(INamedTypeSymbol type) =>
-        Attribute(type, "Cordis.Composition.RemoteServiceAttribute")!.ConstructorArguments[0].Value as string;
+        Attribute(type, "Cordis.Remote.RemoteServiceAttribute")!.ConstructorArguments[0].Value as string;
 
     internal static DeclarationModelDocument ReadModel(
         CSharpCompilation compilation,
@@ -48,7 +48,7 @@ internal sealed partial class SourceContractReader
             .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>())
             .Select(node => compilation.GetSemanticModel(node.SyntaxTree).GetDeclaredSymbol(node))
             .OfType<INamedTypeSymbol>()
-            .Where(type => Attribute(type, "Cordis.Composition.RemoteServiceAttribute") is not null)
+            .Where(type => Attribute(type, "Cordis.Remote.RemoteServiceAttribute") is not null)
             .GroupBy(DeclarationId, StringComparer.Ordinal)
             .Select(group => group.First())
             .Where(type => service == "*" || type.ToDisplayString() == service || ServiceKey(type) == service)
@@ -68,7 +68,7 @@ internal sealed partial class SourceContractReader
                             tree.GetRoot().DescendantNodes().OfType<DelegateDeclarationSyntax>())
                         .Select(node => compilation.GetSemanticModel(node.SyntaxTree).GetDeclaredSymbol(node))
                         .OfType<INamedTypeSymbol>()
-                        .Where(type => Attribute(type, "Cordis.Composition.RemoteEventAttribute") is not null)
+                        .Where(type => Attribute(type, "Cordis.Remote.RemoteEventAttribute") is not null)
                         .Select(MetadataName)),
             true,
             referenceDocumentation);

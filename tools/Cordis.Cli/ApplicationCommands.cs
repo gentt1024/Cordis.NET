@@ -1,8 +1,10 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Management;
+using Cordis.Remote;
 using Cordis;
 using Cordis.AspNetCore;
 using Cordis.Clr;
-using Cordis.Composition;
-using Cordis.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -90,7 +92,7 @@ internal static class ApplicationCommands
             var configuration = Path.Combine(profile, "cordis.yml");
             if (!File.Exists(configuration))
                 await File.WriteAllTextAsync(configuration, "[]\n");
-            await using var resolver = new ClrModuleResolver([typeof(ConfigObject<>).Assembly]);
+            await using var resolver = new ClrModuleResolver([.. CordisRemote.SharedContracts, typeof(IApplicationReady).Assembly]);
             using var toolchain = await DotnetPluginToolchain.OpenForRunAsync(
                 profile,
                 resolver,

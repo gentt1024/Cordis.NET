@@ -1,4 +1,5 @@
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
 using Xunit;
 
 namespace Cordis.Composition.Tests;

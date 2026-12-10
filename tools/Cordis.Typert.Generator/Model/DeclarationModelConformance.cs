@@ -25,8 +25,8 @@ internal static class DeclarationModelConformance
         var selected = model
             .Roots.Select(id => declarations[id])
             .Where(type =>
-                (Attribute(type.Attributes, "Cordis.Composition.RemoteServiceAttribute") ??
-                    Attribute(type.Attributes, "Cordis.Composition.RemoteEventAttribute")) is { } marker &&
+                (Attribute(type.Attributes, "Cordis.Remote.RemoteServiceAttribute") ??
+                    Attribute(type.Attributes, "Cordis.Remote.RemoteEventAttribute")) is { } marker &&
                 (type.MetadataName.Replace('+', '.') == service ||
                     String(marker.Arguments.FirstOrDefault()) == service))
             .ToArray();

@@ -1,3 +1,6 @@
+using Cordis.Loading;
+using Cordis.Remote;
+using Cordis.Scoping;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -22,7 +25,7 @@ public sealed class RemoteEventsGatewayTests
         {
             var projected = 0;
             var codec = TypertCodec.Create(NotificationTestsJson.Default.JsonElement);
-            var definition = TypertRemoteEvents.Waterfall<Context, JsonElement, JsonElement>(
+            var definition = TypertEventListeners.Waterfall<Context, JsonElement, JsonElement>(
                 "selected",
                 codec,
                 codec,
@@ -46,7 +49,7 @@ public sealed class RemoteEventsGatewayTests
             object payload = kind == "different-subject-type"
                 ? (new object(), Json("{}"), CancellationToken.None)
                 : (ctx, Json("{}"), CancellationToken.None);
-            var pending = TypertRemoteEvents.AwaitResult<JsonElement>(
+            var pending = TypertEventListeners.AwaitResult<JsonElement>(
                 ctx.Events.WaterfallWith(
                     receiver,
                     "selected",
@@ -69,7 +72,7 @@ public sealed class RemoteEventsGatewayTests
         {
             var gateway = new TypertGateway(ctx, new TypertRegistry(ctx));
             var codec = TypertCodec.Create(NotificationTestsJson.Default.JsonElement);
-            var definition = TypertRemoteEvents.Waterfall<Context, JsonElement, JsonElement>(
+            var definition = TypertEventListeners.Waterfall<Context, JsonElement, JsonElement>(
                 "selected",
                 codec,
                 codec,
@@ -80,7 +83,7 @@ public sealed class RemoteEventsGatewayTests
                 new("home"));
             pending = Enumerable
                 .Range(0, 3)
-                .Select(_ => TypertRemoteEvents.AwaitResult<JsonElement>(
+                .Select(_ => TypertEventListeners.AwaitResult<JsonElement>(
                     ctx.Events.WaterfallWith(
                         Scope.Target(ctx, ctx),
                         "selected",

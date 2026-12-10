@@ -18,7 +18,7 @@ This version uses DSH `0.2.2-rc.5` / Cordis `4.1.0`; see [migration notes](https
 
 Start with [your first plugin](https://github.com/gentt1024/Cordis.NET/blob/main/docs/getting-started.md). The complete console program registers a plugin, reads its service, prints `41`, and disposes it.
 
-Use `Context.RunAsync` when entering Cordis from application code. `Plugin<T>` defines a plugin; the returned `Fiber` represents its registered instance. [Core concepts](https://github.com/gentt1024/Cordis.NET/blob/main/docs/core-concepts.md) explains service views, dependencies, and effects. Add Composition when configuration should select modules and instances.
+Use `Context.RunAsync` when entering Cordis from application code. `Plugin<T>` defines a plugin; the returned `Fiber` represents its registered instance. [Core concepts](https://github.com/gentt1024/Cordis.NET/blob/main/docs/core-concepts.md) explains service views, dependencies, and effects. Add Cordis.NET.Loader for in-memory module selection or Cordis.NET.Profiles for file-backed composition.
 
 ## Log levels and retention
 

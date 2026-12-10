@@ -7,7 +7,9 @@
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll" Private="false" />
     <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
     <Compile Include="../Cordis.Typert.Generator/Model/**/*.cs" Link="Model/%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="../../src/Cordis.Composition/Generation/*.cs" Link="Generation/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../../src/Cordis.Composition/Client/cordis-remote.mjs;../../src/Cordis.Composition/Client/cordis-remote.d.mts" LogicalName="Cordis.Typert.Compiler.%(Filename)%(Extension)" />
+    <Compile Include="../../src/Cordis.Remote/Generation/*.cs" Link="Generation/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Cordis.Remote.Abstractions/ToolSchemaProjection.cs" Link="Model/ToolSchemaProjection.cs" />
+    <Compile Include="../../src/Cordis.Remote.Abstractions/WireMetadata.cs" Link="Model/WireMetadata.cs" />
+    <EmbeddedResource Include="../../src/Cordis.Remote/Client/cordis-remote.mjs;../../src/Cordis.Remote/Client/cordis-remote.d.mts" LogicalName="Cordis.Typert.Compiler.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

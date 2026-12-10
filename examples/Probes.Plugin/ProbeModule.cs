@@ -1,6 +1,6 @@
+using Cordis.Configuration;
 using System.Text.Json.Serialization;
 using Cordis;
-using Cordis.Composition;
 
 namespace Cordis.Example.Probes;
 
@@ -29,9 +29,6 @@ public static class ProbeModule
                 ctx.Provide(ProbeContract.Formatter, new ProbeFormatter(options.Prefix));
             },
         };
-
-    public static List<EntryOptions> ReadPatch() =>
-        PatchResources.Read(typeof(ProbeModule).Assembly, "Probes.cordis.patch.yml");
 
     private sealed class ProbeFormatter(string prefix) : IProbeFormatter
     {

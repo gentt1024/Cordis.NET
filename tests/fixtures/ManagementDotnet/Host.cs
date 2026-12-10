@@ -1,3 +1,7 @@
+using Cordis.Application;
+using Cordis.Loading;
+using Cordis.Management;
+using Cordis.Remote;
 using System.Net.WebSockets;
 using System.Text;
 using System.Collections.Concurrent;
@@ -6,8 +10,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cordis;
 using Cordis.AspNetCore;
-using Cordis.Composition;
-using Cordis.Extensions;
 using Cordis.Platform.Tests;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -135,7 +137,7 @@ builder.Logging.ClearProviders();
 await using var server = builder.Build();
 server.MapGet("/client-runtime/cordis-remote.mjs", () => Results.Text(TypertClientRuntime.Module, "text/javascript"));
 server.MapGet("/client-runtime/cordis-remote.d.mts", () => Results.Text(TypertClientRuntime.Declaration, "text/plain"));
-var eventArtifact = TypertArtifacts.GenerateEvents(selectedEvents);
+var eventArtifact = TypertClientGenerator.GenerateEvents(selectedEvents);
 server.MapGet("/client-runtime/events.mjs", () => Results.Text(eventArtifact.Module, "text/javascript"));
 server.MapGet("/client-runtime/events.d.ts", () => Results.Text(eventArtifact.Declaration, "text/plain"));
 TypertHostConnection remoteConnection = null!;
@@ -256,7 +258,7 @@ foreach (var pair in new[]
              (Name: "management", Contract: managerContracts), (Name: "settings", Contract: settingsContracts)
          })
 {
-    var artifact = TypertArtifacts.GenerateClient(pair.Contract);
+    var artifact = TypertClientGenerator.GenerateClient(pair.Contract);
     server.MapGet("/client-runtime/" + pair.Name + ".mjs", () => Results.Text(artifact.Module, "text/javascript"));
     server.MapGet("/client-runtime/" + pair.Name + ".d.ts", () => Results.Text(artifact.Declaration, "text/plain"));
 }

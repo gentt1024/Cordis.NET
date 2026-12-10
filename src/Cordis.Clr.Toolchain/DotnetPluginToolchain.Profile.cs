@@ -1,6 +1,7 @@
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
 
-namespace Cordis.Clr;
+namespace Cordis.Clr.Toolchain;
 
 public sealed partial class DotnetPluginToolchain
 {

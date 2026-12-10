@@ -1,5 +1,5 @@
+using Cordis.Remote;
 using System.Text.Json.Serialization;
-using Cordis.Composition;
 using IndependentDeclarations.External;
 
 namespace IndependentDeclarations;
