@@ -83,19 +83,21 @@ def main():
         return directory, path
 
     try:
+        # TupleContract also exercises JavaScript client projection from a live contribution.
         author, author_project = project("Author", "<PackageId>IndependentRemote</PackageId><Version>1.0.0-alpha</Version>",
-            f'<PackageReference Include="Cordis.NET.Composition" Version="{version}"/>')
+            f'<PackageReference Include="Cordis.NET.Remote" Version="{version}"/>'
+            f'<PackageReference Include="Cordis.NET.Typert.Build" PrivateAssets="all" Version="{version}"/>')
         shutil.copyfile(root / "tests/fixtures/TypertConsumer/Author.cs", author / "Author.cs")
         shutil.copyfile(root / "tests/fixtures/TypertConsumer/TupleContract.cs", author / "TupleContract.cs")
         run("author-pack", [options.dotnet, "pack", author_project, "-c", "Release", "-o", author_feed])
         # A compiler failure guards the source contract, using the shipped analyzer.
-        (author / "Invalid.cs").write_text('using Cordis.Composition;\n'
+        (author / "Invalid.cs").write_text('using Cordis.Remote;\n'
             '[RemoteService("invalid", typeof(IndependentRemote.RemoteJson))] public partial class Invalid { [RemoteMethod] public int Call() => 1; }\n', encoding="utf-8")
         rejected = run("invalid-author-rejected", [options.dotnet, "build", author_project, "-c", "Release"], expected=1)
         assert b"CORDISREMOTE001" in rejected, "Invalid source failed for an unrelated reason"
         (author / "Invalid.cs").unlink()
         consumer, consumer_project = project("Consumer", "<OutputType>Exe</OutputType>",
-            f'<PackageReference Include="IndependentRemote" Version="1.0.0-alpha"/><PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/>'
+            f'<PackageReference Include="IndependentRemote" Version="1.0.0-alpha"/><PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/><PackageReference Include="Cordis.NET.Remote.Loader" Version="{version}"/>'
             '<FrameworkReference Include="Microsoft.AspNetCore.App"/>')
         shutil.copyfile(root / "tests/fixtures/TypertConsumer/Consumer.cs", consumer / "Program.cs")
         shutil.copyfile(root / "tests/fixtures/TypertConsumer/LifetimeCases.cs", consumer / "LifetimeCases.cs")

@@ -1,5 +1,6 @@
 using Cordis.Application;
 using Cordis.Remote;
+
 namespace Cordis.Management;
 
 /// <summary>Committed PluginManager inventory change.</summary>

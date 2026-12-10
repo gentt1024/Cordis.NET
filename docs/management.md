@@ -83,7 +83,7 @@ stream failure. Await client and Connection disposal; a client borrows its Conne
 Browser WebSocket authentication follows the application's admission policy, supplied through
 the Connection socket factory when needed; fetch headers do not authenticate a browser socket.
 Composition ships the selected service model at
-`cordis/typert/Cordis.Composition.cordis.model.json`; the existing `emit-dotnet` command and
+`cordis/typert/Cordis.Management.cordis.model.json`; the existing `emit-dotnet` command and
 `CordisTypertClientModel` build property consume that model without loading a provider.
 
 ## Notification ownership

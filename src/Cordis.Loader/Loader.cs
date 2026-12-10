@@ -435,6 +435,7 @@ public sealed class EntryGroup(Context context, EntryTree tree, Entry? owner = n
 public sealed class Entry
 {
     private const string MetadataKey = "cordis.entry";
+
     /// <summary>Return the Loader entry carried by this Context, if any.</summary>
     public static Entry? FromContext(Context context) =>
         context.Metadata.TryGetValue(MetadataKey, out var value) ? value as Entry : null;

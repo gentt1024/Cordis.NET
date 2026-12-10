@@ -2,17 +2,17 @@
 
 English | [中文](remote-authoring.zh.md)
 
-Add `Cordis.NET.Composition` to the Service project and `Cordis.NET.AspNetCore` to an HTTP/WebSocket Host. Supply explicit `System.Text.Json` metadata, provide the real service in a Cordis Context, and register its generated contribution. Declaration alone does not start or expose a provider.
+Add `Cordis.NET.Remote.Abstractions` to the Service project and `Cordis.NET.AspNetCore` to an HTTP/WebSocket Host. Supply explicit `System.Text.Json` metadata, provide the real service in a Cordis Context, and register its generated contribution. Declaration alone does not start or expose a provider.
 
 For generating provider-independent DTOs and clients from saved declaration models, see [Typert models and independent clients](typert-models.md). For forwarding typed events to Remote listeners, see [Remote events](remote-events.md).
 
 ## Declare and generate native Remote contracts
 
-`Cordis.NET.Composition` carries its Roslyn analyzer in the NuGet analyzer directory. Declare a public, top-level, non-generic `partial` class with `[RemoteService]` and explicit `[RemoteMethod]` attributes, paired with a source-generated `JsonSerializerContext` for boundary types. This example follows the [independent Remote author](../tests/fixtures/TypertConsumer/Author.cs):
+`Cordis.NET.Typert.Build` carries its Roslyn analyzer in the NuGet analyzer directory. Declare a public, top-level, non-generic `partial` class with `[RemoteService]` and explicit `[RemoteMethod]` attributes, paired with a source-generated `JsonSerializerContext` for boundary types. This example follows the [independent Remote author](../tests/fixtures/TypertConsumer/Author.cs):
 
 ```csharp
 using System.Text.Json.Serialization;
-using Cordis.Composition;
+using Cordis.Remote;
 
 public sealed record EchoRequest(string Text, int Count);
 public sealed record EchoReply(string Text, int Count);

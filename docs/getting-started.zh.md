@@ -65,7 +65,7 @@ dotnet run --project MyApp
 |---|---|
 | 理解依赖、服务可见性和插件清理 | [核心概念](core-concepts.zh.md)。 |
 | 编写进程内服务、强类型事件与应用启动 | [编写进程内插件与应用](plugin-authoring.zh.md)。 |
-| 按配置加载静态模块并更新它们 | 添加相同版本的 `Cordis.NET.Composition`，参考 [Composition 示例](../examples/Composition/Program.cs)。 |
+| 按配置加载静态模块并更新它们 | 添加相同版本的 `Cordis.NET.Profiles`，参考 [Composition 示例](../examples/Composition/Program.cs)。 |
 | 向 .NET 或 Web 客户端提供选定服务 | [编写与暴露 Remote 服务](remote-authoring.zh.md)。 |
 | 生成不依赖提供者程序集的 .NET 或 Web 客户端 | [Typert 声明模型与独立客户端](typert-models.zh.md)，以及[后端支持范围](development.zh.md#生成后端支持范围)。 |
 | 安装独立部署的 CLR 插件 | [托管插件](../examples/ManagedPlugin/README.zh.md)、[托管应用](../examples/ManagedApplication/README.zh.md)和 [CLR 制品流程](clr-artifacts.zh.md)。 |

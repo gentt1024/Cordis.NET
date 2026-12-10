@@ -7,7 +7,6 @@ namespace Cordis.Remote;
 /// <summary>Client-owned event listeners and fixed event generations over a borrowed Connection.</summary>
 public sealed class TypertRemoteEventsClient : ITypertEventSubscriptions, IAsyncDisposable
 {
-
     private readonly Context owner;
     private readonly TypertRegistry registry;
     private readonly TypertConnection connection;

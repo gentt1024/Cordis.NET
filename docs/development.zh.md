@@ -4,8 +4,8 @@
 
 ## 当前支持与发行状态
 
-- **最新已公开发布版本：**[0.2.2-alpha.1](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)（历史 `net10.0` 发行版，使用 SDK `10.0.114` 构建）。其发行页提供公开状态、最终源码标签与制品校验和。
-- **当前源码／`0.2.2-alpha.2` 发行候选（待正式标签发布）：**已在 `main`（`0c36dca`）冻结，沿用锁定的[上游基线](../upstream.lock.json)（DSH `0.2.2-rc.5` / `9c2670d`，Cordis `4.1.0`）。已全面统一至 **`.NET 11`**——固定 SDK `11.0.100`、单一 `net11.0` 公共 NuGet 包与 CLI（不引入 `net10.0` 多目标编译）、C# 14、`AnalysisLevel` 10 及显式 `Microsoft.Extensions.DependencyInjection` `10.0.0`，并包含可选的本地 CLR `Complete` 构建自动接管与 `Failed` Fiber 恢复对齐。详见[变更记录（英文）](../CHANGELOG.md)、[兼容性迁移说明](compatibility.zh.md#当前基线与作者迁移)与[发行流程](publication-readiness.zh.md)。公开发布与标签绑定证据在 `v0.2.2-alpha.2` 完成正式发行验证及审批后生效。
+- **已发布版本**　[0.2.2-alpha.2](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.2) 使用 SDK `11.0.100`、`net11.0` 和 C# 14。发行页提供该版制品与校验和。
+- **当前源码**　包布局使用相同的 SDK、TFM 和[上游基线](../upstream.lock.json)。新拆分的包属于未发布的工程候选。升级应用时，按[迁移说明](compatibility.zh.md)选取同批制品并重新编译。
 
 包与工具应使用同批版本；PR 或本地候选构建通过不等于正式公开发布。
 
@@ -25,10 +25,10 @@
 | 职责 | 固定上游／.NET 适配 | 源码所有者 | 主要检查与独立消费 |
 |---|---|---|---|
 | 执行与服务视图 | [vendor/cordis/src](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/vendor/cordis/src)；类型化视图替代上下文 JS 重绑定 | [Core](../src/Cordis.Core)：Context、Fiber、ReflectService | [CoreTests](../tests/Cordis.Core.Tests/CoreTests.cs)；隔离包消费 |
-| 配置／Settings | packages/boot、packages/api；typed 字段和 STJ 复用现有写入者 | [Composition](../src/Cordis.Composition)：配置操作、SettingsForms | [ConfigurationEditTests](../tests/Cordis.Composition.Tests/ConfigurationEditTests.cs)；[Settings 调用方](../scripts/verify-typert-dotnet.py) |
-| 安装 | packages/boot；NuGet／SDK 准备保留操作／任务所有权 | [Extensions](../src/Cordis.Extensions)、[Clr.Toolchain](../src/Cordis.Clr.Toolchain) | [ConfigurationSessionTests](../tests/Cordis.Extensions.Tests/ConfigurationSessionTests.cs)；[部署](../scripts/verify-clr-deployment.py) |
-| 模型／后端 | packages/typert/generator；Roslyn 和 STJ 替代 TS 分析／codec | [Model](../tools/Cordis.Typert.Generator/Model)、[Generation](../src/Cordis.Composition/Generation)、MSBuild targets | [独立调用方](../scripts/verify-typert-dotnet.py)，含构建／打包／design-time 接线 |
-| Remote／事件 | packages/api/gateway、packages/typert/protocol；async 和释放适配所有权 | [Composition](../src/Cordis.Composition) Registry／Gateway／Connection、[AspNetCore](../src/Cordis.AspNetCore) | [Registry](../tests/Cordis.Composition.Tests/TypertRegistryTests.cs)、[事件](../tests/Cordis.Composition.Tests/RemoteEventsGatewayTests.cs)；[真实客户端](../scripts/verify-typert.py) |
+| 配置／Settings | packages/boot、packages/api；typed 字段和 STJ 复用现有写入者 | [Profiles](../src/Cordis.Profiles)：配置操作、SettingsForms | [ConfigurationEditTests](../tests/Cordis.Composition.Tests/ConfigurationEditTests.cs)；[Settings 调用方](../scripts/verify-typert-dotnet.py) |
+| 安装 | packages/boot；NuGet／SDK 准备保留操作／任务所有权 | [Profiles](../src/Cordis.Profiles)、[Clr.Toolchain](../src/Cordis.Clr.Toolchain) | [ConfigurationSessionTests](../tests/Cordis.Extensions.Tests/ConfigurationSessionTests.cs)；[部署](../scripts/verify-clr-deployment.py) |
+| 模型／后端 | packages/typert/generator；Roslyn 和 STJ 替代 TS 分析／codec | [Model](../tools/Cordis.Typert.Generator/Model)、[Generation](../src/Cordis.Remote/Generation)、MSBuild targets | [独立调用方](../scripts/verify-typert-dotnet.py)，含构建／打包／design-time 接线 |
+| Remote／事件 | packages/api/gateway、packages/typert/protocol；async 和释放适配所有权 | [Remote](../src/Cordis.Remote) Registry／Gateway／Connection、[AspNetCore](../src/Cordis.AspNetCore) | [Registry](../tests/Cordis.Composition.Tests/TypertRegistryTests.cs)、[事件](../tests/Cordis.Composition.Tests/RemoteEventsGatewayTests.cs)；[真实客户端](../scripts/verify-typert.py) |
 | CLR 生命周期 | packages/boot/hmr；collectible ALC 和稳定文件适配加载／退休 | [ClrModuleResolver](../src/Cordis.Clr/ClrModuleResolver.cs)、Loader | [ClrTests](../tests/Cordis.Platform.Tests/ClrTests.cs)；[多入口消费](../scripts/verify-clr-multi-entry.py) |
 
 默认 JIT 包消费入口是 `python scripts/verify-typert-dotnet.py --packages <validated-batch> --output <new-empty-directory>`。五个 `--…-only` 选项最多选择一个；省略时运行默认路径，`--aot` 保持独立。既有负向检查须识别目标拒绝：`recordStruct` 的 caller DTO 投影拒绝、非法 Web 输入进入业务前的 `gateway/input-invalid`，以及编译器对已删除的显式事件模型文件的缺失诊断。文件缺失不同于省略引用模型。

@@ -6,7 +6,7 @@ Define one validator, describe the fields it accepts, and explicitly select valu
 
 ## Choose the declaration API
 
-Use Core for `Plugin<T>`, `ConfigSchema<T>`, and configuration references. Add Composition for `ConfigObject<T>`, Loader, Settings, and export/discovery helpers (including `DiscoverDocumentAsync`). Use matching packages and tools. This is ordinary plugin configuration, distinct from [Remote input defaults](typert-models.md#static-data-defaults-on-remote-input).
+Use Core for `Plugin<T>`, `ConfigSchema<T>`, and configuration references. Use Cordis.NET.Configuration for typed declarations, Cordis.NET.Loader for in-memory composition and Cordis.NET.Profiles for Settings and discovery (including `DiscoverDocumentAsync`). Use matching packages and tools. This is ordinary plugin configuration, distinct from [Remote input defaults](typert-models.md#static-data-defaults-on-remote-input).
 
 Use ConfigObject<T> for complete data objects with a field list. Each Field ties one raw key, descriptor and pure value projection together; the helper supplies live bindings, ordinary comparisons and complete simplification including defaults. Declare every field. Use ConfigSchema<T> directly for nested live paths, opaque values or custom equality/conversion. A scalar can use Plugin<T>.Config directly.
 
@@ -20,7 +20,7 @@ Create a `.NET 11` console application (`0.2.2-alpha.2` packages target `net11.0
 
 ```console
 dotnet new console -n ConfigExample -f net11.0
-dotnet add ConfigExample package Cordis.NET.Composition --version 0.2.2-alpha.2
+dotnet add ConfigExample package Cordis.NET.Configuration --version <candidate-version>
 ```
 
 Replace ConfigExample/Program.cs with the following complete program. It validates limit/label, keeps limit live and treats label as an ordinary restart field. No Node or network Host is needed.
@@ -29,7 +29,7 @@ Program.cs:
 
 ```csharp
 using Cordis;
-using Cordis.Composition;
+using Cordis.Configuration;
 using System.Globalization;
 
 static ConfigResult<Settings> Validate(object? raw)

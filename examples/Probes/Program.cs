@@ -9,7 +9,8 @@ using Cordis.Example.Probes;
 if (args is ["--settings-client", var outputDirectory])
 {
     Directory.CreateDirectory(outputDirectory);
-    var artifact = TypertClientGenerator.GenerateClient(SettingsControllerTypert.Contribution("Cordis.Probes.Settings"));
+    var artifact =
+        TypertClientGenerator.GenerateClient(SettingsControllerTypert.Contribution("Cordis.Probes.Settings"));
     await File.WriteAllTextAsync(Path.Combine(outputDirectory, "settings.generated.mjs"), artifact.Module);
     await File.WriteAllTextAsync(Path.Combine(outputDirectory, "settings.generated.d.mts"), artifact.Declaration);
     await File.WriteAllTextAsync(Path.Combine(outputDirectory, "cordis-remote.mjs"), TypertClientRuntime.Module);
@@ -28,7 +29,8 @@ await root.RunAsync(async ctx =>
 {
     var modules = new StaticModuleResolver().Register("probes", ProbeModule.Create());
     var loader = new Loader(ctx, modules);
-    await loader.Root.UpdateAsync(EntryPatches.Apply([], PatchResources.Read(typeof(ProbeModule).Assembly, "Probes.cordis.patch.yml")));
+    await loader.Root.UpdateAsync(
+        EntryPatches.Apply([], PatchResources.Read(typeof(ProbeModule).Assembly, "Probes.cordis.patch.yml")));
     await loader.WaitAsync();
     Check(loader.Resolve("probes").Fiber?.State == FiberState.Active, "provider activation");
     var events = new List<string>();

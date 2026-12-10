@@ -24,8 +24,14 @@ await root.RunAsync(owner =>
 await app.StartAsync();
 try
 {
-    using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-    using var request = new StringContent("""{"type":"client-request","rpcId":"one","method":"echo/Message","payload":{"args":{"text":"aot"}}}""", Encoding.UTF8, "application/json");
+    using var client = new HttpClient
+    {
+        BaseAddress = new Uri(app.Urls.Single())
+    };
+    using var request = new StringContent(
+        """{"type":"client-request","rpcId":"one","method":"echo/Message","payload":{"args":{"text":"aot"}}}""",
+        Encoding.UTF8,
+        "application/json");
     using var response = await client.PostAsync("/remote/echo/Message", request);
     response.EnsureSuccessStatusCode();
     using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -37,4 +43,5 @@ finally
 {
     await app.StopAsync();
 }
+
 Console.WriteLine("PASS static-remote DynamicCodeSupported=false");

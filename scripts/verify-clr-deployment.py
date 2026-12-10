@@ -44,10 +44,15 @@ def main():
                 shutil.copyfile(file, folder / file.name)
             for file in (fixtures / name).glob("*.csproj"):
                 tree = ET.parse(file)
+                for source_import in list(tree.getroot().findall("Import")):
+                    tree.getroot().remove(source_import)
                 for group in tree.getroot().findall("ItemGroup"):
                     for reference in list(group.findall("ProjectReference")):
                         group.remove(reference)
-                        ET.SubElement(group, "PackageReference", Include="Cordis.NET.Clr", Version=version)
+                        assembly = Path(reference.attrib["Include"]).stem
+                        package = ET.SubElement(group, "PackageReference", Include=assembly.replace("Cordis.", "Cordis.NET.", 1), Version=version)
+                        if assembly.endswith(".Build"):
+                            package.set("PrivateAssets", "all")
                 tree.write(folder / file.name, encoding="utf-8")
         config = ET.Element("configuration")
         sources = ET.SubElement(config, "packageSources")
@@ -110,7 +115,7 @@ def main():
     (options.output / "results.json").write_text(json.dumps(outcomes, indent=2) + "\n", encoding="utf-8")
     failed = any(outcome["exitCode"] != 0 for outcome in outcomes)
     if options.packages and not failed:
-        # These fixtures declare only the prepared-module runtime (no package management).
+        # Prepared-module hosts and authors have no package-management dependencies.
         for name in ("Host", "Plugin"):
             assets = json.loads((fixtures / name / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
             packages = {key.split("/")[0] for key, library in assets["libraries"].items() if library["type"] == "package"}

@@ -61,7 +61,8 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                 var prepared = new Lazy<SourceContractReader.PreparedCompilation>(() =>
                     SourceContractReader.Prepare((CSharpCompilation)compilation));
                 var aliases = symbols.ToLookup(SourceContractReader.ServiceKey, StringComparer.Ordinal);
-                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() => GeneratorReferenceInputs.Read(documentation, output.CancellationToken));
+                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() =>
+                    GeneratorReferenceInputs.Read(documentation, output.CancellationToken));
                 var models = artifacts
                     .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
                     .ToArray();

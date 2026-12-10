@@ -10,7 +10,7 @@
 
 模型提取跟随 MSBuild 选定的编译引用，并读取对应解析程序集的 XML 文档。使用引用程序集时，仅修改私有方法体可跳过提取；合同或 XML 文档变化会使提取失效。当 SDK 选用实现 DLL 时，其字节本身作为输入参与校验。缺失或损坏的生成输出会重新生成。
 
-在引用 `Cordis.NET.Composition` 的项目中，按精确 CLR 元数据名选择普通 Plugin、Service、Config 或对象声明：
+在引用 `Cordis.NET.Typert.Build` 的项目中，按精确 CLR 元数据名选择普通 Plugin、Service、Config 或对象声明：
 
 ```xml
 <ItemGroup>
@@ -25,7 +25,7 @@
 
 声明身份统一使用 LF 格式的 UTF-8 JSON，与生产端或消费端操作系统无关。在 Linux 上生成的保存模型可直接在 Windows 上消费。旧平台相关身份产生的模型必须重新提取，不得手工编辑。
 
-Composition 包内自带匹配的编译器与分析器。请通过常规 `PackageReference` 和构建目标使用，并在打包作者 SDK 前用匹配工具重新提取参考模型闭包。
+项目直接引用的构建包内自带匹配的编译器与分析器。请通过常规 `PackageReference` 和构建目标使用，并在打包作者 SDK 前用匹配工具重新提取参考模型闭包。
 
 包内编译器可在不加载提供者实现的前提下校验并投影纯制品声明目录：
 

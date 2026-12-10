@@ -65,11 +65,14 @@ await root.RunAsync(async context =>
     if ((int)context.Get("first.value")! != 7 || (int)context.Get("second.value")! != 11)
         throw new InvalidOperationException("Entries did not retain their separate configurations.");
     var pluginContext = AssemblyLoadContext.GetLoadContext(first)!;
-    Console.WriteLine(JsonSerializer.Serialize(new
-    {
-        pluginAssemblies = pluginContext.Assemblies.Select(a => a.GetName().Name).Order().ToArray(),
-        defaultAssemblies = AssemblyLoadContext.Default.Assemblies.Select(a => a.GetName().Name).Order().ToArray()
-    }));
+    Console.WriteLine(
+        JsonSerializer.Serialize(
+            new
+            {
+                pluginAssemblies = pluginContext.Assemblies.Select(a => a.GetName().Name).Order().ToArray(),
+                defaultAssemblies =
+                    AssemblyLoadContext.Default.Assemblies.Select(a => a.GetName().Name).Order().ToArray()
+            }));
     var plugin = await resolver.ResolveAsync("first-module", new Uri("file:///"));
     var alias = await resolver.ResolveAsync("first-alias", new Uri("file:///"));
     if (!ReferenceEquals(plugin.Plugin, alias.Plugin))
@@ -185,7 +188,9 @@ await root.RunAsync(async context =>
 });
 var profile = Directory.CreateTempSubdirectory("cordis-multi-entry-profile-").FullName;
 File.WriteAllText(Path.Combine(profile, "package.json"), "{\"name\":\"host\",\"version\":\"1.0.0\"}");
-await using var installedResolver = new ClrModuleResolver(Path.Combine(profile, "shadows"), CordisRemote.SharedContracts);
+await using var installedResolver = new ClrModuleResolver(
+    Path.Combine(profile, "shadows"),
+    CordisRemote.SharedContracts);
 using var toolchain = new DotnetPluginToolchain(
     profile,
     installedResolver,
@@ -297,7 +302,9 @@ await installedRoot.RunAsync(async context =>
         observed.Clear();
         foreach (var name in candidate.Specifiers)
         {
-            var artifact = candidate.GetOrCreateExportFacet(name, ModuleExportTypertArtifactResolver.ExtractContribution);
+            var artifact = candidate.GetOrCreateExportFacet(
+                name,
+                ModuleExportTypertArtifactResolver.ExtractContribution);
             if (artifact is null)
             {
                 if (!name.EndsWith("/native", StringComparison.Ordinal))
@@ -448,7 +455,9 @@ await installedRoot.RunAsync(async context =>
             foreach (var (name, artifact) in observed)
                 if (!ReferenceEquals(
                         artifact,
-                        await new ModuleExportTypertArtifactResolver(installedResolver).ResolveAsync(name, new Uri("file:///"))))
+                        await new ModuleExportTypertArtifactResolver(installedResolver).ResolveAsync(
+                            name,
+                            new Uri("file:///"))))
                     throw new InvalidOperationException(
                         "Commit replaced the candidate contribution read during admission.");
             await artifacts!.ResumeAsync(affectedRequests);

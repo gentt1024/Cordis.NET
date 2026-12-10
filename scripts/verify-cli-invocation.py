@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 dotnet = os.environ.get("DOTNET_HOST_PATH", "dotnet")
 directory = Path(tempfile.mkdtemp(prefix="cordis-cli-invocation-"))
 project = directory / "InvocationConsumer.csproj"
-references = "".join(f'<Reference Include="Cordis.{name}"><HintPath>{escape(str(ROOT / "src" / ("Cordis." + name) / "bin/Release/net11.0" / ("Cordis." + name + ".dll")))}</HintPath></Reference>' for name in ("Core", "Composition", "Clr", "Clr.Toolchain"))
+references = "".join(f'<Reference Include="Cordis.{name}"><HintPath>{escape(str(ROOT / "src" / ("Cordis." + name) / "bin/Release/net11.0" / ("Cordis." + name + ".dll")))}</HintPath></Reference>' for name in ("Core", "Loader", "Profiles", "Clr.Abstractions", "Clr", "Clr.Toolchain"))
 references += f'<Reference Include="YamlDotNet"><HintPath>{escape(str(ROOT / "tools/Cordis.Cli/bin/Release/net11.0/YamlDotNet.dll"))}</HintPath></Reference>'
 project.write_text(f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup><ItemGroup>{references}</ItemGroup></Project>')
 (directory / "NuGet.Config").write_text('<configuration><packageSources><clear /></packageSources></configuration>')
@@ -21,7 +21,8 @@ project.write_text(f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType
 (directory / "Directory.Build.targets").write_text('<Project />')
 shutil.copyfile(ROOT / "tests/fixtures/InvocationConsumer/Module.cs", directory / "Module.cs")
 (directory / "Program.cs").write_text('''using Cordis.Clr;
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
 await using var resolver = new ClrModuleResolver();
 using var tools = new DotnetPluginToolchain(args[0], resolver, []);
 await tools.PublishAsync(new PreparedPackage("Invocation", "1.0.0", args[1]));

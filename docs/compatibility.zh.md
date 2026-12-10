@@ -6,7 +6,20 @@ Cordis.NET 遵循 [upstream.lock.json](../upstream.lock.json) 中锁定的 DeepS
 
 本文档记录**现行**行为契约、作者迁移与保留的 .NET 平台适配。早期历史切片记录（2026-10 至 2026-11）已原样归档至 [archive/2026-10-compatibility-log.zh.md](archive/2026-10-compatibility-log.zh.md)。
 
-开发分支将 `IClrPluginModule`、`IClrTypertModule` 和 `ClrModuleResolver` 保留在 `Cordis.Clr.dll`。普通插件和加载已准备制品的 Host 继续引用 `Cordis.NET.Clr`。使用 `DotnetPluginToolchain`、`ProfileNuGetPackage`、`ClrLocalProject`、`DevelopmentBuildProcess` 或 `DevelopmentBuildLine` 的 Host 和扩展须引用配套的 `Cordis.NET.Clr.Toolchain` 并重新编译。命名空间仍为 `Cordis.Clr`，先前编译的调用方绑定到旧程序集。CLI 按同批工具整体安装。alpha 构建之间没有二进制兼容承诺。按文件摘要准入的产品须验收并重新封存新字节。
+## 未发布的包迁移
+
+宿主、作者工程及插件须使用同一批包重新编译。历史 `Composition` 与 `Extensions` 包不保留兼容壳。下表按实际使用的能力列出应直接引用的包，包名统一省略 `Cordis.NET.` 前缀。
+
+| 消费方 | 直接包引用或源码变更 |
+| --- | --- |
+| Core 插件、Timer/Console、强类型配置或作用域 | 按需选择 Core（`Cordis`）、Services（`Cordis.Services`）、Configuration（`Cordis.Configuration`）、Scope（`Cordis.Scoping`）。 |
+| 静态 Loader 或 Profile 应用 | Loader（`Cordis.Loading`）；Profiles（`Cordis.Application`）加入 YAML、Include、启动、设置与开发会话。直接创建 Loader 并使用 `cordis:include` 时须先调用 `Include.Register(loader)` 再挂载。 |
+| CLR 插件或固定宿主 | 插件实现 Clr.Abstractions 中的 `Cordis.Clr.IClrPluginModule`。加载已准备 bundle 的宿主引用 Clr；构建源码或获取 NuGet 包的宿主另行选择 Clr.Toolchain。 |
+| Remote 插件与动态宿主 | 将 `IClrTypertModule` 改为 Remote.Abstractions 中的 `ITypertArtifactProvider`。宿主添加 Remote.Loader，并向 CLR 解析器显式传入共享合同 `CordisRemote.SharedContracts`。 |
+| 声明模型与 Complete 作者 | 在作者工程中显式引用 Typert.Build 进行提取与生成，引用 Clr.Build 产生 Complete；两者均设 `PrivateAssets="all"`。使用外部已保存声明时，通过相应引用模型输入显式选择模型。 |
+| HTTP 或管理宿主 | AspNetCore 提供静态 Remote 调用与 Connection；Management 提供 Profile 管理服务，ClientModules 拥有客户端图，通过 AspNetCore.Management 挂载。CLI 按同批工具整体安装。 |
+
+相关程序集仍使用 `Cordis.Clr` 命名空间；即使命名空间相同，旧二进制也会继续向原程序集查找类型。消费者须重新编译并核验共享合同及包锁；按文件摘要准入的产品应重新验收新制品字节。
 
 ## 当前基线与作者迁移
 
@@ -27,7 +40,7 @@ Cordis.NET 遵循 [upstream.lock.json](../upstream.lock.json) 中锁定的 DeepS
 - **日志等级：**`Error = 0`、`Warn = 1`、`Info = 2`、`Debug = 3`。自定义日志导出器应将显式默认阈值移入 `Levels["default"]`，按名称配置的等级优先。已保存的消息记录中，旧 `Info`（`1`）改为 `2`，旧 `Warn`（`2`）改为 `1`；数字筛选阈值按需保留的消息集合迁移（旧值 `1` 在新顺序下无完全等价连续阈值；旧值 `2` 与新值 `2` 均包含 Error、Warn 与 Info）。
 - **Timer 迭代器：**必须在共享的 `Current` 上等待每一次 `MoveNextAsync` 完成后再发起下一次读取。
 
-详见[移植差异登记](porting-differences.zh.md)、[Cordis.NET.Core](../src/Cordis.Core/README.zh.md)与 [Cordis.NET.Extensions](../src/Cordis.Extensions/README.zh.md)。
+详见[移植差异登记](porting-differences.zh.md)、[Cordis.NET.Core](../src/Cordis.Core/README.zh.md)与 [Cordis.NET.Profiles](../src/Cordis.Profiles/README.zh.md)。
 
 ## Remote 调用与身份准入
 
@@ -112,7 +125,7 @@ Cordis.NET 是 `upstream.lock.json` 锁定 DSH 基线与已约定通用应用基
 
 | 路线 | 支持行为 | 边界 |
 |---|---|---|
-| 静态 Core 与 Composition | JIT 与 Native AOT；静态模块注册、生命周期、配置、Profile 与选定扩展 | 变更插件代码须重新发布应用。 |
+| 静态 Core、Loader 与 Profile 组合 | JIT 与 Native AOT；静态模块注册、生命周期、配置、Profile 与选定扩展 | 变更插件代码须重新发布应用。 |
 | CLR 适配器 | 托管程序集的运行时加载、替换、回滚与协作卸载 | 仅限普通运行时；残留 CLR 引用或系统句柄可延迟回收与文件删除。 |
 | JavaScript 适配器 | 通过 Jint 真实求值 `!!js` 及受控上下文桥 | 仅限受信任配置；无 Node 模块环境、沙箱或 Native AOT 支持。 |
 

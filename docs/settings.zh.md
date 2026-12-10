@@ -44,7 +44,9 @@ var clientArtifact = TypertArtifacts.GenerateClient(contribution);
 按[客户端项目配置](typert-models.zh.md#生成独立-net-remote-客户端emit-dotnet)，使用 Composition 保存模型，以 service `settingsController`、客户端名 `SettingsClient`、namespace `Example.Settings` 生成独立客户端。本例 Host 地址为 `http://localhost:5000`，应换成实际映射地址，并按需通过 HttpClient 提供授权：
 
 ```csharp
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Configuration;
+using Cordis.Management;
 using Example.Settings;
 using System.Text.Json;
 

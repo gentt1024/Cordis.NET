@@ -1,5 +1,3 @@
-using Cordis.Application;
-using Cordis.Management;
 using Cordis.Remote;
 using PackageProgress = Cordis.Application.PackageProgress;
 using PluginManagerJson = Cordis.Management.PluginManagerJson;

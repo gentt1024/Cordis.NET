@@ -173,11 +173,7 @@ public sealed class ClrModuleResolver : IModuleResolver, IModuleExportAccessor, 
     public ClrModuleResolver(string shadowRoot, IEnumerable<Assembly>? sharedContracts = null)
     {
         this.shadowRoot = Path.GetFullPath(shadowRoot);
-        shared = new[]
-            {
-                typeof(IPlugin).Assembly,
-                typeof(IClrPluginModule).Assembly
-            }
+        shared = new[] { typeof(IPlugin).Assembly, typeof(IClrPluginModule).Assembly }
             .Concat(sharedContracts ?? [])
             .Distinct()
             .ToDictionary(a => a.GetName().Name!, StringComparer.OrdinalIgnoreCase);
@@ -452,8 +448,9 @@ public sealed class ClrModuleResolver : IModuleResolver, IModuleExportAccessor, 
                     {
                         var view = new ClrReplacementCandidate(
                             candidates.Keys,
-                            (name, type, factory) => candidates[name].Bundle.GetOrCreateFacet(
-                                DefinitionExport(replacements[name]), type, factory));
+                            (name, type, factory) =>
+                                candidates[name]
+                                    .Bundle.GetOrCreateFacet(DefinitionExport(replacements[name]), type, factory));
                         try
                         {
                             await admitCandidate(view).ConfigureAwait(false);
@@ -766,7 +763,10 @@ public sealed class ClrModuleResolver : IModuleResolver, IModuleExportAccessor, 
         public readonly Dictionary<(string Assembly, string Entry), IClrPluginModule> Modules = [];
         public readonly Dictionary<((string Assembly, string Entry) Export, Type FacetType), object?> ExportFacets = [];
 
-        public object? GetOrCreateFacet((string Assembly, string Entry) export, Type type, Func<object, object?> factory)
+        public object? GetOrCreateFacet(
+            (string Assembly, string Entry) export,
+            Type type,
+            Func<object, object?> factory)
         {
             if (ExportFacets.TryGetValue((export, type), out var facet))
                 return facet;

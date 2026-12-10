@@ -618,8 +618,7 @@ internal sealed partial class DotnetProjectionEmitter
             : method.Stream ? "OpenStreamAsync" : "InvokeAsync";
         Docs(method.Documentation, "    ");
         output
-            .AppendLine(
-                "    public Task<global::Cordis.Remote." + returnType + "> " + name + "(" + signature + ")")
+            .AppendLine("    public Task<global::Cordis.Remote." + returnType + "> " + name + "(" + signature + ")")
             .AppendLine("    {")
             .AppendLine("        return " + owner + "." + invoke + "(")
             .AppendLine("            " + Literal(service.Namespace + "/" + method.Name) + ",");

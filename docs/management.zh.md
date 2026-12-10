@@ -72,7 +72,7 @@ const installed = await manager['pluginManager/installBundle']({
 装配失败仍抛异常；流句柄产出通知值，流失败通过异常呈现。等待客户端及 Connection 的异步释放，
 客户端仅借用 Connection。浏览器 WebSocket 使用应用的准入策略，必要时通过 Connection 的 socket factory 配置；
 fetch 请求头不会自动授权浏览器 socket。
-Composition 在 `cordis/typert/Cordis.Composition.cordis.model.json` 供应选定服务模型；
+Composition 在 `cordis/typert/Cordis.Management.cordis.model.json` 供应选定服务模型；
 既有 `emit-dotnet` 命令及 `CordisTypertClientModel` 构建属性消费该模型，不加载 provider。
 
 ## 通知所有权

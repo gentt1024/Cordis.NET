@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Ordinary CLR plugins and prepared-module Hosts keep `Cordis.NET.Clr`. Package management and SDK-backed development move to `Cordis.NET.Clr.Toolchain`; recompile toolchain callers with the matching package.
+- Choose runtime capabilities by package. CLR authors reference Cordis.NET.Clr.Abstractions and opt into Cordis.NET.Clr.Build for Complete. A prepared Host references Cordis.NET.Clr. Package management and SDK preparation require Cordis.NET.Clr.Toolchain. Rebuild Hosts and plugins with the matching batch. See the [package migration guide](docs/compatibility.md).
 
 - Restore one declared NuGet root with `install ID`, or all NuGet roots together with `install --packages-only`, without evaluating local projects.
 

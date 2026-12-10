@@ -45,13 +45,19 @@ public sealed class ClrAdmissionTests
             GC.Collect();
             await Task.Yield();
         }
+
         Assert.True(observation.IsCollected);
         Assert.True(observation.TryDeleteShadow());
         Assert.True(observation.ShadowDeleted);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task ReplaceAndRelease(ClrModuleResolver resolver, string entry, bool accept, bool cancel, bool failSwitch)
+    private static async Task ReplaceAndRelease(
+        ClrModuleResolver resolver,
+        string entry,
+        bool accept,
+        bool cancel,
+        bool failSwitch)
     {
         await using var root = new Context();
         using var cancellation = new CancellationTokenSource();
@@ -90,7 +96,9 @@ public sealed class ClrAdmissionTests
                 async pairs =>
                 {
                     switched = true;
-                    Assert.Throws<ObjectDisposedException>(() => escaped!.GetOrCreateExportFacet("one", ModuleExportTypertArtifactResolver.ExtractContribution));
+                    Assert.Throws<ObjectDisposedException>(() => escaped!.GetOrCreateExportFacet(
+                        "one",
+                        ModuleExportTypertArtifactResolver.ExtractContribution));
                     if (failSwitch)
                         throw rejection;
                     await oldRegistration.DisposeAsync();
@@ -111,18 +119,35 @@ public sealed class ClrAdmissionTests
                     Assert.Same(other, await resolver.ResolveAsync("other", uri));
                     Assert.Equal(oldIdentity, root.Get<string>("candidate-identity"));
                     Assert.NotNull(registry.GetPackage(previous!.Package));
-                    Assert.Null(candidate.GetOrCreateExportFacet("inactive", ModuleExportTypertArtifactResolver.ExtractContribution));
+                    Assert.Null(
+                        candidate.GetOrCreateExportFacet(
+                            "inactive",
+                            ModuleExportTypertArtifactResolver.ExtractContribution));
                     await Assert.ThrowsAsync<InvalidOperationException>(() => resolver.DisposeAsync().AsTask());
                     await Assert.ThrowsAsync<InvalidOperationException>(() =>
                         resolver
                             .ReplaceAsync("one", Definition("v2", entry), _ => ValueTask.CompletedTask)
                             .AsTask());
                     var absentCalls = 0;
-                    Assert.Null(candidate.GetOrCreateExportFacet<string>("one", _ => { absentCalls++; return null; }));
-                    Assert.Null(candidate.GetOrCreateExportFacet<string>("alias", _ => throw new InvalidOperationException()));
+                    Assert.Null(
+                        candidate.GetOrCreateExportFacet<string>(
+                            "one",
+                            _ =>
+                            {
+                                absentCalls++;
+                                return null;
+                            }));
+                    Assert.Null(
+                        candidate.GetOrCreateExportFacet<string>("alias", _ => throw new InvalidOperationException()));
                     Assert.Equal(1, absentCalls);
-                    read = candidate.GetOrCreateExportFacet("one", ModuleExportTypertArtifactResolver.ExtractContribution);
-                    Assert.Same(read, candidate.GetOrCreateExportFacet("alias", ModuleExportTypertArtifactResolver.ExtractContribution));
+                    read = candidate.GetOrCreateExportFacet(
+                        "one",
+                        ModuleExportTypertArtifactResolver.ExtractContribution);
+                    Assert.Same(
+                        read,
+                        candidate.GetOrCreateExportFacet(
+                            "alias",
+                            ModuleExportTypertArtifactResolver.ExtractContribution));
                     foreach (var schema in read!.Schemas)
                         _ = schema.Create();
                     if (cancel)
@@ -132,7 +157,9 @@ public sealed class ClrAdmissionTests
                 },
                 cancellation.Token));
             Assert.NotNull(escaped);
-            Assert.Throws<ObjectDisposedException>(() => escaped.GetOrCreateExportFacet("one", ModuleExportTypertArtifactResolver.ExtractContribution));
+            Assert.Throws<ObjectDisposedException>(() => escaped.GetOrCreateExportFacet(
+                "one",
+                ModuleExportTypertArtifactResolver.ExtractContribution));
             Assert.Same(other, await resolver.ResolveAsync("other", uri));
             if (accept && !failSwitch)
             {

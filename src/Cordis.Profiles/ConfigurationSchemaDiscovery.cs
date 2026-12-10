@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 /// <summary>A declaration discovered from a literal entry without activating it.</summary>

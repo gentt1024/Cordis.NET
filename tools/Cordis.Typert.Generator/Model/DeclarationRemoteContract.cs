@@ -47,6 +47,10 @@ internal sealed record RemoteServiceContract(
 /// </summary>
 internal static class DeclarationRemoteContract
 {
+    internal static bool IsRemoteOptional(DeclarationType type) =>
+        type.MetadataName == "Cordis.Remote.RemoteOptional`1" &&
+        type.Assembly.StartsWith("Cordis.Remote.Abstractions,", StringComparison.Ordinal);
+
     internal static RemoteServiceContract[] Read(DeclarationModelDocument model, string? service)
     {
         var declarations = model.Declarations.ToDictionary(value => value.Id, StringComparer.Ordinal);
@@ -131,8 +135,7 @@ internal static class DeclarationRemoteContract
                     {
                         var item = source.Type.Arguments[0];
                         var optional = item.Kind == "named" && declarations.TryGetValue(item.Name, out var declared) &&
-                            declared.Assembly.StartsWith("Cordis.Remote,", StringComparison.Ordinal) &&
-                            declared.MetadataName == "Cordis.Remote.RemoteOptional`1" &&
+                            IsRemoteOptional(declared) &&
                             item.Arguments.Length == 1;
                         uplink = new(source.Name, optional ? item.Arguments[0] : item, optional);
                     }

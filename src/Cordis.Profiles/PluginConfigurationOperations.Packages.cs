@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 public sealed partial class PluginConfigurationOperations

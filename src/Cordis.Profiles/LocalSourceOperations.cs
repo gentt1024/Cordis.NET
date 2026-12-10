@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 /// <summary>A host-relative or absolute source directory and the requested MSBuild configuration.</summary>

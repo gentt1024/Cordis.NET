@@ -125,7 +125,7 @@ def verify_declaration_consumer(root, source, feed, output, version, dotnet, com
         assert not any(name.startswith("lib/") for name in archive.namelist()), "Artifact-only package contains an implementation assembly"
 
     sdk = run("declaration-selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-    compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
+    compiler = source / "cache/cordis.net.typert.build" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
     roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
     verify_portable_model_identity(source, dotnet, compiler, roslyn, run)
 
@@ -419,7 +419,7 @@ def verify_referenced_data_consumer(root, source, feed, output, version, dotnet,
     fixtures = root / "tests/fixtures/DeclarationModel"
     external, external_project, external_model = external_setup or pack_external_data(fixtures, feed, dotnet, composition, run, project)
     sdk = run("referenced-data-selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-    compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
+    compiler = source / "cache/cordis.net.typert.build" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
     roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
     author, author_project = project("ReferencedDataAuthor",
         '<AssemblyName>IndependentReferenced.Provider</AssemblyName>'
@@ -975,7 +975,7 @@ def verify_data_consumer(fixtures, source, feed, output, dotnet, composition, co
     shutil.copyfile(fixtures / "SharedConsumer.cs", shared_caller / "Program.cs")
     run("shared-declaration-caller-build", [dotnet, "build", shared_project, "-c", "Release"])
     host, host_project = project("SharedRemoteHost", '<OutputType>Exe</OutputType>',
-        composition.replace('Cordis.NET.Composition', 'Cordis.NET.AspNetCore') +
+        composition.replace('Cordis.NET.Remote"', 'Cordis.NET.AspNetCore"') +
         '<PackageReference Include="IndependentData.Provider" Version="1.0.0-alpha"/>'
         '<FrameworkReference Include="Microsoft.AspNetCore.App"/>')
     shutil.copyfile(fixtures / "SharedHost.cs", host / "Program.cs")

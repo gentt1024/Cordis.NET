@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 /// <summary>A profile-owned dependency change. A null declaration removes its selection and restore graph.</summary>

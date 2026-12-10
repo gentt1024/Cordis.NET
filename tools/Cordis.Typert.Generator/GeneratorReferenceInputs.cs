@@ -6,7 +6,8 @@ namespace Cordis.Typert.Generator;
 
 internal static class GeneratorReferenceInputs
 {
-    internal static IncrementalValueProvider<string> ProjectDirectory(IncrementalGeneratorInitializationContext context) =>
+    internal static IncrementalValueProvider<string> ProjectDirectory(
+        IncrementalGeneratorInitializationContext context) =>
         context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
             options.GlobalOptions.TryGetValue("build_property.MSBuildProjectDirectory", out var directory)
                 ? directory

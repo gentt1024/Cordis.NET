@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 /// <summary>Request orderly launcher shutdown after the current startup attempt settles.</summary>

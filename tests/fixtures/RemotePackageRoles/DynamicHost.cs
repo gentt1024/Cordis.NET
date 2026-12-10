@@ -26,21 +26,26 @@ await root.RunAsync(async owner =>
     var result = await gateway.InvokeAsync("echo/Message", doc.RootElement, peer);
     if (!result.Ok || result.Value?.GetString() != "reply:dynamic")
         throw new Exception("Dynamic Remote did not reply: " + result.Error);
-    await resolver.GetOrCreateExportFacetAsync<object>("author", anchor, entry =>
-    {
-        var alc = AssemblyLoadContext.GetLoadContext(entry.GetType().Assembly)!;
-        if (!alc.IsCollectible)
-            throw new Exception("Plugin was not loaded in its collectible context.");
-        foreach (var assembly in CordisRemote.SharedContracts.Concat([typeof(IPlugin).Assembly, typeof(IClrPluginModule).Assembly]))
+    await resolver.GetOrCreateExportFacetAsync<object>(
+        "author",
+        anchor,
+        entry =>
         {
-            if (!ReferenceEquals(assembly, alc.LoadFromAssemblyName(assembly.GetName())))
-                throw new Exception("Unexpected private copy of " + assembly.FullName);
-            Console.WriteLine("SHARED " + assembly.GetName().Name);
-        }
-        foreach (var assembly in alc.Assemblies)
-            Console.WriteLine("PRIVATE " + assembly.GetName().Name);
-        return null;
-    });
+            var alc = AssemblyLoadContext.GetLoadContext(entry.GetType().Assembly)!;
+            if (!alc.IsCollectible)
+                throw new Exception("Plugin was not loaded in its collectible context.");
+            foreach (var assembly in CordisRemote.SharedContracts.Concat(
+                         [typeof(IPlugin).Assembly, typeof(IClrPluginModule).Assembly]))
+            {
+                if (!ReferenceEquals(assembly, alc.LoadFromAssemblyName(assembly.GetName())))
+                    throw new Exception("Unexpected private copy of " + assembly.FullName);
+                Console.WriteLine("SHARED " + assembly.GetName().Name);
+            }
+
+            foreach (var assembly in alc.Assemblies)
+                Console.WriteLine("PRIVATE " + assembly.GetName().Name);
+            return null;
+        });
     await fiber.DisposeAsync();
 });
 Console.WriteLine("PASS dynamic-remote");

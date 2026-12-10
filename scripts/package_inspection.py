@@ -19,15 +19,27 @@ import zipfile
 
 PACKAGE_LAYOUTS = {
     "Cordis.NET.Core": ("lib/net11.0", "Cordis.Core", "T:Cordis.Context", set()),
-    "Cordis.NET.Composition": ("lib/net11.0", "Cordis.Composition", "T:Cordis.Composition.Loader", {"Cordis.NET.Core"}),
-    "Cordis.NET.Extensions": ("lib/net11.0", "Cordis.Extensions", "T:Cordis.Extensions.TimerService", {"Cordis.NET.Core", "Cordis.NET.Composition"}),
-    "Cordis.NET.Clr": ("lib/net11.0", "Cordis.Clr", "T:Cordis.Clr.ClrModuleResolver", {"Cordis.NET.Composition"}),
-    "Cordis.NET.Clr.Toolchain": ("lib/net11.0", "Cordis.Clr.Toolchain", "T:Cordis.Clr.DotnetPluginToolchain", {"Cordis.NET.Clr"}),
+    "Cordis.NET.Scope": ("lib/net11.0", "Cordis.Scope", "T:Cordis.Scoping.Scope", {"Cordis.NET.Core"}),
+    "Cordis.NET.Services": ("lib/net11.0", "Cordis.Services", "T:Cordis.Services.TimerService", {"Cordis.NET.Core"}),
+    "Cordis.NET.Configuration": ("lib/net11.0", "Cordis.Configuration", "T:Cordis.Configuration.ConfigBinding", {"Cordis.NET.Core"}),
+    "Cordis.NET.Loader": ("lib/net11.0", "Cordis.Loader", "T:Cordis.Loading.Loader", {"Cordis.NET.Core"}),
+    "Cordis.NET.Clr.Abstractions": ("lib/net11.0", "Cordis.Clr.Abstractions", "T:Cordis.Clr.IClrPluginModule", {"Cordis.NET.Core"}),
+    "Cordis.NET.Remote.Abstractions": ("lib/net11.0", "Cordis.Remote.Abstractions", "T:Cordis.Remote.RemoteServiceAttribute", {"Cordis.NET.Core", "Cordis.NET.Scope"}),
+    "Cordis.NET.Profiles": ("lib/net11.0", "Cordis.Profiles", "T:Cordis.Application.ProfileSession", {"Cordis.NET.Loader"}),
+    "Cordis.NET.Remote": ("lib/net11.0", "Cordis.Remote", "T:Cordis.Remote.TypertRegistry", {"Cordis.NET.Remote.Abstractions"}),
+    "Cordis.NET.Remote.Loader": ("lib/net11.0", "Cordis.Remote.Loader", "T:Cordis.Remote.Loader.TypertLoader", {"Cordis.NET.Remote", "Cordis.NET.Loader"}),
+    "Cordis.NET.ClientModules": ("lib/net11.0", "Cordis.ClientModules", "T:Cordis.ClientModules.ClientModuleCatalog", {"Cordis.NET.Profiles"}),
+    "Cordis.NET.Management": ("lib/net11.0", "Cordis.Management", "T:Cordis.Management.PluginManager", {"Cordis.NET.Profiles", "Cordis.NET.Remote"}),
+    "Cordis.NET.Clr": ("lib/net11.0", "Cordis.Clr", "T:Cordis.Clr.ClrModuleResolver", {"Cordis.NET.Loader", "Cordis.NET.Clr.Abstractions"}),
+    "Cordis.NET.Clr.Toolchain": ("lib/net11.0", "Cordis.Clr.Toolchain", "T:Cordis.Clr.Toolchain.DotnetPluginToolchain", {"Cordis.NET.Clr", "Cordis.NET.Profiles"}),
     "Cordis.NET.Hosting": ("lib/net11.0", "Cordis.Hosting", "T:Cordis.Hosting.CordisHostExtensions", {"Cordis.NET.Core"}),
-    "Cordis.NET.AspNetCore": ("lib/net11.0", "Cordis.AspNetCore", "T:Cordis.AspNetCore.CordisManagement", {"Cordis.NET.Extensions"}),
-    "Cordis.NET.JavaScript": ("lib/net11.0", "Cordis.JavaScript", "T:Cordis.JavaScript.JintExpressionEvaluator", {"Cordis.NET.Composition"}),
+    "Cordis.NET.AspNetCore": ("lib/net11.0", "Cordis.AspNetCore", "T:Cordis.AspNetCore.CordisServiceEndpoints", {"Cordis.NET.Remote"}),
+    "Cordis.NET.AspNetCore.Management": ("lib/net11.0", "Cordis.AspNetCore.Management", "T:Cordis.AspNetCore.CordisManagement", {"Cordis.NET.AspNetCore", "Cordis.NET.Management", "Cordis.NET.ClientModules"}),
+    "Cordis.NET.JavaScript": ("lib/net11.0", "Cordis.JavaScript", "T:Cordis.JavaScript.JintExpressionEvaluator", {"Cordis.NET.Loader"}),
+    "Cordis.NET.Clr.Build": ("tools/net11.0/build", "Cordis.Clr.Build", None, set()),
+    "Cordis.NET.Typert.Build": ("tools/net11.0/typert", "Cordis.Typert.Compiler", None, set()),
     "Cordis.NET.Tool": ("tools/net11.0/any", "Cordis.Cli", None, set()),
-    "Cordis.Example.Greeting": ("lib/net11.0", "Greeting.Plugin", "T:Cordis.Example.Greeting.GreetingModule", {"Cordis.NET.Composition"}),
+    "Cordis.Example.Greeting": ("lib/net11.0", "Greeting.Plugin", "T:Cordis.Example.Greeting.GreetingModule", {"Cordis.NET.Profiles"}),
 }
 
 PUBLISHABLE_PACKAGE_IDS = tuple(identity for identity in PACKAGE_LAYOUTS if identity.startswith("Cordis.NET."))
@@ -52,7 +64,8 @@ def inspect_restored_packages(cache: Path, batch: Path) -> dict[str, str]:
     return result
 
 
-def prepare_package_consumer(directory: Path, root: Path, batch: Path, dotnet: str) -> dict[str, str]:
+def prepare_package_consumer(directory: Path, root: Path, batch: Path, dotnet: str,
+                             framework_source: str = "https://api.nuget.org/v3/index.json") -> dict[str, str]:
     """Fence an external consumer from ancestor builds and developer package caches."""
     directory = directory.resolve()
     if directory.is_relative_to(root.resolve()):
@@ -68,9 +81,10 @@ def prepare_package_consumer(directory: Path, root: Path, batch: Path, dotnet: s
     sources = ET.SubElement(config, "packageSources")
     ET.SubElement(sources, "clear")
     ET.SubElement(sources, "add", key="local", value=str(batch.resolve()))
-    ET.SubElement(sources, "add", key="nuget.org", value="https://api.nuget.org/v3/index.json")
+    ET.SubElement(sources, "add", key="nuget.org", value=framework_source)
     ET.SubElement(ET.SubElement(config, "fallbackPackageFolders"), "clear")
     mapping = ET.SubElement(config, "packageSourceMapping")
+    ET.SubElement(mapping, "clear")
     for name, pattern in (("local", "Cordis.*"), ("nuget.org", "*")):
         ET.SubElement(ET.SubElement(mapping, "packageSource", key=name), "package", pattern=pattern)
     ET.ElementTree(config).write(directory / "NuGet.Config", encoding="utf-8")
@@ -79,6 +93,23 @@ def prepare_package_consumer(directory: Path, root: Path, batch: Path, dotnet: s
                NUGET_FALLBACK_PACKAGES="", DOTNET_CLI_UI_LANGUAGE="en")
     env["PATH"] = str(executable.parent) + os.pathsep + env.get("PATH", "")
     return env
+
+
+def read_build_invocations(log: Path) -> dict[str, list[str]]:
+    """Read executed targets and C# compiler analyzers from an English MSBuild diagnostic log."""
+    target = re.compile(r'Target "(?:\d+:)?(\w+)(?::[^"]*)?" in file')
+    analyzer = re.compile(r'/analyzer:(?:"([^"]+\.dll)"|([^\s"]+\.dll))', re.IGNORECASE)
+    targets, analyzers = set(), set()
+    with log.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            match = target.search(line)
+            if match:
+                targets.add(match[1])
+            if "/analyzer:" in line:
+                analyzers.update(Path(quoted or unquoted).name for quoted, unquoted in analyzer.findall(line))
+    if not targets or not analyzers:
+        raise ValueError(f"No executed targets or compiler analyzer command line in {log}")
+    return {"executedTargets": sorted(targets), "cscAnalyzers": sorted(analyzers)}
 
 
 def inspect_package_consumer(project: Path, cache: Path, batch: Path, version: str) -> dict:
@@ -157,30 +188,39 @@ def inspect_packages(directory: Path, version: str) -> list[str]:
             dll_path = f"{folder}/{assembly}.dll"
             xml_path = f"{folder}/{assembly}.xml"
             assert dll_path in entries, (identity, f"missing product assembly {dll_path}")
-            assert xml_path in entries, (identity, f"missing XML documentation {xml_path}")
-            documentation = ET.fromstring(archive.read(xml_path))
-            assert documentation.findtext("./assembly/name") == assembly, (identity, "wrong XML assembly name")
-            member_names = {node.attrib.get("name") for node in documentation.findall("./members/member")}
-            if representative_member:
-                assert representative_member in member_names, (identity, representative_member)
+            if identity in {"Cordis.NET.Clr.Build", "Cordis.NET.Typert.Build"}:
+                assert metadata.get("developmentDependency", "").lower() == "true", identity
+                assert not any(path.startswith(("lib/", "buildTransitive/")) for path in entries), identity
+                assert f"build/{identity}.targets" in entries, identity
+            else:
+                assert xml_path in entries, (identity, f"missing XML documentation {xml_path}")
+                documentation = ET.fromstring(archive.read(xml_path))
+                assert documentation.findtext("./assembly/name") == assembly, (identity, "wrong XML assembly name")
+                member_names = {node.attrib.get("name") for node in documentation.findall("./members/member")}
+                if representative_member:
+                    assert representative_member in member_names, (identity, representative_member)
 
             dependencies = {node.attrib["id"] for node in manifest.iter() if node.tag.endswith("}dependency")}
             internal_dependencies = {dependency for dependency in dependencies if dependency.startswith("Cordis.")}
             assert internal_dependencies == expected_dependencies, (identity, internal_dependencies, expected_dependencies)
+            if identity in {"Cordis.NET.Core", "Cordis.NET.Scope", "Cordis.NET.Services", "Cordis.NET.Configuration", "Cordis.NET.Loader", "Cordis.NET.Clr.Abstractions", "Cordis.NET.Remote.Abstractions", "Cordis.NET.Remote", "Cordis.NET.Remote.Loader", "Cordis.NET.Typert.Build", "Cordis.NET.Clr.Build"}:
+                assert dependencies == expected_dependencies, (identity, dependencies)
             if identity == "Cordis.NET.Tool":
-                assert "tools/net11.0/any/Cordis.Composition.dll" in entries, identity
+                assert "tools/net11.0/any/Cordis.Management.dll" in entries, identity
                 assert "tools/net11.0/any/Cordis.Core.dll" in entries, identity
             if identity == "Cordis.NET.Clr.Toolchain":
-                assert dependencies == {"Cordis.NET.Clr", "NuGet.Protocol", "System.Security.Cryptography.Pkcs"}, dependencies
+                assert dependencies == {"Cordis.NET.Clr", "Cordis.NET.Profiles", "NuGet.Protocol", "System.Security.Cryptography.Pkcs"}, dependencies
             if identity == "Cordis.NET.Clr":
-                assert dependencies == {"Cordis.NET.Composition"}, dependencies
+                assert dependencies == {"Cordis.NET.Loader", "Cordis.NET.Clr.Abstractions"}, dependencies
                 assert "buildTransitive/Cordis.NET.Clr.targets" in entries, identity
-            if identity == "Cordis.NET.Composition":
+            if identity == "Cordis.NET.Typert.Build":
                 assert "analyzers/dotnet/cs/Cordis.Typert.Generator.dll" in entries, identity
-                assert "buildTransitive/Cordis.NET.Composition.targets" in entries, identity
+                assert "build/Cordis.NET.Typert.Build.targets" in entries, identity
                 for asset in ("Cordis.Typert.Compiler.dll", "Cordis.Typert.Compiler.deps.json", "Cordis.Typert.Compiler.runtimeconfig.json"):
                     assert "tools/net11.0/typert/" + asset in entries, (identity, asset)
-                model_path = "cordis/typert/Cordis.Composition.cordis.model.json"
+                assert not any(PurePosixPath(name).name.startswith("Microsoft.CodeAnalysis") for name in entries), identity
+            if identity == "Cordis.NET.Management":
+                model_path = "cordis/typert/Cordis.Management.cordis.model.json"
                 model_entries = [name for name in archive.namelist()
                                  if name.startswith("cordis/typert/") and not name.endswith("/")]
                 assert model_entries == [model_path], (identity, model_entries)
@@ -191,7 +231,7 @@ def inspect_packages(directory: Path, version: str) -> list[str]:
                                 for declaration in [declarations[root_id]]
                                 if declaration["accessibility"] == "Public"
                                 for attribute in declaration["attributes"]
-                                if attribute["name"] == "Cordis.Composition.RemoteServiceAttribute"]
+                                if attribute["name"] == "Cordis.Remote.RemoteServiceAttribute"]
                 assert len(service_keys) == 2 and set(service_keys) == {
                     "settingsController", "pluginManager"
                 }, (identity, service_keys)
@@ -205,7 +245,7 @@ def inspect_packages(directory: Path, version: str) -> list[str]:
             assert symbol_package.is_file(), (identity, "missing matching snupkg")
             with zipfile.ZipFile(symbol_package) as symbols:
                 assert f"{folder}/{assembly}.pdb" in symbols.namelist(), (identity, "missing product portable PDB")
-                if identity == "Cordis.NET.Composition":
+                if identity == "Cordis.NET.Typert.Build":
                     for path in ("analyzers/dotnet/cs/Cordis.Typert.Generator.pdb", "tools/net11.0/typert/Cordis.Typert.Compiler.pdb"):
                         assert path in symbols.namelist(), (identity, "missing native generator/compiler portable PDB", path)
 

@@ -92,7 +92,8 @@ internal static class ApplicationCommands
             var configuration = Path.Combine(profile, "cordis.yml");
             if (!File.Exists(configuration))
                 await File.WriteAllTextAsync(configuration, "[]\n");
-            await using var resolver = new ClrModuleResolver([.. CordisRemote.SharedContracts, typeof(IApplicationReady).Assembly]);
+            await using var resolver =
+                new ClrModuleResolver([.. CordisRemote.SharedContracts, typeof(IApplicationReady).Assembly]);
             using var toolchain = await DotnetPluginToolchain.OpenForRunAsync(
                 profile,
                 resolver,

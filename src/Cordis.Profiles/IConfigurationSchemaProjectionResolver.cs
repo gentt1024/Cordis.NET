@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 /// <summary>Optional document-discovery capability of a module resolver for plugins with a foreign declaration format.</summary>

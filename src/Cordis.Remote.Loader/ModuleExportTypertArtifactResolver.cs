@@ -10,10 +10,15 @@ public sealed class ModuleExportTypertArtifactResolver(IModuleExportAccessor acc
         string specifier,
         Uri baseUri,
         CancellationToken cancellationToken = default) =>
-        accessor.GetOrCreateExportFacetAsync<TypertContribution>(specifier, baseUri, ExtractContribution, cancellationToken);
+        accessor.GetOrCreateExportFacetAsync<TypertContribution>(
+            specifier,
+            baseUri,
+            ExtractContribution,
+            cancellationToken);
 
     /// <summary>Creates a contribution for a new facet, including a candidate being checked before publication.</summary>
     public static TypertContribution? ExtractContribution(object entry) => entry is ITypertArtifactProvider provider
-        ? provider.CreateTypertContribution() ?? throw new InvalidOperationException("The CLR Typert module returned no contribution.")
+        ? provider.CreateTypertContribution() ??
+        throw new InvalidOperationException("The CLR Typert module returned no contribution.")
         : null;
 }

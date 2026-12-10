@@ -13,7 +13,7 @@ import sys
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
-from package_inspection import inspect_restored_packages
+from package_inspection import inspect_restored_packages, read_build_invocations
 
 
 def package_feed_snapshot(directory):
@@ -59,7 +59,7 @@ def verify_multi_assembly(options, root, directory, version, project, run):
 
     def author(name, assembly, source, constants="", dependency=None):
         folder = directory / name
-        references = reference if source not in ("Private.cs", "Bridge.cs") else ""
+        references = reference.replace("Cordis.NET.Clr", "Cordis.NET.Clr.Abstractions") if source not in ("Private.cs", "Bridge.cs") else ""
         if dependency:
             references += f'<ProjectReference Include={quoteattr(str(dependency))}/>'
         path = project(folder, f'<AssemblyName>{assembly}</AssemblyName>' +
@@ -239,7 +239,7 @@ def main():
         author_project = project(author,
             '<AssemblyName>IndependentMultiEntry</AssemblyName><PackageId>IndependentMultiEntry</PackageId><Version>1.0.0-alpha</Version>' +
             ('<DefineConstants>WINDOWS</DefineConstants>' if os.name == 'nt' else ''),
-            f'<PackageReference Include="Cordis.NET.Clr" Version="{version}"/>')
+            f'<PackageReference Include="Cordis.NET.Clr.Abstractions" Version="{version}"/><PackageReference Include="Cordis.NET.Remote.Abstractions" Version="{version}"/><PackageReference Include="Cordis.NET.Typert.Build" PrivateAssets="all" Version="{version}"/>')
         shutil.copyfile(root / "tests/fixtures/ClrMultiEntry/Plugin.cs", author / "Plugin.cs")
         shutil.copyfile(root / "tests/fixtures/ClrMultiAssembly/NativeEntry.cs", author / "NativeEntry.cs")
         architecture = {'amd64': 'x64', 'x86_64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}[platform.machine().lower()]
@@ -286,11 +286,33 @@ def main():
             consumer = directory / "Consumer"
             consumer_project = project(consumer, '<OutputType>Exe</OutputType>',
                 f'<PackageReference Include="Cordis.NET.Clr.Toolchain" Version="{version}"/>' +
-                f'<PackageReference Include="Cordis.NET.Extensions" Version="{version}"/>' +
-                f'<PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/>' +
+                f'<PackageReference Include="Cordis.NET.Remote.Loader" Version="{version}"/>' +
+                f'<PackageReference Include="Cordis.NET.AspNetCore.Management" Version="{version}"/>' +
                 '<FrameworkReference Include="Microsoft.AspNetCore.App"/>')
             shutil.copyfile(root / "tests/fixtures/ClrMultiEntry/Consumer.cs", consumer / "Program.cs")
-            run("consumer-build", [options.dotnet, "build", consumer_project, "-c", "Release"])
+            run("consumer-build", [options.dotnet, "build", consumer_project, "-c", "Release",
+                                   "-v:diag", "-p:UseSharedCompilation=false", "-bl:" + str(options.output.resolve() / "consumer-build.binlog")])
+            published = directory / "consumer-publish"
+            run("consumer-publish", [options.dotnet, "publish", consumer_project, "-c", "Release",
+                                     "--no-build", "--no-restore", "-o", published])
+            assets = json.loads((consumer / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
+            libraries = sorted(assets["libraries"])
+            selected = {key.split("/")[0] for key in libraries}
+            if {"Cordis.NET.Clr.Build", "Cordis.NET.Typert.Build"} & selected:
+                raise ValueError("A development Host inherited author build tools")
+            required = {"Cordis.NET.Clr.Toolchain", "Cordis.NET.AspNetCore.Management",
+                        "Cordis.NET.Remote.Loader", "NuGet.Protocol"}
+            if not required <= selected:
+                raise ValueError(f"Missing development Host capabilities: {sorted(required - selected)}")
+            invocations = read_build_invocations(options.output / "consumer-build.log")
+            if any(t.startswith(("CordisTypert", "CordisCompleteLocalOutput")) for t in invocations["executedTargets"]):
+                raise ValueError("Author build tools ran while building the development Host.")
+            if "Cordis.Typert.Generator.dll" in invocations["cscAnalyzers"] or "EmbedCordisHostFrameworks" not in invocations["executedTargets"]:
+                raise ValueError("Unexpected compiler or framework manifest wiring in the development Host.")
+            (options.output / "development-host.json").write_text(json.dumps({
+                "libraries": libraries, "publishedAssemblies": sorted(p.name for p in published.glob("*.dll")),
+                "build": invocations, "buildLog": "consumer-build.binlog", "runtime": "JIT",
+            }, indent=2) + "\n", encoding="utf-8")
         stable = directory / "StableConsumer"
         stable_project = project(stable, '<OutputType>Exe</OutputType>',
             f'<PackageReference Include="Cordis.NET.Clr.Toolchain" Version="{version}"/>')

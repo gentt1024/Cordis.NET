@@ -68,10 +68,11 @@ def main():
     generator = root / "tools/Cordis.Typert.Generator/bin/Release/net11.0/Cordis.Typert.Generator.dll"
     compiler = root / "tools/Cordis.Typert.Compiler/bin/Release/net11.0/Cordis.Typert.Compiler.dll"
     core = root / "src/Cordis.Core/bin/Release/net11.0/Cordis.Core.dll"
-    composition = root / "src/Cordis.Composition/bin/Release/net11.0/Cordis.Composition.dll"
-    for prerequisite in (generator, compiler, core, composition):
+    remote = [root / "src" / ("Cordis." + name) / "bin/Release/net11.0" / ("Cordis." + name + ".dll")
+              for name in ("Scope", "Remote.Abstractions", "Remote")]
+    for prerequisite in (generator, compiler, core, *remote):
         if not prerequisite.is_file():
-            raise RuntimeError("Build the Release tools and Composition first: " + str(prerequisite))
+            raise RuntimeError("Build the Release tools and Remote first: " + str(prerequisite))
     steps = []
     status = "failed"
 
@@ -103,7 +104,7 @@ def main():
         for key, value in values.items():
             ET.SubElement(properties, key).text = value
         items = ET.SubElement(element, "ItemGroup")
-        for path in (core, composition):
+        for path in (core, *remote):
             reference = ET.SubElement(items, "Reference", Include=path.stem)
             ET.SubElement(reference, "HintPath").text = str(path)
         if client_model is None:
@@ -111,7 +112,7 @@ def main():
         else:
             reference = ET.SubElement(items, "Reference", Include="OptionalAuthor")
             ET.SubElement(reference, "HintPath").text = str(source / "OptionalAuthor/bin/Release/net11.0/OptionalAuthor.dll")
-        ET.SubElement(element, "Import", Project=str(root / "src/Cordis.Composition/buildTransitive/Cordis.NET.Composition.targets"))
+        ET.SubElement(element, "Import", Project=str(root / "tools/Cordis.Typert.Build/build/Cordis.NET.Typert.Build.targets"))
         path = folder / (name + ".csproj")
         ET.ElementTree(element).write(path, encoding="utf-8")
         return folder, path

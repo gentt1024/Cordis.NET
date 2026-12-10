@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 /// <summary>A root-owned callable matching the DSH configuration path helper.</summary>

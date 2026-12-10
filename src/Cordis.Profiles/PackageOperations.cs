@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 /// <summary>An exact package identity and an explicitly selected source. Sources are interpreted by the platform toolchain.</summary>

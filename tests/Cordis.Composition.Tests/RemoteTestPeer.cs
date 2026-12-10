@@ -1,4 +1,5 @@
 using Cordis.Remote;
+
 namespace Cordis.Composition.Tests;
 
 internal static class RemoteTestPeer

@@ -44,7 +44,9 @@ Deliver `clientArtifact.Module` and its declaration together, using the same mod
 Generate an independent client with service `settingsController`, client name `SettingsClient` and namespace `Example.Settings`, using Composition's saved model and the [client project settings](typert-models.md#generate-an-independent-net-remote-client-emit-dotnet). This example uses a Host at `http://localhost:5000`; replace that address with your mapped endpoint and supply its authorization through HttpClient as required:
 
 ```csharp
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Configuration;
+using Cordis.Management;
 using Example.Settings;
 using System.Text.Json;
 

@@ -11,9 +11,27 @@ from release_artifact import prepare, verify
 class ReleaseArtifactTests(unittest.TestCase):
     # This is the release contract, independently enumerated from the sealing helper.
     packages = (
-        "Cordis.NET.Core", "Cordis.NET.Composition", "Cordis.NET.Extensions",
-        "Cordis.NET.Clr", "Cordis.NET.Clr.Toolchain", "Cordis.NET.Hosting", "Cordis.NET.AspNetCore",
-        "Cordis.NET.JavaScript", "Cordis.NET.Tool",
+        "Cordis.NET.Core",
+        "Cordis.NET.Scope",
+        "Cordis.NET.Services",
+        "Cordis.NET.Configuration",
+        "Cordis.NET.Loader",
+        "Cordis.NET.Clr.Abstractions",
+        "Cordis.NET.Remote.Abstractions",
+        "Cordis.NET.Profiles",
+        "Cordis.NET.Remote",
+        "Cordis.NET.Remote.Loader",
+        "Cordis.NET.ClientModules",
+        "Cordis.NET.Management",
+        "Cordis.NET.Clr",
+        "Cordis.NET.Clr.Toolchain",
+        "Cordis.NET.Hosting",
+        "Cordis.NET.AspNetCore",
+        "Cordis.NET.AspNetCore.Management",
+        "Cordis.NET.JavaScript",
+        "Cordis.NET.Clr.Build",
+        "Cordis.NET.Typert.Build",
+        "Cordis.NET.Tool",
     )
 
     def test_complete_validated_batch_seals_only_public_packages(self):

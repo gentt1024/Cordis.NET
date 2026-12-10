@@ -8,7 +8,10 @@ namespace RemoteRoles;
 public sealed class Entry : IClrPluginModule, ITypertArtifactProvider
 {
     /// <inheritdoc />
-    public IPlugin CreatePlugin() => new Plugin<object?> { Apply = (context, _) => context.Provide("echo:remote", new Echo()) };
+    public IPlugin CreatePlugin() => new Plugin<object?>
+    {
+        Apply = (context, _) => context.Provide("echo:remote", new Echo())
+    };
 
     /// <inheritdoc />
     public TypertContribution CreateTypertContribution() => EchoTypert.Contribution("RemoteAuthor");

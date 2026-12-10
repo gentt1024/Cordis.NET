@@ -65,7 +65,7 @@ The call to `answer()` is an ordinary C# call. A network server or Remote contra
 |---|---|
 | Understand dependencies, service visibility and plugin cleanup | [Core concepts](core-concepts.md). |
 | Write in-process services, typed events and application boot | [Plugin and application authoring](plugin-authoring.md). |
-| Load static modules from configuration and update them | Add `Cordis.NET.Composition` at the same version; follow the [Composition example](../examples/Composition/Program.cs). |
+| Load static modules from configuration and update them | Add `Cordis.NET.Profiles` at the same version; follow the [Composition example](../examples/Composition/Program.cs). |
 | Expose selected services to .NET or Web clients | [Remote authoring](remote-authoring.md). |
 | Generate a provider-independent .NET or Web client | [Typert models and independent clients](typert-models.md) and [backend support](development.md#generation-backend-support). |
 | Install independently deployed CLR plugins | [Managed plugin](../examples/ManagedPlugin/README.md), [managed application](../examples/ManagedApplication/README.md) and [CLR artifacts](clr-artifacts.md). |

@@ -1,4 +1,5 @@
 using Cordis.Loading;
+
 namespace Cordis.Application;
 
 internal sealed class UnsupportedBundlePlatformException(string message) : PlatformNotSupportedException(message);

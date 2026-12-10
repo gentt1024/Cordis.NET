@@ -2,17 +2,17 @@
 
 [English](remote-authoring.md) | 中文
 
-在服务项目中添加 `Cordis.NET.Composition`，在 HTTP/WebSocket 宿主中添加 `Cordis.NET.AspNetCore`。提供显式 `System.Text.Json` 元数据、在 Cordis Context 中提供真实服务实例，并注册生成的贡献。仅做声明不会自动启动或暴露提供者。
+在服务项目中添加 `Cordis.NET.Remote.Abstractions`，在 HTTP/WebSocket 宿主中添加 `Cordis.NET.AspNetCore`。提供显式 `System.Text.Json` 元数据、在 Cordis Context 中提供真实服务实例，并注册生成的贡献。仅做声明不会自动启动或暴露提供者。
 
 从保存声明模型生成独立于提供者的 DTO 与客户端见 [Typert 声明模型与独立客户端](typert-models.zh.md)；向 Remote 监听者转发强类型事件见 [Remote 事件](remote-events.zh.md)。
 
 ## 声明与生成原生 Remote 合同
 
-`Cordis.NET.Composition` 在 NuGet 分析器目录中附带 Roslyn 分析器。使用 `[RemoteService]` 与显式 `[RemoteMethod]` 标记公开的顶层非泛型 `partial` 类，并配以源生成 `JsonSerializerContext` 描述边界类型。示例取自[独立 Remote 作者夹具](../tests/fixtures/TypertConsumer/Author.cs)：
+`Cordis.NET.Typert.Build` 在 NuGet 分析器目录中附带 Roslyn 分析器。使用 `[RemoteService]` 与显式 `[RemoteMethod]` 标记公开的顶层非泛型 `partial` 类，并配以源生成 `JsonSerializerContext` 描述边界类型。示例取自[独立 Remote 作者夹具](../tests/fixtures/TypertConsumer/Author.cs)：
 
 ```csharp
 using System.Text.Json.Serialization;
-using Cordis.Composition;
+using Cordis.Remote;
 
 public sealed record EchoRequest(string Text, int Count);
 public sealed record EchoReply(string Text, int Count);

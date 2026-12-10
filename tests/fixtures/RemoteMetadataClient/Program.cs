@@ -114,7 +114,8 @@ var methods = new[]
             """{"type":"object","properties":{"__proto__":{"type":"string"}},"required":["__proto__"]}""")),
     Method("binary", binary)
 };
-var artifact = TypertClientGenerator.GenerateClient(TypertArtifacts.Contribution("metadata-package", "Metadata", methods));
+var artifact =
+    TypertClientGenerator.GenerateClient(TypertArtifacts.Contribution("metadata-package", "Metadata", methods));
 Directory.CreateDirectory(args[0]);
 foreach (var (name, content) in new[]
          {

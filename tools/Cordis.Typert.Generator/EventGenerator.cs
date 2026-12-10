@@ -29,7 +29,10 @@ public sealed class EventGenerator : IIncrementalGenerator
             .Select(static (file, token) => file.GetText(token)?.ToString() ?? "")
             .Collect();
         context.RegisterSourceOutput(
-            events.Collect().Combine(context.CompilationProvider).Combine(artifacts)
+            events
+                .Collect()
+                .Combine(context.CompilationProvider)
+                .Combine(artifacts)
                 .Combine(GeneratorReferenceInputs.ProjectDirectory(context))
                 .Combine(GeneratorReferenceInputs.Documentation(context)),
             static (output, input) =>
@@ -39,7 +42,8 @@ public sealed class EventGenerator : IIncrementalGenerator
                     return;
                 var prepared = new Lazy<SourceContractReader.PreparedCompilation>(() =>
                     SourceContractReader.Prepare((CSharpCompilation)compilation));
-                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() => GeneratorReferenceInputs.Read(documentation, output.CancellationToken));
+                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() =>
+                    GeneratorReferenceInputs.Read(documentation, output.CancellationToken));
                 var models = saved
                     .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
                     .ToArray();
@@ -50,7 +54,8 @@ public sealed class EventGenerator : IIncrementalGenerator
                         var model = SourceContractReader.ReadDeclarations(
                             prepared.Value,
                             directory,
-                            [SourceContractReader.MetadataName(symbol)], referenceDocumentation: docs.Value);
+                            [SourceContractReader.MetadataName(symbol)],
+                            referenceDocumentation: docs.Value);
                         var contract = DeclarationEventContract.Read(model, model.Roots.Single());
                         foreach (var savedModel in models)
                         {
@@ -122,8 +127,7 @@ public sealed class EventGenerator : IIncrementalGenerator
         if (contract.Subject is null)
         {
             output
-                .Append(
-                    "public static global::Cordis.Remote.TypertRemoteEventDefinition Definition { get; } = new(")
+                .Append("public static global::Cordis.Remote.TypertRemoteEventDefinition Definition { get; } = new(")
                 .Append(name)
                 .Append(", [")
                 .Append(string.Join(",", contract.Parameters.Select(p => Codec(p.Type))))
@@ -157,8 +161,7 @@ public sealed class EventGenerator : IIncrementalGenerator
                 .Append("private static readonly global::Cordis.Remote.TypertCodec Result = ")
                 .Append(Codec(contract.Result!))
                 .Append(";\n")
-                .Append(
-                    "public static global::Cordis.Remote.TypertRemoteEventDefinition Forward(global::System.Func<")
+                .Append("public static global::Cordis.Remote.TypertRemoteEventDefinition Forward(global::System.Func<")
                 .Append(subject)
                 .Append(
                     ", global::Cordis.Remote.TypertRemoteEventTarget> project) => global::Cordis.Remote.TypertEventListeners.Waterfall<")

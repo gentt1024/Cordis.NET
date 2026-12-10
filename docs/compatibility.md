@@ -6,7 +6,25 @@ Cordis.NET targets the pinned DeepSeek Harness vendored Cordis behavior in [upst
 
 This document records **current** behavior contracts, author migrations, and retained .NET platform adaptations. Historical slice diaries (`2026-10` through `2026-11`) are preserved in [archive/2026-10-compatibility-log.md](archive/2026-10-compatibility-log.md).
 
-The unreleased package split keeps `IClrPluginModule`, `IClrTypertModule` and `ClrModuleResolver` in `Cordis.Clr.dll`. Ordinary plugins and Hosts that load prepared artifacts reference `Cordis.NET.Clr`. Hosts using `DotnetPluginToolchain`, `ProfileNuGetPackage`, `ClrLocalProject`, `DevelopmentBuildProcess` or `DevelopmentBuildLine` reference the matching `Cordis.NET.Clr.Toolchain` and recompile their callers. The namespace stays `Cordis.Clr`; previously compiled calls to those five types bind to the old assembly. Install the matching CLI as a unit. Binary compatibility across alpha builds is not guaranteed. Products that admit modules by file digest must qualify and seal the new bytes.
+## Unreleased package migration
+
+Rebuild Hosts, authors and plugins against one batch. The previous `Composition` and
+`Extensions` packages have no compatibility shells. Select the packages that own the features
+your code uses (all package names below have the `Cordis.NET.` prefix).
+
+| Consumer | Direct package or source change |
+| --- | --- |
+| Core plugin, Timer/Console, typed configuration or scope | Core (`Cordis`), Services (`Cordis.Services`), Configuration (`Cordis.Configuration`), Scope (`Cordis.Scoping`) as required. |
+| Static Loader or Profile application | Loader (`Cordis.Loading`); Profiles (`Cordis.Application`) adds YAML, Include, boot, settings and development sessions. Bare Loader users of `cordis:include` call `Include.Register(loader)` before mounting. |
+| CLR plugin or fixed Host | Plugins implement `Cordis.Clr.IClrPluginModule` from Clr.Abstractions. A Host that loads prepared bundles references Clr. A Host that builds source or obtains NuGet packages adds Clr.Toolchain. |
+| Remote plugin and dynamic Host | Replace `IClrTypertModule` with `ITypertArtifactProvider` from Remote.Abstractions. The Host adds Remote.Loader and explicitly shares `CordisRemote.SharedContracts` with its CLR resolver. |
+| Model and Complete authors | Reference Typert.Build for extraction/generation and Clr.Build for Complete in the author project, each with `PrivateAssets="all"`. A saved external declaration model is selected via the corresponding explicit reference model input. |
+| HTTP or management Host | AspNetCore serves static Remote calls and connections. Management supplies Profile management services, ClientModules owns the client graph, and AspNetCore.Management mounts them. Install the matching CLI as one tool. |
+
+The `Cordis.Clr` namespace remains available across the relevant assemblies. Existing binaries still reference types in
+their previous assemblies even where the namespace is unchanged.
+Rebuild and requalify shared contracts and package locks. Products that approve file digests
+must qualify the new bytes before admitting them.
 
 ## Current baseline and author migration
 
@@ -27,7 +45,7 @@ In addition to the `0.2.2-alpha.2` changes above, consumers upgrading directly f
 - **Log levels:** `Error = 0`, `Warn = 1`, `Info = 2`, `Debug = 3`. Custom log exporters should move explicit defaults into `Levels["default"]`; named level entries take precedence. In persisted records, migrate old `Info` (`1`) to `2` and old `Warn` (`2`) to `1`; migrate numeric filter thresholds according to the message set you want to see (old `1` had no exact cutoff in the new order; old `2` and new `2` both include Error, Warn, and Info).
 - **Timer iterators:** Await each `MoveNextAsync` before issuing another read on the shared `Current`.
 
-See [porting differences](porting-differences.md), [Cordis.NET.Core](../src/Cordis.Core/README.md), and [Cordis.NET.Extensions](../src/Cordis.Extensions/README.md).
+See [porting differences](porting-differences.md), [Cordis.NET.Core](../src/Cordis.Core/README.md), and [Cordis.NET.Profiles](../src/Cordis.Profiles/README.md).
 
 ## Remote calls and admission
 
@@ -112,7 +130,7 @@ A genuine fidelity bug must be fixed and affected consumers migrated directly (d
 
 | Path | Supported behavior | Boundary |
 |---|---|---|
-| Static Core and Composition | JIT and Native AOT; static module registration, lifecycle, configuration, profiles, and selected extensions | New plugin code requires republishing the application. |
+| Static Core, Loader and Profile composition | JIT and Native AOT; static module registration, lifecycle, configuration, profiles, and selected extensions | New plugin code requires republishing the application. |
 | CLR adapter | Runtime loading, replacement, rollback, and cooperative unload of managed assemblies | Ordinary runtime only; retained CLR references or OS handles can delay collection and file deletion. |
 | JavaScript adapter | Actual `!!js` evaluation and a controlled context bridge through Jint | Trusted configuration only; no Node module environment, sandbox, or Native AOT support. |
 
