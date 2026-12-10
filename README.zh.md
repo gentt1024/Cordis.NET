@@ -35,7 +35,7 @@ dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2
 | 注册插件、提供服务并管理生命周期 | `Cordis.NET.Core`，先读[核心概念](docs/core-concepts.zh.md)与[编写进程内插件与应用](docs/plugin-authoring.zh.md)。 |
 | 按配置组合应用，并在运行时更新 | `Cordis.NET.Composition`，参考 [Composition 示例](examples/Composition/Program.cs)、[配置声明](docs/configuration-description.zh.md)与 [Settings](docs/settings.zh.md)。 |
 | 向生成的 .NET 或 Web 客户端提供选定服务 | `Cordis.NET.Composition` 提供声明、绑定和客户端；`Cordis.NET.AspNetCore` 提供 HTTP／WebSocket 适配。见 [Remote 编写指南](docs/remote-authoring.zh.md)与 [Typert 声明模型](docs/typert-models.zh.md)。 |
-| 安装并加载独立 CLR 插件 | `Cordis.NET.Clr`，阅读 [CLR 制品指南](docs/clr-artifacts.zh.md)、[托管插件](examples/ManagedPlugin/README.zh.md)和[托管应用](examples/ManagedApplication/README.zh.md)。 |
+| 安装并加载独立 CLR 插件 | 用 `Cordis.NET.Clr` 加载；开发分支的安装能力使用 `Cordis.NET.Clr.Toolchain`。阅读 [CLR 制品指南](docs/clr-artifacts.zh.md)、[托管插件](examples/ManagedPlugin/README.zh.md)和[托管应用](examples/ManagedApplication/README.zh.md)。 |
 | 接入 Microsoft Generic Host | `Cordis.NET.Hosting`，见[包指南](src/Cordis.Hosting/README.zh.md)。 |
 
 `Cordis.NET.Tool` 提供 `cordis` CLI。`Cordis.NET.Extensions` 提供 `ProfileSession`、HMR 协调以及定时器／控制台服务；`Cordis.NET.JavaScript` 通过 Jint 求值可信 `!!js` 配置表达式（不提供沙箱）。静态 Core／Composition 应用支持 Native AOT，动态 CLR 加载和 Jint 需要普通运行时。包名使用 `Cordis.NET.*`，命名空间和程序集使用 `Cordis.*`。

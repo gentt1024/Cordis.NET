@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <PackageId>Cordis.NET.Clr.Toolchain</PackageId>
+    <Description>NuGet acquisition and SDK preparation of CLR plugin artifacts for Cordis.NET development Hosts.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cordis.Clr/Cordis.Clr.csproj" />
+    <Compile Include="../Cordis.Composition/LocalPath.cs" Link="LocalPath.cs" />
+    <PackageReference Include="NuGet.Protocol" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+</Project>

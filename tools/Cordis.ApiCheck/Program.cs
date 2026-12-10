@@ -8,6 +8,7 @@ var names = new[]
     "Cordis.Composition",
     "Cordis.Extensions",
     "Cordis.Clr",
+    "Cordis.Clr.Toolchain",
     "Cordis.Hosting",
     "Cordis.AspNetCore",
     "Cordis.JavaScript"

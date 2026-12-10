@@ -285,7 +285,7 @@ def main():
         if not options.stable_publication_only:
             consumer = directory / "Consumer"
             consumer_project = project(consumer, '<OutputType>Exe</OutputType>',
-                f'<PackageReference Include="Cordis.NET.Clr" Version="{version}"/>' +
+                f'<PackageReference Include="Cordis.NET.Clr.Toolchain" Version="{version}"/>' +
                 f'<PackageReference Include="Cordis.NET.Extensions" Version="{version}"/>' +
                 f'<PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/>' +
                 '<FrameworkReference Include="Microsoft.AspNetCore.App"/>')
@@ -293,7 +293,7 @@ def main():
             run("consumer-build", [options.dotnet, "build", consumer_project, "-c", "Release"])
         stable = directory / "StableConsumer"
         stable_project = project(stable, '<OutputType>Exe</OutputType>',
-            f'<PackageReference Include="Cordis.NET.Clr" Version="{version}"/>')
+            f'<PackageReference Include="Cordis.NET.Clr.Toolchain" Version="{version}"/>')
         shutil.copyfile(root / "tests/fixtures/ClrMultiEntry/StableConsumer.cs", stable / "Program.cs")
         run("stable-consumer-build", [options.dotnet, "build", stable_project, "-c", "Release"])
         feed_receipt = seal_dependency_feed(directory / "cache", options.packages, dependency_feed)

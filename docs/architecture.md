@@ -149,7 +149,7 @@ validate through the existing Loader, and perform one source commit. Explicit de
 carry detached data; Composition interprets form metadata and redacts settings. They do not add a
 second validator. Schemastery and JSON Schema are separate projections with explicit limitations.
 
-`DotnetPluginToolchain` owns NuGet acquisition and SDK preparation in Clr. Profile operations hold
+`DotnetPluginToolchain` owns NuGet acquisition and SDK preparation in the optional Clr.Toolchain assembly. Profile operations hold
 the existing file/mutation lock, then enter the session queue for publication and reconciliation.
 Build execution approval is independent of DSH version grants. The ASP.NET Core adapter and CLI
 call these same operations. HTTP generations and content revisions fence stale requests; active

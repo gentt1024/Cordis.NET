@@ -2,7 +2,7 @@
 
 English | [中文](https://github.com/gentt1024/Cordis.NET/blob/main/src/Cordis.Clr/README.zh.md)
 
-Load independently deployed CLR plugins from complete artifact directories, replace their code, and request cooperative unload. The package also provides the SDK/NuGet toolchain used by profile installation.
+Load independently deployed CLR plugins from complete artifact directories, replace their code and request cooperative unload. In unreleased source, the matching `Cordis.NET.Clr.Toolchain` supplies profile installation and local project evaluation.
 
 ## Install
 

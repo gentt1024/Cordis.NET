@@ -12,7 +12,7 @@ class ReleaseArtifactTests(unittest.TestCase):
     # This is the release contract, independently enumerated from the sealing helper.
     packages = (
         "Cordis.NET.Core", "Cordis.NET.Composition", "Cordis.NET.Extensions",
-        "Cordis.NET.Clr", "Cordis.NET.Hosting", "Cordis.NET.AspNetCore",
+        "Cordis.NET.Clr", "Cordis.NET.Clr.Toolchain", "Cordis.NET.Hosting", "Cordis.NET.AspNetCore",
         "Cordis.NET.JavaScript", "Cordis.NET.Tool",
     )
 

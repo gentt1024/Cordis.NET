@@ -6,6 +6,8 @@ Cordis.NET 遵循 [upstream.lock.json](../upstream.lock.json) 中锁定的 DeepS
 
 本文档记录**现行**行为契约、作者迁移与保留的 .NET 平台适配。早期历史切片记录（2026-10 至 2026-11）已原样归档至 [archive/2026-10-compatibility-log.zh.md](archive/2026-10-compatibility-log.zh.md)。
 
+开发分支将 `IClrPluginModule`、`IClrTypertModule` 和 `ClrModuleResolver` 保留在 `Cordis.Clr.dll`。普通插件和加载已准备制品的 Host 继续引用 `Cordis.NET.Clr`。使用 `DotnetPluginToolchain`、`ProfileNuGetPackage`、`ClrLocalProject`、`DevelopmentBuildProcess` 或 `DevelopmentBuildLine` 的 Host 和扩展须引用配套的 `Cordis.NET.Clr.Toolchain` 并重新编译。命名空间仍为 `Cordis.Clr`，先前编译的调用方绑定到旧程序集。CLI 按同批工具整体安装。alpha 构建之间没有二进制兼容承诺。按文件摘要准入的产品须验收并重新封存新字节。
+
 ## 当前基线与作者迁移
 
 正式行为基线继续保持 DSH `0.2.2-rc.5`（`9c2670d`）与 Cordis `4.1.0`。

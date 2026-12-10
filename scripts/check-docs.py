@@ -11,7 +11,7 @@ REPO_BLOB_PREFIX = "https://github.com/gentt1024/Cordis.NET/blob/main/"
 
 PACKAGES = [
     "src/Cordis.Core", "src/Cordis.Composition", "src/Cordis.Extensions",
-    "src/Cordis.Clr", "src/Cordis.JavaScript", "src/Cordis.Hosting", "src/Cordis.AspNetCore",
+    "src/Cordis.Clr", "src/Cordis.Clr.Toolchain", "src/Cordis.JavaScript", "src/Cordis.Hosting", "src/Cordis.AspNetCore",
     "tools/Cordis.Cli", "examples/Greeting.Plugin",
 ]
 

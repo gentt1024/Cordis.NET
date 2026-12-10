@@ -2,7 +2,7 @@
 
 [English](https://github.com/gentt1024/Cordis.NET/blob/main/src/Cordis.Clr/README.md) | 中文
 
-从完整制品目录加载独立部署的 CLR 插件、替换代码并请求协作卸载；同时提供 Profile 安装使用的 SDK／NuGet 工具链。
+从完整制品目录加载独立部署的 CLR 插件、替换代码并请求协作卸载。开发分支中，Profile 安装和本地源码求值由同版本的 `Cordis.NET.Clr.Toolchain` 提供。
 
 ## 安装
 

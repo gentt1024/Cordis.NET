@@ -15,7 +15,7 @@ status and validation evidence are documented independently in `docs/compatibili
 `docs/validation.md`.
 
 Third-party packages are resolved by exact versions in project files and packages.lock.json.
-Their respective licenses remain applicable. YAML is parsed with YamlDotNet's low-level
+Their respective licenses remain applicable. The optional CLR toolchain uses NuGet.Protocol for package acquisition. YAML is parsed with YamlDotNet's low-level
 parser/emitter; optional JS evaluation uses Jint. Reference-only TypeScript/Vitest/js-yaml
 dependencies are development tools and are never runtime dependencies of C# consumers.
 

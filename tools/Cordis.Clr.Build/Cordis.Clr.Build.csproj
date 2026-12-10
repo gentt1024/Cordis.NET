@@ -6,6 +6,6 @@
   <ItemGroup>
     <Reference Include="Microsoft.Build.Framework" HintPath="$(MSBuildBinPath)/Microsoft.Build.Framework.dll" Private="false" />
     <Reference Include="Microsoft.Build.Utilities.Core" HintPath="$(MSBuildBinPath)/Microsoft.Build.Utilities.Core.dll" Private="false" />
-    <Compile Include="../../src/Cordis.Clr/BundleFiles.cs;../../src/Cordis.Clr/LocalBuildFiles.cs;../../src/Cordis.Clr/ClrBundleMetadata.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Cordis.Clr.Toolchain/BundleFiles.cs;../../src/Cordis.Clr.Toolchain/LocalBuildFiles.cs;../../src/Cordis.Clr.Toolchain/ClrBundleMetadata.cs" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

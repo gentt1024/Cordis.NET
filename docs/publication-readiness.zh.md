@@ -16,7 +16,7 @@
 
 在最终候选上运行既有 CI，要求其已配置的检查通过。CI 与 release 共用锁定的源码发现、分片及各平台严格并集。Windows 和 Ubuntu 在 GitHub Actions 执行 native JIT/AOT、作者与包验证；macOS 通过[实体 macOS 验收](validation.zh.md#实体-macos-验收)门禁（大小写敏感 APFS 卷上的 JIT 与真实 Chrome）消费同一 Linux 生产的作者批次。PR 结果验证的是该候选，发行 tag 仍须产生自己的正式证据。
 
-发布白名单包含 `Cordis.NET.*` 下的 Core、Composition、Extensions、Clr、Hosting、AspNetCore、JavaScript 和 Tool，以及对应符号包。`Cordis.Example.Greeting` 参与验证，但不发布。
+发布白名单包含 `Cordis.NET.*` 下的 Core、Composition、Extensions、Clr、Clr.Toolchain、Hosting、AspNetCore、JavaScript 和 Tool，以及对应符号包。`Cordis.Example.Greeting` 参与验证，但不发布。
 
 检查实际 nupkg/snupkg 批次，并运行其离线调试消费者：
 
@@ -52,7 +52,7 @@ python scripts/package_inspection.py --directory artifacts/release-packages --ve
 
 ## 核验公开分发
 
-发布作业成功后，确认八个 NuGet 包均可公开下载，且载荷与封存批次一致。NuGet 新增签名单独记录。传播期间的 404 不算下载成功，也不应因此重新推包。
+发布作业成功后，确认发布白名单内的 NuGet 包均可公开下载，且载荷与封存批次一致。NuGet 新增签名单独记录。传播期间的 404 不算下载成功，也不应因此重新推包。
 
 提供源码归档、浏览器运行时与作者工具归档，以及匹配的 manifest、证据和校验和。作者工具归档必须是正式平台检查实际消费的那份。宣布分发完成前，按已记录摘要核对公共附件下载。早期包批次与历史 PR 结果不能替代本次证据。
 

@@ -4,6 +4,8 @@
 
 构建本地插件源，启动 ASP.NET Core Host，再通过浏览器页面安装 CLR 插件并编辑配置。这个回环开发应用使用原生 Profile、包、Settings 和浏览器模块所有者。
 
+本例 Host 负责安装插件，因此引用 CLR 工具链。示例插件只引用 CLR 运行包。
+
 ## 准备环境
 
 使用源码检出、`global.json` 固定的 SDK、匹配的 ASP.NET Core 运行时，并能访问配置的 NuGet 和 npm 源。构建浏览器制品需要 Node 22 或更新版本。以下命令均在仓库根目录执行。

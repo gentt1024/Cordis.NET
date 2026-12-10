@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Cordis.NET.Clr" Version="[$(CordisTestVersion)]" />
+    <PackageReference Include="Cordis.NET.Clr.Toolchain" Version="[$(CordisTestVersion)]" />
     <PackageReference Include="Cordis.NET.Extensions" Version="[$(CordisTestVersion)]" />
   </ItemGroup>
 </Project>

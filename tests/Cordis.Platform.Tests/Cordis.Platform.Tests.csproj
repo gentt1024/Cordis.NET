@@ -8,7 +8,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio"><PrivateAssets>all</PrivateAssets></PackageReference>
-    <ProjectReference Include="../../src/Cordis.Clr/Cordis.Clr.csproj" />
+    <ProjectReference Include="../../src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj" />
     <ProjectReference Include="../../src/Cordis.Extensions/Cordis.Extensions.csproj" />
     <ProjectReference Include="../../src/Cordis.Hosting/Cordis.Hosting.csproj" />
     <ProjectReference Include="../../src/Cordis.JavaScript/Cordis.JavaScript.csproj" />

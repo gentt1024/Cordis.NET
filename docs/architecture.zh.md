@@ -61,7 +61,7 @@ Composition 拥有原生 Typert 声明模型、显式 JSON 编解码器、Fiber 
 
 `SettingsPolicy` 在 Core 之上筛选字段。有序编辑构造一份完整原始候选，经由现有 Loader 校验并执行单次源码提交。显式描述符注解携带分离数据，Composition 据此解释表单元数据并脱敏设置，不引入第二套校验器。Schemastery 与 JSON Schema 是带有显式限制的独立投影。
 
-`DotnetPluginToolchain` 在 Clr 中拥有 NuGet 获取与 SDK 准备。Profile 操作持有既有文件/变更锁，随后进入会话队列发布与协调。构建执行批准独立于 DSH 版本豁免。ASP.NET Core 适配器与 CLI 调用同一套操作。HTTP generation 与内容 revision 阻挡过期请求；活跃安装等待不提供持久化回执，绝不授权在响应未知后重放写操作。
+`DotnetPluginToolchain` 在可选的 Clr.Toolchain 程序集中负责 NuGet 获取与 SDK 准备。Profile 操作持有既有文件/变更锁，随后进入会话队列发布与协调。构建执行批准独立于 DSH 版本豁免。ASP.NET Core 适配器与 CLI 调用同一套操作。HTTP generation 与内容 revision 阻挡过期请求；活跃安装等待不提供持久化回执，绝不授权在响应未知后重放写操作。
 
 `ClientArtifact` 继续捕获不可变字节；`ClientModuleCatalog` 补足选定依赖与图身份；TypeScript 包复用固定的 Cordis/Loader、模块条目与 SlotCore 机制。编译后的工厂注册是可选浏览器作者路径，后端 C# 作者不需要 Node。完成的 catalog 由宿主发布，构建失败须保留上一份完整 catalog。产品页面与身份归应用所有。
 

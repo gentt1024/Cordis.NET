@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Ordinary CLR plugins and prepared-module Hosts keep `Cordis.NET.Clr`. Package management and SDK-backed development move to `Cordis.NET.Clr.Toolchain`; recompile toolchain callers with the matching package.
+
 - Restore one declared NuGet root with `install ID`, or all NuGet roots together with `install --packages-only`, without evaluating local projects.
 
 - Relative local links and managed entry projects can move with their declaring profile. Absolute links keep their original location.

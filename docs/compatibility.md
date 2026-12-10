@@ -6,6 +6,8 @@ Cordis.NET targets the pinned DeepSeek Harness vendored Cordis behavior in [upst
 
 This document records **current** behavior contracts, author migrations, and retained .NET platform adaptations. Historical slice diaries (`2026-10` through `2026-11`) are preserved in [archive/2026-10-compatibility-log.md](archive/2026-10-compatibility-log.md).
 
+The unreleased package split keeps `IClrPluginModule`, `IClrTypertModule` and `ClrModuleResolver` in `Cordis.Clr.dll`. Ordinary plugins and Hosts that load prepared artifacts reference `Cordis.NET.Clr`. Hosts using `DotnetPluginToolchain`, `ProfileNuGetPackage`, `ClrLocalProject`, `DevelopmentBuildProcess` or `DevelopmentBuildLine` reference the matching `Cordis.NET.Clr.Toolchain` and recompile their callers. The namespace stays `Cordis.Clr`; previously compiled calls to those five types bind to the old assembly. Install the matching CLI as a unit. Binary compatibility across alpha builds is not guaranteed. Products that admit modules by file digest must qualify and seal the new bytes.
+
 ## Current baseline and author migration
 
 The formal behavior baseline remains DSH `0.2.2-rc.5` (`9c2670d`) with Cordis `4.1.0`.

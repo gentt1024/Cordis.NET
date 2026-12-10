@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Cordis.AspNetCore/Cordis.AspNetCore.csproj"/>
-    <ProjectReference Include="../../src/Cordis.Clr/Cordis.Clr.csproj"/>
+    <ProjectReference Include="../../src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj"/>
   </ItemGroup>
   <Import Project="../../src/Cordis.Composition/buildTransitive/Cordis.NET.Composition.targets" />
   <Target Name="GeneratePluginManagerClient" BeforeTargets="CoreCompile" DependsOnTargets="CordisTypertEmitDotnetClient"

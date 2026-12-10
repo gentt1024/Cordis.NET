@@ -110,6 +110,14 @@ def main():
     (options.output / "results.json").write_text(json.dumps(outcomes, indent=2) + "\n", encoding="utf-8")
     failed = any(outcome["exitCode"] != 0 for outcome in outcomes)
     if options.packages and not failed:
+        # These fixtures declare only the prepared-module runtime (no package management).
+        for name in ("Host", "Plugin"):
+            assets = json.loads((fixtures / name / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
+            packages = {key.split("/")[0] for key, library in assets["libraries"].items() if library["type"] == "package"}
+            forbidden = {"Cordis.NET.Clr.Toolchain", "Newtonsoft.Json", "System.Security.Cryptography.Pkcs",
+                         "System.Security.Cryptography.ProtectedData"}
+            unexpected = {package for package in packages if package.startswith("NuGet.") or package in forbidden}
+            assert not unexpected, (name, sorted(unexpected))
         restored = inspect_restored_packages(options.output / "cache", options.packages)
         (options.output / "package-origin.json").write_text(json.dumps(restored, indent=2) + "\n", encoding="utf-8")
     return int(failed)

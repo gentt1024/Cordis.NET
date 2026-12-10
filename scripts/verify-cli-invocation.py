@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 dotnet = os.environ.get("DOTNET_HOST_PATH", "dotnet")
 directory = Path(tempfile.mkdtemp(prefix="cordis-cli-invocation-"))
 project = directory / "InvocationConsumer.csproj"
-references = "".join(f'<Reference Include="Cordis.{name}"><HintPath>{escape(str(ROOT / "src" / ("Cordis." + name) / "bin/Release/net11.0" / ("Cordis." + name + ".dll")))}</HintPath></Reference>' for name in ("Core", "Composition", "Clr"))
+references = "".join(f'<Reference Include="Cordis.{name}"><HintPath>{escape(str(ROOT / "src" / ("Cordis." + name) / "bin/Release/net11.0" / ("Cordis." + name + ".dll")))}</HintPath></Reference>' for name in ("Core", "Composition", "Clr", "Clr.Toolchain"))
 references += f'<Reference Include="YamlDotNet"><HintPath>{escape(str(ROOT / "tools/Cordis.Cli/bin/Release/net11.0/YamlDotNet.dll"))}</HintPath></Reference>'
 project.write_text(f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup><ItemGroup>{references}</ItemGroup></Project>')
 (directory / "NuGet.Config").write_text('<configuration><packageSources><clear /></packageSources></configuration>')

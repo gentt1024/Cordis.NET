@@ -22,6 +22,7 @@ PACKAGE_LAYOUTS = {
     "Cordis.NET.Composition": ("lib/net11.0", "Cordis.Composition", "T:Cordis.Composition.Loader", {"Cordis.NET.Core"}),
     "Cordis.NET.Extensions": ("lib/net11.0", "Cordis.Extensions", "T:Cordis.Extensions.TimerService", {"Cordis.NET.Core", "Cordis.NET.Composition"}),
     "Cordis.NET.Clr": ("lib/net11.0", "Cordis.Clr", "T:Cordis.Clr.ClrModuleResolver", {"Cordis.NET.Composition"}),
+    "Cordis.NET.Clr.Toolchain": ("lib/net11.0", "Cordis.Clr.Toolchain", "T:Cordis.Clr.DotnetPluginToolchain", {"Cordis.NET.Clr"}),
     "Cordis.NET.Hosting": ("lib/net11.0", "Cordis.Hosting", "T:Cordis.Hosting.CordisHostExtensions", {"Cordis.NET.Core"}),
     "Cordis.NET.AspNetCore": ("lib/net11.0", "Cordis.AspNetCore", "T:Cordis.AspNetCore.CordisManagement", {"Cordis.NET.Extensions"}),
     "Cordis.NET.JavaScript": ("lib/net11.0", "Cordis.JavaScript", "T:Cordis.JavaScript.JintExpressionEvaluator", {"Cordis.NET.Composition"}),
@@ -169,7 +170,10 @@ def inspect_packages(directory: Path, version: str) -> list[str]:
             if identity == "Cordis.NET.Tool":
                 assert "tools/net11.0/any/Cordis.Composition.dll" in entries, identity
                 assert "tools/net11.0/any/Cordis.Core.dll" in entries, identity
+            if identity == "Cordis.NET.Clr.Toolchain":
+                assert dependencies == {"Cordis.NET.Clr", "NuGet.Protocol", "System.Security.Cryptography.Pkcs"}, dependencies
             if identity == "Cordis.NET.Clr":
+                assert dependencies == {"Cordis.NET.Composition"}, dependencies
                 assert "buildTransitive/Cordis.NET.Clr.targets" in entries, identity
             if identity == "Cordis.NET.Composition":
                 assert "analyzers/dotnet/cs/Cordis.Typert.Generator.dll" in entries, identity

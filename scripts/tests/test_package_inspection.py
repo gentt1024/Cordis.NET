@@ -73,6 +73,7 @@ class PackageInspectionTests(unittest.TestCase):
             "Cordis.NET.Composition",
             "Cordis.NET.Extensions",
             "Cordis.NET.Clr",
+            "Cordis.NET.Clr.Toolchain",
             "Cordis.NET.Hosting",
             "Cordis.NET.AspNetCore",
             "Cordis.NET.JavaScript",

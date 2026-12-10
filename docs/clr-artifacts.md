@@ -4,6 +4,8 @@ English | [中文](clr-artifacts.zh.md)
 
 Load complete stable artifacts directly, preserve their shared contracts, and retire them through their owners. Starting another process or collectible AssemblyLoadContext does not require another bundle copy. Dynamic CLR loading requires an ordinary .NET runtime.
 
+**Unreleased.** Authors reference `Cordis.NET.Clr`; its build assets generate Complete with the author’s SDK. A prepared module runs with the runtime and dependencies declared by the product. Hosts using the acquisition, project evaluation or completed-build subscription APIs below also reference the matching `Cordis.NET.Clr.Toolchain` and recompile.
+
 ## Choose a Host runtime
 
 <a id="choose-a-development-host-runtime"></a>
@@ -90,7 +92,7 @@ On Windows, alternate case spellings of an existing path must identify a unique 
 
 Selecting an HTTP feed explicitly fails. During default discovery the CLI keeps the full native mapping, excludes HTTP from restore, and refuses acquisition when a winning mapping for a required package includes HTTP. Without mapping, choose a secure source explicitly or supply a dependency-free local archive. With mapping enabled, an explicit archive supplies the expected root bytes. The SDK restores from admitted mapped feeds and Cordis compares the resulting root with the selected file before requesting build approval. Selecting a file grants no access to neighboring archives.
 
-Cordis.Clr consumers restore the NuGet.Client dependencies with the library. Interactive credential providers, client certificates and the full signature trust chain remain unqualified. A separate publish process retains the OS user's file permissions.
+Development Hosts restore NuGet.Client through `Cordis.NET.Clr.Toolchain`. Interactive credential providers, client certificates and the full signature trust chain remain unqualified. A separate publish process retains the OS user's file permissions.
 
 Inspection identifies the archive bytes. Preparation verifies the selected root before executing approved package targets with `publish --no-restore`. Transitive targets share this approval. Build processes receive no acquisition-only credential environment. Code running as the same OS user can still read that user's files. Named credentials are covered; provider sign-in and client certificates need separate qualification.
 

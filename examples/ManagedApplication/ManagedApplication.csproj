@@ -2,7 +2,7 @@
   <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Cordis.AspNetCore/Cordis.AspNetCore.csproj" />
-    <ProjectReference Include="../../src/Cordis.Clr/Cordis.Clr.csproj" />
+    <ProjectReference Include="../../src/Cordis.Clr.Toolchain/Cordis.Clr.Toolchain.csproj" />
   </ItemGroup>
   <ItemGroup><Content Include="index.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
 </Project>
