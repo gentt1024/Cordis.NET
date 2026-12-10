@@ -27,7 +27,13 @@ public sealed class PackageProcessTests : IAsyncLifetime
             Path.Combine(helper, "ProcessHelper.csproj"),
             $$"""
               <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
-              <ItemGroup>{{Reference(typeof(ClrModuleResolver).Assembly.Location)}}{{Reference(typeof(Profiles).Assembly.Location)}}{{Reference(typeof(IPlugin).Assembly.Location)}}{{Reference(Path.Combine(AppContext.BaseDirectory, "YamlDotNet.dll"))}}</ItemGroup></Project>
+              <ItemGroup>
+                {{Reference(typeof(ClrModuleResolver).Assembly.Location)}}
+                {{Reference(typeof(DotnetPluginToolchain).Assembly.Location)}}
+                {{Reference(typeof(Profiles).Assembly.Location)}}
+                {{Reference(typeof(IPlugin).Assembly.Location)}}
+                {{Reference(Path.Combine(AppContext.BaseDirectory, "YamlDotNet.dll"))}}
+              </ItemGroup></Project>
               """);
         await File.WriteAllTextAsync(
             Path.Combine(helper, "Program.cs"),
