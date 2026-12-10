@@ -1,5 +1,6 @@
 using Cordis.Clr;
 using Cordis.Composition;
+using NuGet.Configuration;
 
 internal static class ProfilePackageCommands
 {
@@ -60,7 +61,9 @@ internal static class ProfilePackageCommands
                 throw new ArgumentException(Usage);
 
             await using var resolver = new ClrModuleResolver();
-            using var packages = DotnetPluginToolchain.OpenOffline(profile, resolver, sources, "dotnet");
+            using var packages = words[0] is "list" or "why" or "remove"
+                ? DotnetPluginToolchain.OpenOffline(profile, resolver, [], "dotnet")
+                : OpenForAcquisition(profile, resolver, sources);
 
             bool Approve(PackageInspection package) =>
                 approved.Contains(package.Request.Name + "@" + package.Request.Version);
@@ -151,5 +154,33 @@ internal static class ProfilePackageCommands
             Console.Error.WriteLine(error.Message);
             return 1;
         }
+    }
+
+    private static DotnetPluginToolchain OpenForAcquisition(
+        string profile,
+        ClrModuleResolver resolver,
+        IReadOnlyList<string> sources)
+    {
+        var settings = Settings.LoadDefaultSettings(Environment.CurrentDirectory);
+        var configured = new PackageSourceProvider(settings).LoadPackageSources().ToArray();
+        var selected = sources.Count == 0
+            ? configured.Where(source => source.IsEnabled).Select(source => source.Source)
+            : sources.Select(value =>
+            {
+                var named = configured.SingleOrDefault(source => string.Equals(
+                    source.Name,
+                    value,
+                    StringComparison.OrdinalIgnoreCase));
+                if (named is { IsEnabled: false })
+                    throw new InvalidOperationException("The selected NuGet source is disabled: " + value);
+                var endpoint = named?.Source ?? value;
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp)
+                    throw new InvalidOperationException(
+                        $"Explicit NuGet source '{named?.Name ?? "(HTTP endpoint)"}' requires HTTPS. Select a secure source with --source.");
+                return endpoint;
+            });
+        var packages = DotnetPluginToolchain.OpenOffline(profile, resolver, selected, "dotnet");
+        packages.UseNuGetSettings(settings);
+        return packages;
     }
 }

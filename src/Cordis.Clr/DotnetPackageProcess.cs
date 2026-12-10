@@ -14,7 +14,8 @@ internal static class DotnetPackageProcess
         Action<string> output,
         TimeSpan timeout,
         CancellationToken cancellationToken,
-        Action<string, bool>? streamOutput = null)
+        Action<string, bool>? streamOutput = null,
+        IReadOnlyDictionary<string, string?>? environment = null)
     {
         var grouped = OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
         var start = new ProcessStartInfo(OperatingSystem.IsLinux() ? "/usr/bin/setsid" : command)
@@ -53,6 +54,9 @@ internal static class DotnetPackageProcess
         start.Environment.Clear();
         foreach (var (name, value) in inherited)
             if (value is not null)
+                start.Environment[name] = value;
+        if (environment is not null)
+            foreach (var (name, value) in environment)
                 start.Environment[name] = value;
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         start.Environment["DOTNET_NOLOGO"] = "1";

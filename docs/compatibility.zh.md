@@ -129,3 +129,7 @@ Cordis.NET 是 `upstream.lock.json` 锁定 DSH 基线与已约定通用应用基
 - **现行验证状态与检查方式：**[validation.zh.md](validation.zh.md)
 - **机读映射文件：**`docs/upstream-tests.json`（不可变历史候选清单）、`docs/test-map.json`（当前处置）与 `docs/scenario-map.json`（差分场景）。
 - **历史切片与晋升前兼容性记录（2026-10 至 2026-11）：**[archive/2026-10-compatibility-log.zh.md](archive/2026-10-compatibility-log.zh.md)
+
+### NuGet 来源与凭据
+
+CLI 使用调用用户的 NuGet 设置。Host 可以为已准入端点显式选用可信设置。同一端点有多个配置名称时，在选择凭据前拒绝操作。NuGet 在完整配置上决定来源映射，Host 再限制可用端点。见[包获取](clr-artifacts.zh.md)。

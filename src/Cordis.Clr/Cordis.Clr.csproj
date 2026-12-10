@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile><IsPackable>true</IsPackable><IsAotCompatible>false</IsAotCompatible><IsTrimmable>false</IsTrimmable><PackageId>Cordis.NET.Clr</PackageId><Description>Managed assembly module loading and replacement for Cordis.NET.</Description></PropertyGroup>
+  <ItemGroup><PackageReference Include="NuGet.Protocol" /><PackageReference Include="System.Security.Cryptography.Pkcs" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../Cordis.Composition/Cordis.Composition.csproj" /></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../tools/Cordis.Clr.Build/Cordis.Clr.Build.csproj" ReferenceOutputAssembly="false" PrivateAssets="all"
