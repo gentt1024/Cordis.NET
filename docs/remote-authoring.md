@@ -43,7 +43,7 @@ Remote methods support required ordinary parameters and optional parameters with
 
 ## Register, call, and withdraw contracts
 
-Create a `TypertRegistry` and `TypertGateway` in the existing Cordis Context. `TypertLoader.StartAsync` discovers contributions for live Loader entries through an explicit artifact resolver without scanning assemblies. Static hosts register generated contribution factories with `StaticTypertArtifactResolver.Register`; dynamic CLR entries can implement `IClrTypertModule.CreateTypertContribution()` alongside `IClrPluginModule.CreatePlugin()`, allowing `ClrModuleResolver` to supply artifacts from the same loaded bundle. See the [static consumer](../tests/fixtures/TypertConsumer/Consumer.cs) and [multi-entry consumer](../tests/fixtures/ClrMultiEntry/Consumer.cs).
+Create a `TypertRegistry` and `TypertGateway` in the existing Cordis Context. `TypertLoader.StartAsync` discovers contributions for live Loader entries through an explicit artifact resolver without scanning assemblies. Static hosts register generated contribution factories with `StaticTypertArtifactResolver.Register`; dynamic CLR entries can implement `ITypertArtifactProvider.CreateTypertContribution()` alongside `IClrPluginModule.CreatePlugin()`, and the Host passes its CLR resolver to `ModuleExportTypertArtifactResolver` to read the contribution from the loaded generation. See the [static consumer](../tests/fixtures/TypertConsumer/Consumer.cs) and [multi-entry consumer](../tests/fixtures/ClrMultiEntry/Consumer.cs).
 
 The Typert loader's owner Fiber owns registrations and its activation-lifetime import cache. Multiple live entries of one exact module request share a contribution; removing the last matching entry withdraws it unless that request was explicitly configured. Registry registration validates the contribution before publishing and rejects conflicts.
 
@@ -57,7 +57,7 @@ Direct Gateway calls always require an explicit `TypertPeer`: call `gateway.Invo
 
 Unary calls use the fixed `client-request` / `server-response` envelope and correlated `rpcId`. A cancelled business failure is normalized by the Gateway; cancellation does not prove that a write never executed. Stream cleanup waits for pending native reads before disposing the iterator in its invocation Context; drain active iterators before closing that Context.
 
-Generate `.mjs` and `.d.mts` runtime artifacts with `TypertArtifacts.GenerateClient(contribution)`. Ship `TypertClientRuntime.Module` as `cordis-remote.mjs` and `TypertClientRuntime.Declaration` as `cordis-remote.d.mts` beside them. This runtime export reads actual Host descriptors and STJ Schema through the shared emitter; it is distinct from the saved-model backend in [Typert models](typert-models.md), and clients from both routes share the same Connection and invocation contract.
+Generate `.mjs` and `.d.mts` runtime artifacts with `TypertClientGenerator.GenerateClient(contribution)`. Ship `TypertClientRuntime.Module` as `cordis-remote.mjs` and `TypertClientRuntime.Declaration` as `cordis-remote.d.mts` beside them. This runtime export reads actual Host descriptors and STJ Schema through the shared emitter; it is distinct from the saved-model backend in [Typert models](typert-models.md), and clients from both routes share the same Connection and invocation contract.
 
 For expected business rejections, throw `RemoteError` at the service boundary with a public code, message, and optional JSON details; Gateway preserves those fields. Ordinary unhandled exceptions become `gateway/internal` with their exception message retained. Applications that must conceal internal details should map failures and log diagnostics at their business invocation boundary rather than relying on outer ASP.NET exception middleware.
 
@@ -220,7 +220,7 @@ owner.Events.EmitWith(Scope.Target(subject, subject), "app/changed", change);
 
 ### Runtime numeric metadata and local failure causes
 
-For a JIT author whose initializer semantics require reflection metadata, an explicit `JsonSerializerContext.GetTypeInfo` may return metadata from a configured `DefaultJsonTypeInfoResolver` while keeping declared naming/nullability facts aligned. Runtime export via `TypertArtifacts.GenerateClient(contribution)` supports the following numeric policies (without promising saved-model or Native AOT replay):
+For a JIT author whose initializer semantics require reflection metadata, an explicit `JsonSerializerContext.GetTypeInfo` may return metadata from a configured `DefaultJsonTypeInfoResolver` while keeping declared naming/nullability facts aligned. Runtime export via `TypertClientGenerator.GenerateClient(contribution)` supports the following numeric policies (without promising saved-model or Native AOT replay):
 
 | Numeric policy | Input | Result and event output |
 |---|---|---|

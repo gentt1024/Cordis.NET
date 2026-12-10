@@ -39,7 +39,7 @@ var selected = new[] {
 };
 gateway.RegisterRemoteEvents(owner,
     TypertRemoteEvents.FromCordis(owner, selected), new TypertRemoteEventHost(home));
-var artifact = TypertArtifacts.GenerateEvents(selected);
+var artifact = TypertClientGenerator.GenerateEvents(selected);
 
 var decision = await DecisionRequestedTypert.InvokeAsync(
     caller, agent, request, localContinuation, cancellationToken);

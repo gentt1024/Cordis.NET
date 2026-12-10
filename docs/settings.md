@@ -32,7 +32,7 @@ await session.Context.RunAsync(ctx =>
 });
 app.UseWebSockets();
 app.MapCordisRemote("/remote", connection, authorize);
-var clientArtifact = TypertArtifacts.GenerateClient(contribution);
+var clientArtifact = TypertClientGenerator.GenerateClient(contribution);
 ```
 
 The optional SettingsPolicy limits visibility; absent a policy, supported declared live fields are offered. The controller can be registered without a provider, but a call with no current `settings` provider fails with `gateway/internal`. Each call resolves the current provider. Ordinary in-process Settings use needs no Remote.

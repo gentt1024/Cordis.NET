@@ -16,7 +16,7 @@
 
 在最终候选上运行既有 CI，要求其已配置的检查通过。CI 与 release 共用锁定的源码发现、分片及各平台严格并集。Windows 和 Ubuntu 在 GitHub Actions 执行 native JIT/AOT、作者与包验证；macOS 通过[实体 macOS 验收](validation.zh.md#实体-macos-验收)门禁（大小写敏感 APFS 卷上的 JIT 与真实 Chrome）消费同一 Linux 生产的作者批次。PR 结果验证的是该候选，发行 tag 仍须产生自己的正式证据。
 
-发布白名单包含 `Cordis.NET.*` 下的 Core、Composition、Extensions、Clr、Clr.Toolchain、Hosting、AspNetCore、JavaScript 和 Tool，以及对应符号包。`Cordis.Example.Greeting` 参与验证，但不发布。
+[封存脚本的发布清单](../scripts/release_artifact.py)逐项列出 18 个运行库、2 个构建包和 1 个 CLI 包。每个包都有配套符号包。`Cordis.Example.Greeting` 参与验证，但不发布。
 
 检查实际 nupkg/snupkg 批次，并运行其离线调试消费者：
 

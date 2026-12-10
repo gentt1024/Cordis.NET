@@ -81,7 +81,7 @@ C# Remote 投影还保留已识别的 ImmutableArray<T> 与 DateTimeOffset 映�
 
 空性／默认值查询图复用普通递归使用点，其 256 预算只统计同一路径上同一泛型声明的活动使用点，不累计所有兄弟节点，有限路径也可能被拒绝。这与后端限制不同：普通数据投影仍将可达定义限制为 256，并有自身遍历／类型限制；任何后端都不承诺任意 C# 图。
 
-静态生成不能复现合同时，运行时 `TypertArtifacts.GenerateClient(contribution)` 可在支持范围内通过共享 emitter 导出实际 Host 描述。这是显式运行时路线，不是自动反射回退或第二种模型格式。保留一个主模型、显式引用和普通 build／pack 输入，事实变化时使用匹配包／工具重新生成。[Typert 声明模型](typert-models.zh.md)说明输入，[兼容说明](compatibility.zh.md)说明平台适配。
+静态生成不能复现合同时，运行时 `TypertClientGenerator.GenerateClient(contribution)` 可在支持范围内通过共享 emitter 导出实际 Host 描述。这是显式运行时路线，不是自动反射回退或第二种模型格式。保留一个主模型、显式引用和普通 build／pack 输入，事实变化时使用匹配包／工具重新生成。[Typert 声明模型](typert-models.zh.md)说明输入，[兼容说明](compatibility.zh.md)说明平台适配。
 
 本表是四个 Typert 生成后端的权威能力矩阵。支持声明不替代[实际验证证据](validation.zh.md)，也不证明完整 DSH 产品／SDK 互通。
 

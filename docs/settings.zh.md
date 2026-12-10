@@ -32,7 +32,7 @@ await session.Context.RunAsync(ctx =>
 });
 app.UseWebSockets();
 app.MapCordisRemote("/remote", connection, authorize);
-var clientArtifact = TypertArtifacts.GenerateClient(contribution);
+var clientArtifact = TypertClientGenerator.GenerateClient(contribution);
 ```
 
 可选 SettingsPolicy 限制可见性，未提供策略时展示支持的已声明实时字段。控制器可独立于提供者注册，但当前没有 `settings` 提供者时，调用以 `gateway/internal` 失败。每次调用解析当前提供者；普通进程内 Settings 不需要 Remote。
