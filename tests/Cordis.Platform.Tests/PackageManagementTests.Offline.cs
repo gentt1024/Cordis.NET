@@ -218,6 +218,12 @@ public sealed partial class PackageManagementTests
                 .GetRelativePath(profile, Assert.Single(all.Manifest.LinkedRoots).Directory)
                 .Replace(Path.DirectorySeparatorChar, '/'));
         Assert.False((await Restore(null)).Changed);
+        foreach (var selection in new[] { "Offline.First", "--packages-only" })
+        {
+            var cli = await RunProfileCliAsync(profile, "--source", Feed, "install", selection);
+            Assert.True(cli.Code == 0, cli.Error);
+        }
+
         await Assert.ThrowsAsync<InvalidOperationException>(() => Restore("Author"));
         Assert.Equal("# retained author configuration", await File.ReadAllTextAsync(patch));
     }
