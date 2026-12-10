@@ -109,6 +109,16 @@ Reinstallation after removal can load a new dependency closure in the same sessi
 
 Logical removal preserves bytes for retained references, delayed loads, Workers and other processes. PackageChange.Residuals reports retained versions, including an old live version and a version waiting for restart. It does not report physical deletion.
 
+## First restore from an owner's lock
+
+Ship the profile's `package.json` with its dependency declaration and `dsh.profile.restore` identity. For each NuGet root, copy the original `restore/packages.lock.json` from that selected graph under `.cordis/nuget/<lowercase-id>/<graph>/`. Keep its exact bytes. The owner can choose the delivery filename.
+
+```sh
+cordis plugin --profile ./profile --source Trusted --allow-build Example.Tools@1.2.3 install Example.Tools --lock-file ./locks/Example.Tools.json
+```
+
+On a fresh machine this command verifies the declaration and lock against the saved graph, then runs NuGet in locked mode. Run it once per root. It materializes local assets, receipts and output for the named root and leaves all profile selections alone. The equivalent API is `RestoreProfilePackageFromLockAsync`. Source admission, mapping and SDK build approval still apply. A missing package, changed content or incompatible restore target fails the operation. A matching retained output can be reused. The graph identifies the locked resolution; the consuming machine builds the output and the Host decides whether to run it.
+
 ## Delete retained files offline
 
 For local project builds, the workspace owner can remove superseded content directories after all consumers and builds using that output root have stopped. Read the selected configuration’s `current` pointer and keep that generation. A profile withdrawal or an ALC unload observation from one Host cannot establish that a shared directory is idle. The following command applies to installed profile-owned artifacts.

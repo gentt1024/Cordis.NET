@@ -23,14 +23,33 @@ public sealed partial class DotnetPluginToolchain
 {
     /// <summary>Restore one root in isolation, inspect the resolved archive, and obtain approval before package build targets
     /// execute. The caller commits Declaration and Graph together in the profile. Preparation alone does not select a bundle.</summary>
-    public async Task<ProfileNuGetPackage> PrepareProfilePackageAsync(
+    public Task<ProfileNuGetPackage> PrepareProfilePackageAsync(
         string nameOrArchive,
         string? specification,
         string? lockedGraph,
         bool update,
         Func<PackageInspection, bool> approveBuild,
         Action<string> output,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        PrepareProfilePackageAsync(
+            nameOrArchive,
+            specification,
+            lockedGraph,
+            update,
+            approveBuild,
+            output,
+            null,
+            cancellationToken);
+
+    private async Task<ProfileNuGetPackage> PrepareProfilePackageAsync(
+        string nameOrArchive,
+        string? specification,
+        string? lockedGraph,
+        bool update,
+        Func<PackageInspection, bool> approveBuild,
+        Action<string> output,
+        byte[]? originalLock,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(approveBuild);
         ArgumentNullException.ThrowIfNull(output);
@@ -57,7 +76,7 @@ public sealed partial class DotnetPluginToolchain
             if (!update && archive is null && Directory.Exists(Path.Combine(retained, "output", "bundle")))
                 return ReadProfilePackage(name, specification, lockedGraph);
             if (File.Exists(savedLock))
-                VerifyLock(savedLock, lockedGraph, requirement);
+                VerifyLock(File.ReadAllBytes(savedLock), lockedGraph, requirement);
         }
 
         if (sources.Length == 0 && archive is null)
@@ -126,8 +145,10 @@ public sealed partial class DotnetPluginToolchain
                 out var acquisitionEnvironment,
                 admitted.Except<PackageSource>(http, ReferenceEqualityComparer.Instance).ToArray());
             var project = await WriteRestoreProjectAsync(work, name, requirement, cancellationToken);
-            var locked = !update && savedLock is not null && File.Exists(savedLock);
-            if (locked)
+            var locked = originalLock is not null || (!update && savedLock is not null && File.Exists(savedLock));
+            if (originalLock is not null)
+                await File.WriteAllBytesAsync(lockPath, originalLock, cancellationToken);
+            else if (locked)
                 File.Copy(savedLock!, lockPath);
             await RestoreAsync(locked);
             var resolved = ReadRootLock(lockPath, name);
@@ -154,7 +175,7 @@ public sealed partial class DotnetPluginToolchain
                         CheckMapping(dependency.Name);
             }
 
-            var graph = GraphIdentity(lockPath, requirement);
+            var graph = GraphIdentity(File.ReadAllBytes(lockPath), requirement);
             if (lockedGraph is not null && !update && graph != lockedGraph)
                 throw new InvalidDataException("Restore did not reproduce the profile's saved NuGet lock.");
             var destination = GraphDirectory(name, graph);
@@ -289,7 +310,7 @@ public sealed partial class DotnetPluginToolchain
         }
 
         BundleFiles.Verify(Path.Combine(destination, "restore"));
-        VerifyLock(Path.Combine(destination, "restore", "packages.lock.json"), graph, requirement);
+        VerifyLock(File.ReadAllBytes(Path.Combine(destination, "restore", "packages.lock.json")), graph, requirement);
         var output = Path.Combine(destination, "output");
         var prepared = Path.Combine(staging, "output");
         try
@@ -347,7 +368,7 @@ public sealed partial class DotnetPluginToolchain
             throw new DirectoryNotFoundException("The saved NuGet restore graph is missing for " + name);
         BundleFiles.Verify(restore);
         var path = Path.Combine(restore, "packages.lock.json");
-        VerifyLock(path, graph, RestoreRequirement(declaration));
+        VerifyLock(File.ReadAllBytes(path), graph, RestoreRequirement(declaration));
         return ReadRootLock(path, name).Version;
     }
 
@@ -385,18 +406,18 @@ public sealed partial class DotnetPluginToolchain
 
     private static bool IsGraph(string graph) => graph.Length == 64 && graph.All(char.IsAsciiHexDigitUpper);
 
-    private static void VerifyLock(string path, string graph, string requirement)
+    private static void VerifyLock(byte[] bytes, string graph, string requirement)
     {
-        if (GraphIdentity(path, requirement) != graph)
+        if (GraphIdentity(bytes, requirement) != graph)
             throw new InvalidDataException(
                 "The saved dependency and NuGet lock differ from the selected restore graph.");
     }
 
-    private static string GraphIdentity(string path, string requirement)
+    private static string GraphIdentity(byte[] bytes, string requirement)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes(requirement + "\0"));
-        hash.AppendData(File.ReadAllBytes(path));
+        hash.AppendData(bytes);
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 

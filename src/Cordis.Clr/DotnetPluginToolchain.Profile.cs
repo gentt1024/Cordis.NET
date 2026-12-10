@@ -462,6 +462,35 @@ public sealed partial class DotnetPluginToolchain
         return await CommitPreparationsAsync(text, edits, cancellationToken);
     }
 
+    /// <summary>Materialize one declared NuGet root from the owner's original lock bytes.
+    /// The profile supplies the approved graph identity. This operation does not edit the profile or activate the package.</summary>
+    public async Task<ProfileNuGetPackage> RestoreProfilePackageFromLockAsync(
+        string name,
+        string lockFile,
+        Func<PackageInspection, bool> approveBuild,
+        Action<string> output,
+        CancellationToken cancellationToken = default)
+    {
+        var (_, manifest) = await ReadProfileAsync(cancellationToken);
+        name = SavedName(manifest, name);
+        if (!Dependencies(manifest).TryGetValue(name, out var value) || value is not string declaration ||
+            declaration.StartsWith("link:", StringComparison.Ordinal) ||
+            !manifest.RestoreGraphs.TryGetValue(name, out var graph))
+            throw new InvalidOperationException("Expected a NuGet dependency with a saved restore graph: " + name);
+        ValidateIdentity(name, "0.0.0");
+        var bytes = await File.ReadAllBytesAsync(lockFile, cancellationToken);
+        VerifyLock(bytes, graph, RestoreRequirement(declaration));
+        return await PrepareProfilePackageAsync(
+            name,
+            declaration,
+            graph,
+            false,
+            approveBuild,
+            output,
+            bytes,
+            cancellationToken);
+    }
+
     /// <summary>Restore saved dependencies. An explicit update re-evaluates ranges using each root's own NuGet graph.</summary>
     public async Task<ProfilePackageSave> RestoreProfilePackagesAsync(
         bool update,

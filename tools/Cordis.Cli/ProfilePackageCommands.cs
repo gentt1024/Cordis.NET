@@ -5,7 +5,7 @@ using NuGet.Configuration;
 internal static class ProfilePackageCommands
 {
     private const string Usage =
-        "cordis plugin --profile <directory> [--source <feed>] [--allow-build ID@version] [--configuration Debug|Release] add <spec>... | install | update [ID] | remove <ID> | list | why <ID>";
+        "cordis plugin --profile <directory> [--source <feed>] [--allow-build ID@version] [--configuration Debug|Release] add <spec>... | install [ID --lock-file <packages.lock.json>] | update [ID] | remove <ID> | list | why <ID>";
 
     internal static async Task<int> RunAsync(string[] arguments)
     {
@@ -18,6 +18,7 @@ internal static class ProfilePackageCommands
         try
         {
             string? profile = null;
+            string? lockFile = null;
             var configuration = "Debug";
             var sources = new List<string>();
             var approved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -31,7 +32,7 @@ internal static class ProfilePackageCommands
                     continue;
                 }
 
-                if (word is not ("--profile" or "--source" or "--allow-build" or "--configuration"))
+                if (word is not ("--profile" or "--source" or "--allow-build" or "--configuration" or "--lock-file"))
                     throw new ArgumentException("Unsupported profile package option: " + word);
                 if (++index >= arguments.Length || string.IsNullOrWhiteSpace(arguments[index]) ||
                     arguments[index].StartsWith('-'))
@@ -41,6 +42,11 @@ internal static class ProfilePackageCommands
                 {
                     case "--profile" when profile is null:
                         profile = Path.GetFullPath(value);
+                        break;
+                    case "--lock-file":
+                        if (lockFile is not null)
+                            throw new ArgumentException("Specify --lock-file once.");
+                        lockFile = value;
                         break;
                     case "--source":
                         sources.Add(value);
@@ -56,8 +62,12 @@ internal static class ProfilePackageCommands
                 }
             }
 
-            if (profile is null || words.ToArray() is not (["add", _, ..] or ["install"] or ["update"] or
-                    ["update", _] or ["remove", _] or ["list"] or ["why", _]))
+            var command = words.ToArray();
+            var validCommand = lockFile is null
+                ? command is ["add", _, ..] or ["install"] or ["update"] or ["update", _] or ["remove", _] or
+                    ["list"] or ["why", _]
+                : command is ["install", _];
+            if (profile is null || !validCommand)
                 throw new ArgumentException(Usage);
 
             await using var resolver = new ClrModuleResolver();
@@ -121,6 +131,18 @@ internal static class ProfilePackageCommands
                     Console.WriteLine("Runtime activation: unobserved");
                 }
 
+                return 0;
+            }
+
+            if (lockFile is not null)
+            {
+                var restored = await packages.RestoreProfilePackageFromLockAsync(
+                    words[1],
+                    lockFile,
+                    Approve,
+                    Console.Error.WriteLine);
+                Console.WriteLine(
+                    $"Prepared={restored.Name}@{restored.Version} Graph={restored.Graph} Application=unobserved");
                 return 0;
             }
 

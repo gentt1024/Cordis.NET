@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Text;
+using System.Xml.Linq;
+using System.Security.Cryptography;
 using Cordis.Clr;
 using Cordis.Composition;
 using Xunit;
@@ -19,6 +21,158 @@ public sealed partial class PackageManagementTests
                     : $"<dependencies><dependency id=\"Offline.Private\" version=\"[{dependency}]\" /></dependencies>") +
                 "</metadata></package>");
         package.CreateEntry("lib/net11.0/_._");
+    }
+
+    [Fact]
+    public async Task First_lock_materializes_only_the_selected_graph_using_the_consumers_permissions()
+    {
+        const string name = "Offline.Consumer";
+        const string range = "[1.0,3.0)";
+        PackDependencyFixture(Feed, "Offline.Private", "1.0.0");
+        PackDependencyFixture(Feed, name, "1.5.0", "1.0.0");
+        var producer = Directory.CreateDirectory(Path.Combine(directory, "owner")).FullName;
+        await using var resolver = new ClrModuleResolver();
+        using var owner = DotnetPluginToolchain.OpenOffline(producer, resolver, [Feed]);
+        var approved = await owner.PrepareProfilePackageAsync(
+            name,
+            range,
+            null,
+            false,
+            _ => true,
+            _ =>
+            {
+            });
+        var ownerLock = Path.Combine(
+            producer,
+            ".cordis",
+            "nuget",
+            name.ToLowerInvariant(),
+            approved.Graph,
+            "restore",
+            "packages.lock.json");
+        var lockFile = Path.Combine(directory, "owner.lock.json");
+        File.Copy(ownerLock, lockFile);
+        var original = await File.ReadAllBytesAsync(lockFile);
+        PackDependencyFixture(Feed, name, "1.0.0");
+        PackDependencyFixture(Feed, name, "2.0.0");
+
+        var profile = Directory.CreateDirectory(Path.Combine(directory, "fresh")).FullName;
+        var manifest = Path.Combine(profile, "package.json");
+        var declaration = System.Text.Json.JsonSerializer.Serialize(
+            new
+            {
+                dependencies = new Dictionary<string, string>
+                {
+                    [name] = range,
+                    ["Other"] = "link:./missing"
+                },
+                dsh = new
+                {
+                    profile = new
+                    {
+                        restore = new Dictionary<string, string>
+                        {
+                            [name] = approved.Graph
+                        }
+                    }
+                }
+            });
+        await File.WriteAllTextAsync(manifest, declaration);
+        using var consumer = DotnetPluginToolchain.OpenOffline(profile, resolver, [Feed]);
+        var retained = Path.Combine(profile, ".cordis", "nuget");
+        var approvals = 0;
+
+        bool Approve(PackageInspection inspection)
+        {
+            approvals++;
+            Assert.Equal("1.5.0", inspection.Request.Version);
+            return true;
+        }
+
+        Task<ProfileNuGetPackage> Restore() => consumer.RestoreProfilePackageFromLockAsync(
+            name,
+            lockFile,
+            Approve,
+            _ =>
+            {
+            });
+
+        await File.AppendAllTextAsync(lockFile, " ");
+        await Assert.ThrowsAsync<InvalidDataException>(Restore);
+        await File.WriteAllBytesAsync(lockFile, original);
+        await File.WriteAllTextAsync(manifest, declaration.Replace(range, "1.0.0", StringComparison.Ordinal));
+        await Assert.ThrowsAsync<InvalidDataException>(Restore);
+        await File.WriteAllTextAsync(manifest, declaration);
+        // Even owner-approved bytes must be compatible with the consumer's native restore project.
+        var obsolete = Encoding.UTF8.GetString(original).Replace("net11.0", "net10.0", StringComparison.Ordinal);
+        Assert.NotEqual(Encoding.UTF8.GetString(original), obsolete);
+        var obsoleteBytes = Encoding.UTF8.GetBytes(obsolete);
+        var obsoleteGraph = Convert.ToHexString(
+            SHA256.HashData((byte[])[.. Encoding.UTF8.GetBytes(range + "\0"), .. obsoleteBytes]));
+        await File.WriteAllBytesAsync(lockFile, obsoleteBytes);
+        await File.WriteAllTextAsync(
+            manifest,
+            declaration.Replace(approved.Graph, obsoleteGraph, StringComparison.Ordinal));
+        var sdkLog = new StringBuilder();
+        await Assert.ThrowsAsync<PackageToolException>(() => consumer.RestoreProfilePackageFromLockAsync(
+            name,
+            lockFile,
+            Approve,
+            line => sdkLog.AppendLine(line)));
+        Assert.Contains("NU1004", sdkLog.ToString());
+        await File.WriteAllBytesAsync(lockFile, original);
+        await File.WriteAllTextAsync(manifest, declaration);
+
+        var config = new XDocument(
+            new XElement(
+                "configuration",
+                new XElement(
+                    "packageSources",
+                    new XElement("clear"),
+                    new XElement("add", new XAttribute("key", "Allowed"), new XAttribute("value", Feed)),
+                    new XElement("add", new XAttribute("key", "Restricted"), new XAttribute("value", producer))),
+                XElement.Parse(
+                    """<packageSourceMapping><clear/><packageSource key="Allowed"><package pattern="*"/></packageSource><packageSource key="Restricted"><package pattern="Offline.Private"/></packageSource></packageSourceMapping>""")));
+        config.Save(Path.Combine(directory, "NuGet.Config"));
+        using var mapped = DotnetPluginToolchain.OpenOffline(profile, resolver, [Feed]);
+        mapped.UseNuGetSettings(NuGet.Configuration.Settings.LoadSpecificSettings(directory, "NuGet.Config"));
+        var denied = new StringBuilder();
+        await Assert.ThrowsAsync<PackageToolException>(() => mapped.RestoreProfilePackageFromLockAsync(
+            name,
+            lockFile,
+            Approve,
+            line => denied.AppendLine(line)));
+        Assert.Contains("Offline.Private", denied.ToString());
+        var packagePath = Path.Combine(Feed, name + ".1.5.0.nupkg");
+        var backup = await File.ReadAllBytesAsync(packagePath);
+        File.Delete(packagePath);
+        await Assert.ThrowsAsync<PackageToolException>(Restore);
+        await File.WriteAllBytesAsync(packagePath, backup);
+        using (var archive = ZipFile.Open(packagePath, ZipArchiveMode.Update))
+            archive.CreateEntry("changed.txt");
+        await Assert.ThrowsAsync<PackageToolException>(Restore);
+        await File.WriteAllBytesAsync(packagePath, backup);
+        Assert.Equal(0, approvals);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            consumer.RestoreProfilePackageFromLockAsync(
+                name,
+                lockFile,
+                _ => false,
+                _ =>
+                {
+                }));
+        Assert.False(Directory.Exists(retained));
+        Assert.Equal(declaration, await File.ReadAllTextAsync(manifest));
+
+        var restored = await Restore();
+        Assert.Equal(approved.Graph, restored.Graph);
+        Assert.Equal(approved.Version, restored.Version);
+        var metadata = Path.Combine(retained, name.ToLowerInvariant(), restored.Graph, "restore");
+        Assert.Equal(original, await File.ReadAllBytesAsync(Path.Combine(metadata, "packages.lock.json")));
+        Assert.True(File.Exists(Path.Combine(metadata, "project.assets.json")));
+        Assert.Equal(restored, await Restore());
+        Assert.Equal(1, approvals);
+        Assert.Equal(declaration, await File.ReadAllTextAsync(manifest));
     }
 
     [Fact]
