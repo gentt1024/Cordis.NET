@@ -74,7 +74,7 @@ DSH 包可在 `package.json` 中通过 `dsh.bundle.platforms` 限定宿主平台
 - **关停时的配置监听：**HMR 协调器关闭时，已排队但尚未开始的配置刷新会被静默跳过；已开始的刷新继续上报原始异常（含 `ObjectDisposedException`）。从队列外释放会等待在途工作并拒绝后续显式事务。
 - **在线本地 CLR 来源：**因 MSBuild 项目求值运行在宿主账户权限下，Cordis.NET 将本地源码检查与登记设为独立可选操作，受 `LocalSourcePolicy` 与 `LocalSourceSubject` 约束。保存的链接记录精确入口项目与构建配置，重开与刷新时重新核验当前策略。见 [CLR 制品指南](clr-artifacts.zh.md#通过运行中的-host-登记本地源码)。
 - **监听本地构建（可选启用，默认关闭）：**开发 Host 可启用配置 HMR（`enableHmr: true`），在提供 `PreparePackageRoutesAsync` 与 `LocalSourcePolicy` 的同时将 `ProfileLaunch.GetLocalBuildPointersAsync` 设为 `toolchain.GetLocalBuildPointersAsync`。每个已选且已授权的 link 仅监听自身的 `current` 完成指针（Windows 上使用单个源码根监听句柄以保持 `obj` 目录可重命名，Unix 使用精确/父目录监听）。文件事件仅提示现有串行 Profile 队列在退役活动实例前重新核验选择、策略、路径与完整内容身份；每个插件独立发布，不提供跨项目原子保证。若通知丢失、源码根被替换或策略变更，可显式调用 `RefreshAsync()` 恢复。
-- **离线 Profile 包：**NuGet 为每个安装根独立解析依赖（省略版本的 `add` 固定最新稳定版；显式范围保留标准锁并在 `dsh.profile.restore` 记录选定图）。离线写入只报告磁盘结果，运行会话自行判定激活或重启。同一本地项目与配置产出新完成输出时，协调刷新可在线接管；已安装包移动或逻辑来源改变仍需重启。包构建执行需显式批准。
+- **离线 Profile 包：**NuGet 为每个安装根独立解析依赖（省略版本的 `add` 固定最新稳定版；显式范围保留标准锁并在 `dsh.profile.restore` 记录选定图）。离线写入只报告磁盘结果，运行会话自行判定激活或重启。同一本地项目与配置产出新完成输出时，协调刷新可在线接管；已安装包移动或逻辑来源改变仍需重启。包构建执行需显式批准。**尚未发布：**`RestoreProfilePackageFromLockAsync` / `install ID --lock-file` 可在新机器上凭所有者未改写的 `packages.lock.json` 通过原生 `--locked-mode` 首次物化单个已声明 NuGet 根且不修改 Profile；`RestoreProfileNuGetPackagesAsync` / `install ID` / `install --packages-only` 在一次提交中仅恢复已声明的 NuGet 根而不求值本地 `.csproj`；相对本地源码输入以声明所在 Profile 目录为锚点持久化可移植 `link:`（配套相对 `project` 限于源码根内，搬迁后须重新授权并构建，作为维护者批准的超越锁定 DSH `0.2.2-rc.5` 的有意扩展登记于 [`MGMT-002`](porting-differences.zh.md#维护者批准的超越-u1-基线的有意扩展)）。
 - **应用租约：**宿主提供 `PrepareApplyAsync` 时，即使同批后续模块失败，HMR 也会通知每个已重载成功的模块；仅在整批成功后调用 `CommittedAsync`，成功与失败均调用 `DisposeAsync`。
 
 ## 浏览器 SDK 依赖边界
@@ -132,4 +132,4 @@ Cordis.NET 是 `upstream.lock.json` 锁定 DSH 基线与已约定通用应用基
 
 ### NuGet 来源与凭据
 
-CLI 使用调用用户的 NuGet 设置。Host 可以为已准入端点显式选用可信设置。同一端点有多个配置名称时，在选择凭据前拒绝操作。NuGet 在完整配置上决定来源映射，Host 再限制可用端点。见[包获取](clr-artifacts.zh.md)。
+**尚未发布。** CLI 使用调用用户的标准 NuGet 设置（`--source` 支持已启用的具名源或端点）。Host 可通过 `DotnetPluginToolchain.UseNuGetSettings(ISettings)` 为已准入端点显式选用可信设置，原有匿名 Host 入口保持不变。同一端点有多个配置名称时在选择凭据前拒绝，网络源强制 HTTPS，NuGet 在完整配置上执行 `packageSourceMapping` 后再交由 Host 准入。还原与 `publish --no-restore` 分进程执行，获取阶段的凭据变量不转发给包构建目标；策略要求签名但进程内验证未启用时按 fail-closed 拒绝。交互式 Credential Provider、客户端证书与完整签名信任链尚未完成资格验证。见[包获取](clr-artifacts.zh.md#标准包工作流)。

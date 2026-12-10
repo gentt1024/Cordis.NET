@@ -82,7 +82,7 @@ Host 选择 dotnet 工具和查询参数。`-noAutoResponse` 排除自动响应�
 
 创建 `ClrModuleResolver(sharedContracts: [...])`，传入 Host 的精确附加合同程序集，再创建 `DotnetPluginToolchain(profileDirectory, resolver, sources)`。将 `toolchain.Bundles` 交给 `ProfileLaunch.LocalBundles`，使用 `session.ConfigurationOperations`。toolchain 管理获取、准备、文件回执、发布和保留目录，应用管理源选择、构建审批与业务就绪。
 
-使用私有源时，Host 在接收请求前调用一次 `toolchain.UseNuGetSettings(NuGet.Configuration.Settings.LoadDefaultSettings(trustedApplicationDirectory))`。应用控制该配置层级，继续使用已有端点准入清单。NuGet 提供源名、凭据、禁用状态和最具体的映射。网络源使用 HTTPS，每个获准端点应对应明确的已启用来源。旧 Host 入口继续匿名。CLI 读取调用用户当前目录的配置层级，`--source` 可指定已启用的源名。 SDK 还原可以使用可信配置中保存的凭据，或获准源的标准 `NuGetPackageSourceCredentials_{name}` 环境变量。还原子进程只继承白名单内的变量，配置宏引用的任意环境变量不在此保证内。若要跨图复用已填充且可信的 NuGet 包目录，可将其作为本地源显式准入，并纳入适用的来源映射。各图分别保留还原结果和输出目录。 签名策略要求包已签名时，Unix Host 需要启用 NuGet 进程内签名验证（`DOTNET_NUGET_SIGNATURE_VERIFICATION=true`）。NuGet 无法验证时，准备阶段拒绝将根包放入还原缓存。
+**尚未发布。** 使用私有源时，Host 在接收请求前调用一次 `toolchain.UseNuGetSettings(NuGet.Configuration.Settings.LoadDefaultSettings(trustedApplicationDirectory))`。应用控制该配置层级，继续使用已有端点准入清单。NuGet 提供源名、凭据、禁用状态和最具体的映射。网络源使用 HTTPS，每个获准端点应对应明确的已启用来源。旧 Host 入口继续匿名。CLI 读取调用用户当前目录的配置层级，`--source` 可指定已启用的源名。 SDK 还原可以使用可信配置中保存的凭据，或获准源的标准 `NuGetPackageSourceCredentials_{name}` 环境变量。还原子进程只继承白名单内的变量，配置宏引用的任意环境变量不在此保证内。若要跨图复用已填充且可信的 NuGet 包目录，可将其作为本地源显式准入，并纳入适用的来源映射。各图分别保留还原结果和输出目录。 签名策略要求包已签名时，Unix Host 需要启用 NuGet 进程内签名验证（`DOTNET_NUGET_SIGNATURE_VERIFICATION=true`）。NuGet 无法验证时，准备阶段拒绝将根包放入还原缓存。
 
 在 Windows 上，本地路径的大小写拼写不同时，每个有差异的路径分量都须能确认对应唯一的现有目录项。有大小写冲突或 UNC 共享根拼写不同时，请使用配置中的原始路径。本地目录末尾的分隔符不改变来源。其他平台使用配置路径的原始大小写。URL 路径和查询串保留大小写。
 
@@ -117,7 +117,7 @@ RemovePackageAsync 取消选择、等待自有 Fiber 结束，再移除 Profile 
 
 ## 使用所有者提供的原锁首次还原
 
-交付 Profile 的 `package.json`，包括依赖声明及 `dsh.profile.restore` 中的图身份。对每个 NuGet 根，从已选图的 `.cordis/nuget/<小写包 ID>/<图身份>/` 复制原始 `restore/packages.lock.json`，保留完整字节。交付文件可自行命名。
+**尚未发布。** 交付 Profile 的 `package.json`，包括依赖声明及 `dsh.profile.restore` 中的图身份。对每个 NuGet 根，从已选图的 `.cordis/nuget/<小写包 ID>/<图身份>/` 复制原始 `restore/packages.lock.json`，保留完整字节。交付文件可自行命名。
 
 ```sh
 cordis plugin --profile ./profile --source Trusted --allow-build Example.Tools@1.2.3 install Example.Tools --lock-file ./locks/Example.Tools.json

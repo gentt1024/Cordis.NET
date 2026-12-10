@@ -29,7 +29,7 @@ cordis preview cordis.yml --patch cordis.patch.yml --json
 
 ## 离线管理 Profile 依赖
 
-这些命令使用开发版 CLI。首次成功 add 可以建立 profile。来源需要明确指定，相对路径以当前命令的工作目录为准。
+这些命令使用开发版 CLI。首次成功 add 可以建立 profile。相对路径以当前命令的工作目录为准。**尚未发布：**传入相对本地目录时会以 profile 所在目录为锚点持久化可移植的 `link:`，传入显式绝对路径时保留固定 `link:`；复制或移动 profile 后须在新物理位置重新获得 Host 授权并构建。
 
 ```console
 cordis plugin --profile dev add ./examples/ManagedPlugin
@@ -38,9 +38,9 @@ cordis plugin --profile dev list
 cordis run dev --configuration Debug
 ```
 
-使用包源时传入 `--source <feed>`，并用 `--allow-build ID@version` 批准精确版本的包构建。例如，`add Example.ManagedPlugin@1.0.0-alpha.1` 固定版本；省略版本时选择最新稳定版。NuGet 范围要加引号，如 `"My.Plugin@[1.0,2.0)"`。显式路径 `./file.nupkg` 选中该归档。每个根有独立的 NuGet 锁和私有依赖。命令接受 NuGet 声明和本地根目录；Git 来源先单独 checkout，Web workspace、标签与脚本命令使用 pnpm。
+使用包源时传入 `--source <feed>`，并用 `--allow-build ID@version` 批准精确版本的包构建。**尚未发布：**离线获取会读取调用用户当前目录的标准 `NuGet.Config` 层级（`--source` 支持已启用的具名源与端点，执行原生 `packageSourceMapping` 并强制 HTTPS；显式指定 HTTP 源会被拒绝，默认发现中的无关 HTTP 源仅在映射证明无关或无依赖本地归档场景下排除）。例如，`add Example.ManagedPlugin@1.0.0-alpha.1` 固定版本；省略版本时选择最新稳定版。NuGet 范围要加引号，如 `"My.Plugin@[1.0,2.0)"`。显式路径 `./file.nupkg` 选中该归档。每个根有独立的 NuGet 锁和私有依赖。CLI 职责限定在 Cordis 自有的 Profile、部署、授权与运行生命周期：作者工程构建与包源配置直接使用 `dotnet` / NuGet，Git 来源使用 `git`，Web workspace、标签与脚本命令使用 `pnpm`。
 
-`install` 按保存的声明还原，`update [ID]` 重新解析范围，`why ID` 查询已记录的 NuGet 依赖图，`remove ID` 撤销来源。移除会保留本地源码和部署文件。安装普通库不会选中 bundle；编译引用由作者工程声明。以前通过在线管理安装的精确版本仍可从已验证目录运行。首次通过离线 install 为它生成标准 NuGet 锁时，需要显式包源和构建批准。离线命令报告 profile 是否改变。运行中的激活和通知结果应从 Host 单独核对。
+`install` 按保存的声明还原，`update [ID]` 重新解析范围，`why ID` 查询已记录的 NuGet 依赖图，`remove ID` 撤销来源。**尚未发布：**在包含本地 `link:` 源码的混合 profile 中，可用 `install ID` 还原单个已声明的 NuGet 根，或用 `install --packages-only` 在一次提交中还原全部已声明的 NuGet 根而不求值本地 `.csproj`；在新机器上可用 `install ID --lock-file <packages.lock.json>` 传入所有者未改写的原锁字节，以原生 `--locked-mode` 首次物化单个已声明 NuGet 根且不修改 profile。移除会保留本地源码和部署文件。安装普通库不会选中 bundle；编译引用由作者工程声明。以前通过在线管理安装的精确版本仍可从已验证目录运行。首次通过离线 install 为它生成标准 NuGet 锁时，需要显式包源和构建批准。离线命令报告 profile 是否改变（`--lock-file` 报告 `Prepared=...`）。运行中的激活和通知结果应从 Host 单独核对。
 
 ## 运行 CLR Profile
 
