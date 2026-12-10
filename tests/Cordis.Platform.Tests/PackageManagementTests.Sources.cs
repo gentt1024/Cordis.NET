@@ -7,6 +7,23 @@ namespace Cordis.Platform.Tests;
 
 public sealed partial class PackageManagementTests
 {
+    private async Task<(int Code, string Error)> RunProfileCliAsync(string profile, params string[] arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = directory,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "fixtures", "cli", "Cordis.Cli.dll"));
+        foreach (var argument in new[] { "plugin", "--profile", profile }.Concat(arguments))
+            start.ArgumentList.Add(argument);
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
+        return (process.ExitCode, await error);
+    }
+
     [Fact]
     public async Task Cli_distinguishes_explicit_HTTP_default_discovery_and_archive_only_add()
     {
@@ -20,40 +37,23 @@ public sealed partial class PackageManagementTests
                <add key="Legacy" value="http://unused.invalid/index.json"/></packageSources>{mapping}</configuration>
              """);
 
-        async Task<(int Code, string Error)> Run(params string[] arguments)
-        {
-            var start = new System.Diagnostics.ProcessStartInfo("dotnet")
-            {
-                WorkingDirectory = directory,
-                RedirectStandardError = true,
-                UseShellExecute = false
-            };
-            start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "fixtures", "cli", "Cordis.Cli.dll"));
-            foreach (var argument in new[] { "plugin", "--profile", profile }.Concat(arguments))
-                start.ArgumentList.Add(argument);
-            using var process = System.Diagnostics.Process.Start(start)!;
-            var error = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
-            return (process.ExitCode, await error);
-        }
-
         Configure("<packageSourceMapping><clear/></packageSourceMapping>");
         var archive = Path.Combine(Feed, "IndependentPlugin.1.0.0.nupkg");
-        var explicitHttp = await Run("--source", "Legacy", "add", archive);
+        var explicitHttp = await RunProfileCliAsync(profile, "--source", "Legacy", "add", archive);
         Assert.Equal(1, explicitHttp.Code);
         Assert.Contains("Legacy", explicitHttp.Error);
-        var uncertain = await Run("add", "IndependentPlugin@1.0.0");
+        var uncertain = await RunProfileCliAsync(profile, "add", "IndependentPlugin@1.0.0");
         Assert.Equal(1, uncertain.Code);
         Assert.Contains("--source", uncertain.Error);
         Assert.Equal("{}", await File.ReadAllTextAsync(Path.Combine(profile, "package.json")));
-        var local = await Run("--allow-build", "IndependentPlugin@1.0.0", "add", archive);
+        var local = await RunProfileCliAsync(profile, "--allow-build", "IndependentPlugin@1.0.0", "add", archive);
         Assert.True(local.Code == 0, local.Error);
         Configure(
             """
             <packageSourceMapping><clear/><packageSource key="Local"><package pattern="*"/></packageSource>
             <packageSource key="Legacy"><package pattern="IndependentPlugin"/></packageSource></packageSourceMapping>
             """);
-        var selected = await Run("--source", "Local", "add", "IndependentPlugin@2.0.0");
+        var selected = await RunProfileCliAsync(profile, "--source", "Local", "add", "IndependentPlugin@2.0.0");
         Assert.Equal(1, selected.Code);
         Assert.Contains("NU1100", selected.Error);
     }

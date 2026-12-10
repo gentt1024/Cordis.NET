@@ -68,9 +68,16 @@ public sealed partial class DotnetPluginToolchain
             toolchain.configuration = configuration;
             toolchain.installationBundles = installationBundles;
             toolchain.localSourcePolicy = policy;
-            await toolchain.RefreshRoutesAsync(
-                PackageManifest.Read(Path.Combine(profileDirectory, "package.json")),
-                cancellationToken);
+            var manifest = PackageManifest.Read(Path.Combine(profileDirectory, "package.json"));
+            foreach (var (name, value) in Dependencies(manifest))
+                if (value is string link && link.StartsWith("link:", StringComparison.Ordinal) &&
+                    Path.IsPathFullyQualified(link["link:".Length..]))
+                    System.Diagnostics.Trace.TraceInformation(
+                        "Profile {0} uses fixed source {1} for {2}. Copying the profile preserves this location.",
+                        toolchain.profileDirectory,
+                        link["link:".Length..],
+                        name);
+            await toolchain.RefreshRoutesAsync(manifest, cancellationToken);
             return toolchain;
         }
         catch
@@ -409,11 +416,13 @@ public sealed partial class DotnetPluginToolchain
     {
         if (specifications.Count == 0)
             throw new ArgumentException("Specify at least one package or local source.", nameof(specifications));
-        var requests = specifications.Select(ParseSpecification).ToArray();
+        var requests = specifications
+            .Select(spec => (Parsed: ParseSpecification(spec), Relative: !Path.IsPathFullyQualified(spec)))
+            .ToArray();
         var (text, manifest) = await ReadProfileAsync(cancellationToken, allowNew: true);
         var managed = manifest.ManagedLocalSources;
         var edits = new List<ProfilePackageEdit>();
-        foreach (var (source, version, local) in requests)
+        foreach (var ((source, version, local), relative) in requests)
         {
             if (managed.ContainsKey(source) || local && manifest.LinkedRoots.Any(link =>
                     managed.ContainsKey(link.Name) && SameSourcePath(
@@ -426,7 +435,10 @@ public sealed partial class DotnetPluginToolchain
             {
                 var project = await ClrLocalProject.QueryAsync(source, configuration, dotnet, cancellationToken);
                 ValidateIdentity(project.PackageId, "0.0.0");
-                edit = new(project.PackageId, "link:" + project.SourceRoot, project.IsBundle);
+                edit = new(
+                    project.PackageId,
+                    relative ? manifest.CreateRelativeLink(project.SourceRoot) : "link:" + project.SourceRoot,
+                    project.IsBundle);
             }
             else
             {
@@ -492,14 +504,43 @@ public sealed partial class DotnetPluginToolchain
     }
 
     /// <summary>Restore saved dependencies. An explicit update re-evaluates ranges using each root's own NuGet graph.</summary>
-    public async Task<ProfilePackageSave> RestoreProfilePackagesAsync(
+    public Task<ProfilePackageSave> RestoreProfilePackagesAsync(
         bool update,
         string? name,
         Func<PackageInspection, bool> approveBuild,
         Action<string> output,
         string configuration = "Debug",
         IReadOnlyDictionary<string, string>? installationBundles = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        RestorePackagesAsync(
+            update,
+            name,
+            false,
+            approveBuild,
+            output,
+            configuration,
+            installationBundles,
+            cancellationToken);
+
+    /// <summary>Prepare declared NuGet dependencies and save them together, without evaluating local projects.
+    /// Pass a package name for one root, or null for every declared NuGet root.</summary>
+    public Task<ProfilePackageSave> RestoreProfileNuGetPackagesAsync(
+        string? name,
+        Func<PackageInspection, bool> approveBuild,
+        Action<string> output,
+        IReadOnlyDictionary<string, string>? installationBundles = null,
+        CancellationToken cancellationToken = default) =>
+        RestorePackagesAsync(false, name, true, approveBuild, output, "Debug", installationBundles, cancellationToken);
+
+    private async Task<ProfilePackageSave> RestorePackagesAsync(
+        bool update,
+        string? name,
+        bool nugetOnly,
+        Func<PackageInspection, bool> approveBuild,
+        Action<string> output,
+        string configuration,
+        IReadOnlyDictionary<string, string>? installationBundles,
+        CancellationToken cancellationToken)
     {
         var (text, manifest) = await ReadProfileAsync(cancellationToken);
         var dependencies = Dependencies(manifest);
@@ -516,6 +557,13 @@ public sealed partial class DotnetPluginToolchain
         {
             if (name is not null && id != name)
                 continue;
+            if (nugetOnly && value is string linkSpec && linkSpec.StartsWith("link:", StringComparison.Ordinal))
+            {
+                if (name is not null)
+                    throw new InvalidOperationException($"'{id}' is a local source. Select a declared NuGet package.");
+                continue;
+            }
+
             if (managed.ContainsKey(id))
             {
                 if (name is not null)
@@ -604,12 +652,12 @@ public sealed partial class DotnetPluginToolchain
         }
         catch (IOException error) when (allowNew && error is FileNotFoundException or DirectoryNotFoundException)
         {
-            return (null, new(new EntryOptions()));
+            return (null, new(new EntryOptions(), profileDirectory));
         }
 
         var parsed = ConfigurationFile.Parse(text, true) as EntryOptions ??
             throw new FormatException("Expected a profile manifest object.");
-        return (text, new(parsed));
+        return (text, new(parsed, profileDirectory));
     }
 
     private static string SavedName(PackageManifest manifest, string name) =>

@@ -114,6 +114,7 @@ await SelectAsync(author);
 Check(await ValueAsync() == "v1", "Initial link was not active");
 if (automatic)
 {
+    await CheckCopiedProfileAsync();
     var otherCold = await BuildAsync("initial-other", expectSuccess: true, other);
     samples.Add(
         new
@@ -417,12 +418,123 @@ File.WriteAllText(
 
 async Task SelectAsync(string directory)
 {
-    var request = new LocalSourceRequest(directory, "Debug");
+    var request = new LocalSourceRequest(Path.GetRelativePath(root, directory), "Debug");
     var inspection = await manager.InspectLocalSourceAsync(request);
     var selection = await manager.RegisterLocalSourceAsync(
         request,
         new("select-" + Path.GetFileName(directory), inspection.InspectionId));
     Check(selection.Application == "applied", $"Could not select {directory}: {selection.Application}");
+    var manifest = PackageManifest.Read(Path.Combine(profile, "package.json"));
+    var dependencies = (EntryOptions)manifest.Raw["dependencies"]!;
+    var id = inspection.Facts.PackageId;
+    Check(
+        Equals(dependencies[id], "link:../" + Path.GetFileName(directory)),
+        "Registration did not retain a profile-relative link");
+    Check(
+        manifest.ManagedLocalSources[id].ProjectFile == inspection.Facts.ProjectFile,
+        "Registered entry project changed");
+}
+
+async Task CheckCopiedProfileAsync()
+{
+    var copy = Directory.CreateDirectory(Path.Combine(root, "relocated")).FullName;
+    var copyProfile = Directory.CreateDirectory(Path.Combine(copy, "profile")).FullName;
+    var copyAuthor = Directory.CreateDirectory(Path.Combine(copy, "Author")).FullName;
+    File.Copy(Path.Combine(profile, "package.json"), Path.Combine(copyProfile, "package.json"));
+    foreach (var name in new[] { "cordis.plugin.json", "WorkflowPlugin.csproj", "Entry.cs" })
+        File.Copy(Path.Combine(author, name), Path.Combine(copyAuthor, name));
+    await using var consumer = new ClrModuleResolver();
+    try
+    {
+        using var unauthorized = await DotnetPluginToolchain.OpenForRunAsync(
+            copyProfile,
+            consumer,
+            [feed],
+            policy,
+            dotnetCommand: dotnet);
+        throw new InvalidOperationException("The copied profile reused the original source grant.");
+    }
+    catch (UnauthorizedAccessException)
+    {
+        // The existing policy admits only the two original directories.
+    }
+
+    var evaluated = false;
+    var freshPolicy = new LocalSourcePolicy(
+        copy,
+        (access, _) =>
+        {
+            Check(
+                access.ProfileDirectory == copyProfile && access.SourceRoot == copyAuthor,
+                "Copy used the original profile or source");
+            if (access.Stage == LocalSourceStage.Evaluate)
+            {
+                Check(
+                    access.ProjectFile == Path.Combine(copyAuthor, "WorkflowPlugin.csproj") &&
+                    access.Configuration == "Debug",
+                    "Copy evaluated the wrong entry project or configuration");
+                evaluated = true;
+            }
+
+            return Task.FromResult(true);
+        });
+    try
+    {
+        using var unbuilt = await DotnetPluginToolchain.OpenForRunAsync(
+            copyProfile,
+            consumer,
+            [feed],
+            freshPolicy,
+            dotnetCommand: dotnet);
+        throw new InvalidOperationException("Unbuilt copy used an earlier workspace's Complete.");
+    }
+    catch (FileNotFoundException error) when (evaluated && error.Message.Contains(
+                                                  "Build the selected",
+                                                  StringComparison.Ordinal))
+    {
+        // The original Host is still active, with a valid Complete at the old location.
+    }
+
+    File.WriteAllText(
+        Path.Combine(copyAuthor, "Entry.cs"),
+        template.Replace("\"v1\"", "\"relocated\"", StringComparison.Ordinal));
+    await BuildAsync("relocated", expectSuccess: true, copyAuthor, restore: true);
+    using var reopened = await DotnetPluginToolchain.OpenForRunAsync(
+        copyProfile,
+        consumer,
+        [feed],
+        freshPolicy,
+        dotnetCommand: dotnet);
+    var copiedConfig = Path.Combine(copy, "cordis.yml");
+    File.Copy(config, copiedConfig);
+    File.Copy(Path.Combine(profile, "cordis.patch.yml"), Path.Combine(copyProfile, "cordis.patch.yml"));
+    var copiedLaunch = new ProfileLaunch(
+        await Profiles.LoadAsync(copyProfile, install, reopened.Bundles),
+        copy,
+        [],
+        install,
+        reopened.Bundles)
+    {
+        CompatibilityPackageName = DotnetPluginToolchain.NormalizeCompatibilityPackageName,
+        ManifestLocator = reopened.LocateManifest,
+        PreparePackageRoutesAsync = reopened.PrepareProfileRoutesAsync
+    };
+    await using var copiedSession = await ProfileSession.StartAsync(
+        copiedConfig,
+        copiedLaunch,
+        consumer,
+        required: new HashSet<string>
+        {
+            "workflowplugin"
+        });
+    await copiedSession.Context.RunAsync(ctx =>
+    {
+        Check(
+            ctx.Get<Func<string>>("probe")?.Invoke() == "relocated",
+            "Reopened profile used the wrong implementation");
+        return Task.CompletedTask;
+    });
+    Check(await ValueAsync() == "v1", "The original Host changed during relocation");
 }
 
 async Task<IProfileApplyLease> PrepareApplyAsync(ProfileApplyRequest request)
@@ -469,7 +581,7 @@ async Task ExpectFailureAsync(Func<Task> operation, Predicate<Exception> expecte
     }
 }
 
-async Task<double> BuildAsync(string name, bool expectSuccess, string? directory = null)
+async Task<double> BuildAsync(string name, bool expectSuccess, string? directory = null, bool restore = false)
 {
     var start = Stopwatch.GetTimestamp();
     var info = new ProcessStartInfo(dotnet)
@@ -479,7 +591,8 @@ async Task<double> BuildAsync(string name, bool expectSuccess, string? directory
         RedirectStandardError = true
     };
     info.ArgumentList.Add("build");
-    info.ArgumentList.Add("--no-restore");
+    if (!restore)
+        info.ArgumentList.Add("--no-restore");
     using var child = Process.Start(info)!;
     var stdout = child.StandardOutput.ReadToEndAsync();
     var stderr = child.StandardError.ReadToEndAsync();

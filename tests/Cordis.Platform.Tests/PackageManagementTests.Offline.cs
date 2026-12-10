@@ -176,6 +176,59 @@ public sealed partial class PackageManagementTests
     }
 
     [Fact]
+    public async Task NuGet_only_restore_prepares_the_requested_roots_and_commits_their_selection_once()
+    {
+        var profile = Directory.CreateDirectory(Path.Combine(directory, "mixed")).FullName;
+        var path = Path.Combine(profile, "package.json");
+        const string original =
+            """{"dependencies":{"Author":"link:../unavailable","Offline.First":"1.0.0","Offline.Last":"1.0.0"},"dsh":{"profile":{"bundles":["Author"]}}}""";
+        await File.WriteAllTextAsync(path, original);
+        var patch = Path.Combine(profile, "cordis.patch.yml");
+        await File.WriteAllTextAsync(patch, "# retained author configuration");
+        PackDependencyFixture(Feed, "Offline.First", "1.0.0");
+        PackDependencyFixture(Feed, "Offline.Last", "1.0.0");
+        await using var resolver = new ClrModuleResolver();
+        using var packages = DotnetPluginToolchain.OpenOffline(profile, resolver, [Feed]);
+        var attempts = new List<string>();
+        bool approveLast = false;
+
+        Task<ProfilePackageSave> Restore(string? name) => packages.RestoreProfileNuGetPackagesAsync(
+            name,
+            package =>
+            {
+                attempts.Add(package.Request.Name);
+                return package.Request.Name != "Offline.Last" || approveLast;
+            },
+            _ =>
+            {
+            });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Restore(null));
+        Assert.Equal(new[] { "Offline.First", "Offline.Last" }, attempts);
+        Assert.Equal(original, await File.ReadAllTextAsync(path));
+        approveLast = true;
+        var single = await Restore("offline.first");
+        Assert.Equal("Offline.First", Assert.Single(single.Manifest.RestoreGraphs).Key);
+        var all = await Restore(null);
+        Assert.Equal(2, all.Manifest.RestoreGraphs.Count);
+        Assert.Equal(new[] { "Author" }, all.Manifest.Bundles);
+        Assert.Equal(
+            "../unavailable",
+            Path
+                .GetRelativePath(profile, Assert.Single(all.Manifest.LinkedRoots).Directory)
+                .Replace(Path.DirectorySeparatorChar, '/'));
+        Assert.False((await Restore(null)).Changed);
+        foreach (var selection in new[] { "Offline.First", "--packages-only" })
+        {
+            var cli = await RunProfileCliAsync(profile, "--source", Feed, "install", selection);
+            Assert.True(cli.Code == 0, cli.Error);
+        }
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Restore("Author"));
+        Assert.Equal("# retained author configuration", await File.ReadAllTextAsync(patch));
+    }
+
+    [Fact]
     public async Task Offline_restore_pins_latest_stable_and_retains_independent_native_graphs()
     {
         var profile = Directory.CreateDirectory(Path.Combine(directory, "offline")).FullName;

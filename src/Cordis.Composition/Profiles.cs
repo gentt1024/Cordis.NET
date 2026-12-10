@@ -131,15 +131,35 @@ public sealed class PackageManifest
     /// <summary>
     /// Initializes a new instance of the <see cref="PackageManifest"/> type.
     /// </summary>
-    public PackageManifest(EntryOptions raw) => Raw = raw;
+    public PackageManifest(EntryOptions raw) : this(raw, null)
+    {
+    }
+
+    /// <summary>Anchor relative source declarations to the absolute directory containing this manifest.</summary>
+    public PackageManifest(EntryOptions raw, string? directory)
+    {
+        if (directory is not null && !Path.IsPathFullyQualified(directory))
+            throw new ArgumentException("The manifest directory must be absolute.", nameof(directory));
+        Raw = raw;
+        ManifestDirectory = directory is null ? null : Path.GetFullPath(directory);
+    }
+
+    internal string? ManifestDirectory
+    {
+        get;
+    }
 
     /// <summary>
     /// Reads the requested value.
     /// </summary>
-    public static PackageManifest Read(string path) =>
-        new(
+    public static PackageManifest Read(string path)
+    {
+        path = Path.GetFullPath(path);
+        return new(
             ConfigurationFile.Parse(File.ReadAllText(path), true) as EntryOptions ??
-            throw new FormatException($"Manifest {path} must be a JSON object."));
+            throw new FormatException($"Manifest {path} must be a JSON object."),
+            Path.GetDirectoryName(path));
+    }
 
     private IDictionary<string, object?>? Dsh => Raw.GetValueOrDefault("dsh") as IDictionary<string, object?>;
 
@@ -159,16 +179,30 @@ public sealed class PackageManifest
             var result = new Dictionary<string, ManagedLocalSource>(StringComparer.OrdinalIgnoreCase);
             if (sources is null)
                 return result;
-            var linkedNames = LinkedRoots.Select(link => link.Name).ToHashSet(StringComparer.Ordinal);
+            var dependencies = Raw.GetValueOrDefault("dependencies") as IDictionary<string, object?>;
             foreach (var (name, value) in sources)
             {
-                if (!linkedNames.Contains(name))
-                    throw new FormatException($"Managed source '{name}' requires a matching absolute link dependency.");
+                if (dependencies is null || !dependencies.TryGetValue(name, out var dependency) ||
+                    dependency is not string link || !link.StartsWith("link:", StringComparison.Ordinal))
+                    throw new FormatException($"Managed source '{name}' requires a matching link dependency.");
+                var root = LinkDirectory(link);
                 if (value is not EntryOptions entry || entry.GetValueOrDefault("project") is not string project ||
-                    !Path.IsPathFullyQualified(project) ||
+                    string.IsNullOrWhiteSpace(project) ||
                     entry.GetValueOrDefault("configuration") is not string configuration ||
                     string.IsNullOrWhiteSpace(configuration))
                     throw new FormatException($"Invalid managed source selection for '{name}'.");
+                var fixedRoot = Path.IsPathFullyQualified(link["link:".Length..]);
+                if (fixedRoot != Path.IsPathFullyQualified(project))
+                    throw new FormatException(
+                        $"Managed source '{name}' must relocate its project with its source root.");
+                if (!fixedRoot)
+                {
+                    CheckRelativePath(project);
+                    if (project.Split('/').Any(part => part is "" or "." or ".."))
+                        throw new FormatException($"Managed project '{project}' must be inside its source root.");
+                    project = Path.GetFullPath(project, root);
+                }
+
                 result.Add(name, new(project, configuration));
             }
 
@@ -207,12 +241,40 @@ public sealed class PackageManifest
         return fields;
     }
 
-    internal static string LinkDirectory(string declaration)
+    /// <summary>Create a portable link declaration for an absolute source directory on the same volume as the manifest.</summary>
+    public string CreateRelativeLink(string sourceDirectory)
+    {
+        if (!Path.IsPathFullyQualified(sourceDirectory))
+            throw new ArgumentException("The selected source directory must be absolute.", nameof(sourceDirectory));
+        var anchor = ManifestDirectory ??
+            throw new InvalidOperationException("Relative links require the owning manifest directory.");
+        var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceDirectory));
+        var relative = Path.GetRelativePath(anchor, target).Replace(Path.DirectorySeparatorChar, '/');
+        if (Path.IsPathRooted(relative) ||
+            !LocalPath.SameSource(Path.TrimEndingDirectorySeparator(Path.GetFullPath(relative, anchor)), target))
+            throw new ArgumentException(
+                "Use an explicit absolute path for this source; it cannot be represented relative to this profile.",
+                nameof(sourceDirectory));
+        CheckRelativePath(relative);
+        return "link:" + relative;
+    }
+
+    internal string LinkDirectory(string declaration)
     {
         var path = declaration["link:".Length..];
-        if (!Path.IsPathFullyQualified(path))
-            throw new FormatException($"Profile source '{declaration}' must contain an absolute path.");
-        return Path.GetFullPath(path);
+        if (Path.IsPathFullyQualified(path))
+            return Path.GetFullPath(path);
+        CheckRelativePath(path);
+        return Path.GetFullPath(
+            path,
+            ManifestDirectory ??
+            throw new FormatException($"Relative source '{declaration}' requires the owning manifest directory."));
+    }
+
+    private static void CheckRelativePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) || path.Contains('\\') || path.Contains(':'))
+            throw new FormatException($"Expected a relative path with '/' separators, got '{path}'.");
     }
 
     /// <summary>Per-dependency immutable restore graph identities selected with the package declarations.</summary>
@@ -344,7 +406,8 @@ public static class Profiles
                     ["bundles"] = bundles
                 }
             }
-        });
+        },
+        Path.GetFullPath(directory));
 
     internal static void InitializePatch(string directory) =>
         InitializeFile(Path.Combine(directory, "cordis.patch.yml"), "[]\n");
@@ -419,7 +482,8 @@ public static class Profiles
                 var bundleManifest = new PackageManifest(
                     (EntryOptions)ConfigurationFile.Parse(
                         await read(Path.Combine(packageDirectory!, "package.json")),
-                        true)!);
+                        true)!,
+                    Path.GetFullPath(packageDirectory!));
                 if (!bundleManifest.HasBundleDeclaration)
                     throw new FormatException($"Profile bundle '{name}' declares no dsh.bundle in its package.json.");
                 bundles.Add(await ReadBundleAsync(name, packageDirectory!, bundleManifest, read, admitBundle));

@@ -402,7 +402,8 @@ public sealed partial class PackageManagementTests
             localSourcePolicy: policy,
             dotnetCommand: Path.Combine(directory, "absent-dotnet"));
         var manager = await MountLocalManagerAsync(host, _ => "author");
-        await Assert.ThrowsAnyAsync<IOException>(() => manager.InspectLocalSourceAsync(new(junction, "Debug")));
+        await Assert.ThrowsAnyAsync<IOException>(() =>
+            manager.InspectLocalSourceAsync(new(Path.GetFileName(junction), "Debug")));
         Assert.DoesNotContain(LocalSourceStage.Evaluate, stages);
         Assert.Empty(host.Toolchain.Bundles);
     }
@@ -452,6 +453,16 @@ public sealed partial class PackageManagementTests
             File.Delete(responseFile);
             Assert.Equal(name, first.Facts.PackageId);
             Assert.Equal(project, first.Facts.ProjectFile);
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+            {
+                var alternateSpelling = Path.Combine(directory.ToUpperInvariant(), Path.GetFileName(author));
+                if (Directory.Exists(alternateSpelling))
+                {
+                    var same = await manager.InspectLocalSourceAsync(new(alternateSpelling, "Debug"));
+                    Assert.Equal(first.Facts.PackageId, same.Facts.PackageId);
+                }
+            }
+
             Assert.Null(first.Facts.OutputIdentity);
             Assert.Null(first.Facts.OutputDirectory);
 

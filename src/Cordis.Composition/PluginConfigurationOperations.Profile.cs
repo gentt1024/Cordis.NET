@@ -74,10 +74,13 @@ public sealed partial class PluginConfigurationOperations
         },
         cancellationToken);
 
-    private static PackageManifest ParseManifest(string text) =>
+    private PackageManifest ParseManifest(string text) => ParseManifest(text, launch.Profile.Directory);
+
+    private static PackageManifest ParseManifest(string text, string directory) =>
         new(
             ConfigurationFile.Parse(text, true) as EntryOptions ??
-            throw new FormatException("Profile must be a JSON object."));
+            throw new FormatException("Profile must be a JSON object."),
+            Path.GetFullPath(directory));
 
     /// <summary>Admit the saved selection and return the exact composition to apply in the running session.</summary>
     /// <remarks>Call inside the session lifecycle queue after preparing import routes and before changing running entries.</remarks>
