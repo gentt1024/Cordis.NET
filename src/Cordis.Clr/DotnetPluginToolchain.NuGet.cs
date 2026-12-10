@@ -160,7 +160,7 @@ public sealed partial class DotnetPluginToolchain
         {
             var root = Path.GetDirectoryName(files[0])!;
             var discovered = Settings.LoadDefaultSettings(root).GetConfigFilePaths();
-            if (discovered.Count != files.Count || !discovered.Zip(files, LocalPath.Same).All(same => same))
+            if (discovered.Count != files.Count || !discovered.Zip(files, LocalPath.SameFeed).All(same => same))
                 throw new InvalidOperationException("SDK restore cannot reproduce this NuGet configuration hierarchy.");
             args.Add("-p:RestoreRootConfigDirectory=" + root);
         }

@@ -2,16 +2,21 @@ namespace Cordis.Composition;
 
 internal static class LocalPath
 {
-    internal static bool Same(string left, string right)
+    internal static bool SameSource(string left, string right) =>
+        Same(left, right, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS());
+
+    internal static bool SameFeed(string left, string right) => Same(left, right, OperatingSystem.IsWindows());
+
+    private static bool Same(string left, string right, bool checkCaseAliases)
     {
         if (left == right)
             return true;
-        if (!OperatingSystem.IsWindows() || !string.Equals(left, right, StringComparison.OrdinalIgnoreCase) ||
+        if (!checkCaseAliases || !string.Equals(left, right, StringComparison.OrdinalIgnoreCase) ||
             !Path.Exists(left) || !Path.Exists(right))
             return false;
 
-        // Check each spelling against the directory that owns it. An NTFS directory or UNC
-        // server can contain distinct case variants even when its parent is case-insensitive.
+        // Disambiguate each component on the actual volume. Case-sensitive directories can
+        // contain two distinct entries even when another component is case-insensitive.
         var first = new DirectoryInfo(left);
         var second = new DirectoryInfo(right);
         while (first.Parent is { } parent && second.Parent is { } otherParent)

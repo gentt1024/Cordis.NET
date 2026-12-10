@@ -453,7 +453,7 @@ public sealed partial class PackageManagementTests
             File.Delete(responseFile);
             Assert.Equal(name, first.Facts.PackageId);
             Assert.Equal(project, first.Facts.ProjectFile);
-            if (OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
             {
                 var alternateSpelling = Path.Combine(directory.ToUpperInvariant(), Path.GetFileName(author));
                 if (Directory.Exists(alternateSpelling))

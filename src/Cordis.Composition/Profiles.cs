@@ -251,7 +251,7 @@ public sealed class PackageManifest
         var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceDirectory));
         var relative = Path.GetRelativePath(anchor, target).Replace(Path.DirectorySeparatorChar, '/');
         if (Path.IsPathRooted(relative) ||
-            !LocalPath.Same(Path.TrimEndingDirectorySeparator(Path.GetFullPath(relative, anchor)), target))
+            !LocalPath.SameSource(Path.TrimEndingDirectorySeparator(Path.GetFullPath(relative, anchor)), target))
             throw new ArgumentException(
                 "Use an explicit absolute path for this source; it cannot be represented relative to this profile.",
                 nameof(sourceDirectory));

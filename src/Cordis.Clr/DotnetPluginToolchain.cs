@@ -711,7 +711,7 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
 
     private static bool SameEndpoint(string left, string right) =>
         left == right || (Path.IsPathFullyQualified(left) && Path.IsPathFullyQualified(right) &&
-            LocalPath.Same(left, right));
+            LocalPath.SameFeed(left, right));
 
     private static (string Name, string Version) ReadIdentity(ZipArchive archive)
     {

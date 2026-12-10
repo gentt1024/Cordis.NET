@@ -184,7 +184,7 @@ public sealed partial class DotnetPluginToolchain
         // Only inspect directory entries for case aliases after the Host has admitted this access.
         var workspace = RequireLocalSourcePolicy().Workspace;
         var relative = Path.GetRelativePath(workspace, access.SourceRoot);
-        if (!LocalPath.Same(
+        if (!LocalPath.SameSource(
                 Path.TrimEndingDirectorySeparator(Path.GetFullPath(relative, workspace)),
                 access.SourceRoot))
             throw new UnauthorizedAccessException("The local source is outside the Host workspace.");
@@ -222,7 +222,7 @@ public sealed partial class DotnetPluginToolchain
     }
 
     private static bool SameSourcePath(string left, string right) =>
-        Path.IsPathFullyQualified(left) && LocalPath.Same(Path.GetFullPath(left), right);
+        Path.IsPathFullyQualified(left) && LocalPath.SameSource(Path.GetFullPath(left), right);
 
     // Resolve the Host's command once. Starting a process in an author's directory must never select an executable there.
     private static string ResolveHostDotnet(string command)
