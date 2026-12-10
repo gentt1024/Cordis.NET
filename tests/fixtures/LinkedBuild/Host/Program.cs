@@ -494,6 +494,47 @@ async Task CheckCopiedProfileAsync()
     {
         // The original Host is still active, with a valid Complete at the old location.
     }
+
+    File.WriteAllText(
+        Path.Combine(copyAuthor, "Entry.cs"),
+        template.Replace("\"v1\"", "\"relocated\"", StringComparison.Ordinal));
+    await BuildAsync("relocated", expectSuccess: true, copyAuthor, restore: true);
+    using var reopened = await DotnetPluginToolchain.OpenForRunAsync(
+        copyProfile,
+        consumer,
+        [feed],
+        freshPolicy,
+        dotnetCommand: dotnet);
+    var copiedConfig = Path.Combine(copy, "cordis.yml");
+    File.Copy(config, copiedConfig);
+    File.Copy(Path.Combine(profile, "cordis.patch.yml"), Path.Combine(copyProfile, "cordis.patch.yml"));
+    var copiedLaunch = new ProfileLaunch(
+        await Profiles.LoadAsync(copyProfile, install, reopened.Bundles),
+        copy,
+        [],
+        install,
+        reopened.Bundles)
+    {
+        CompatibilityPackageName = DotnetPluginToolchain.NormalizeCompatibilityPackageName,
+        ManifestLocator = reopened.LocateManifest,
+        PreparePackageRoutesAsync = reopened.PrepareProfileRoutesAsync
+    };
+    await using var copiedSession = await ProfileSession.StartAsync(
+        copiedConfig,
+        copiedLaunch,
+        consumer,
+        required: new HashSet<string>
+        {
+            "workflowplugin"
+        });
+    await copiedSession.Context.RunAsync(ctx =>
+    {
+        Check(
+            ctx.Get<Func<string>>("probe")?.Invoke() == "relocated",
+            "Reopened profile used the wrong implementation");
+        return Task.CompletedTask;
+    });
+    Check(await ValueAsync() == "v1", "The original Host changed during relocation");
 }
 
 async Task<IProfileApplyLease> PrepareApplyAsync(ProfileApplyRequest request)
@@ -540,7 +581,7 @@ async Task ExpectFailureAsync(Func<Task> operation, Predicate<Exception> expecte
     }
 }
 
-async Task<double> BuildAsync(string name, bool expectSuccess, string? directory = null)
+async Task<double> BuildAsync(string name, bool expectSuccess, string? directory = null, bool restore = false)
 {
     var start = Stopwatch.GetTimestamp();
     var info = new ProcessStartInfo(dotnet)
@@ -550,7 +591,8 @@ async Task<double> BuildAsync(string name, bool expectSuccess, string? directory
         RedirectStandardError = true
     };
     info.ArgumentList.Add("build");
-    info.ArgumentList.Add("--no-restore");
+    if (!restore)
+        info.ArgumentList.Add("--no-restore");
     using var child = Process.Start(info)!;
     var stdout = child.StandardOutput.ReadToEndAsync();
     var stderr = child.StandardError.ReadToEndAsync();

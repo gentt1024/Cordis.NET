@@ -455,10 +455,9 @@ public sealed class DeploymentPackageResolver
                     entry.Scope == DeploymentPackageScope.Installation ? "host-module" : "package-moved");
         foreach (var root in generation.LinkedRoots)
             if (old.LinkedRoots.FirstOrDefault(previous => previous.Name == root.Name) is { } previous &&
-                !string.Equals(
+                !LocalPath.Same(
                     Path.TrimEndingDirectorySeparator(previous.Directory),
-                    Path.TrimEndingDirectorySeparator(root.Directory),
-                    StringComparison.Ordinal))
+                    Path.TrimEndingDirectorySeparator(root.Directory)))
                 throw new DeploymentRestartRequiredException(
                     $"Relinking package '{root.Name}' requires a process restart.");
     }

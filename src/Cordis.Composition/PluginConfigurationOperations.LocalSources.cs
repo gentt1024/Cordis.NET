@@ -297,12 +297,11 @@ public sealed partial class PluginConfigurationOperations
                             StringComparer.OrdinalIgnoreCase) ||
                         occupied is not null && (occupied != name || dependencies[occupied] is not string link ||
                             !link.StartsWith("link:", StringComparison.Ordinal) ||
-                            !string.Equals(
+                            !LocalPath.Same(
                                 Path.TrimEndingDirectorySeparator(manifest.LinkDirectory(link)),
-                                facts.SourceRoot,
-                                StringComparison.Ordinal)) ||
+                                facts.SourceRoot)) ||
                         manifest.ManagedLocalSources.TryGetValue(name, out var previous) &&
-                        !string.Equals(previous.ProjectFile, facts.ProjectFile, StringComparison.Ordinal))
+                        !LocalPath.Same(previous.ProjectFile, facts.ProjectFile))
                         throw new Refusal("source-conflict");
                     installed = occupied is not null;
                     selected = manifest.Bundles.Contains(name);

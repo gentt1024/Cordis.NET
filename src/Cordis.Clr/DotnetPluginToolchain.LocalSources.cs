@@ -181,6 +181,13 @@ public sealed partial class DotnetPluginToolchain
         token.ThrowIfCancellationRequested();
         if (!await RequireLocalSourcePolicy().Authorize(access, token))
             throw new UnauthorizedAccessException($"The Host denied local source access ({access.Stage}).");
+        // Only inspect directory entries for case aliases after the Host has admitted this access.
+        var workspace = RequireLocalSourcePolicy().Workspace;
+        var relative = Path.GetRelativePath(workspace, access.SourceRoot);
+        if (!LocalPath.Same(
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(relative, workspace)),
+                access.SourceRoot))
+            throw new UnauthorizedAccessException("The local source is outside the Host workspace.");
         token.ThrowIfCancellationRequested();
     }
 
@@ -195,13 +202,7 @@ public sealed partial class DotnetPluginToolchain
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source, policy.Workspace));
         try
         {
-            var relative = LocalBuildFiles.Within(root, policy.Workspace);
-            // GetRelativePath can fold case even on a case-sensitive volume. Authorize the exact workspace prefix.
-            if (!string.Equals(
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(relative, policy.Workspace)),
-                    root,
-                    StringComparison.Ordinal))
-                throw new InvalidDataException("Workspace spelling differs.");
+            LocalBuildFiles.Within(root, policy.Workspace);
         }
         catch (InvalidDataException)
         {
@@ -221,7 +222,7 @@ public sealed partial class DotnetPluginToolchain
     }
 
     private static bool SameSourcePath(string left, string right) =>
-        Path.IsPathFullyQualified(left) && SameLocalPath(Path.GetFullPath(left), right);
+        Path.IsPathFullyQualified(left) && LocalPath.Same(Path.GetFullPath(left), right);
 
     // Resolve the Host's command once. Starting a process in an author's directory must never select an executable there.
     private static string ResolveHostDotnet(string command)

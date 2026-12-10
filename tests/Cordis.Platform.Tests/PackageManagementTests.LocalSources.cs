@@ -453,6 +453,16 @@ public sealed partial class PackageManagementTests
             File.Delete(responseFile);
             Assert.Equal(name, first.Facts.PackageId);
             Assert.Equal(project, first.Facts.ProjectFile);
+            if (OperatingSystem.IsWindows())
+            {
+                var alternateSpelling = Path.Combine(directory.ToUpperInvariant(), Path.GetFileName(author));
+                if (Directory.Exists(alternateSpelling))
+                {
+                    var same = await manager.InspectLocalSourceAsync(new(alternateSpelling, "Debug"));
+                    Assert.Equal(first.Facts.PackageId, same.Facts.PackageId);
+                }
+            }
+
             Assert.Null(first.Facts.OutputIdentity);
             Assert.Null(first.Facts.OutputDirectory);
 
