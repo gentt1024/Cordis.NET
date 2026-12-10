@@ -26,7 +26,7 @@ An unchanged build hashes the SDK-selected inputs and verifies the retained bund
 
 Use `ClrLocalProject.QueryAsync(root, configuration)` to obtain the package ID, entry project and framework without building. Its `ResolveOutput()` verifies the last completed output for that configuration. MSBuild callers can query `CordisGetLocalOutput`. Missing or damaged output produces a diagnostic. Module completion has project scope. A launcher must check the exit status of its entire build before starting. A custom target scheduled after module completion can still fail after the module pointer has advanced.
 
-A relative source passed to the CLI is located from the caller’s current directory. Online registration locates it from the Host policy workspace. Both save the link relative to the directory containing the profile’s `package.json`, using `/` separators. For example, sibling directories `profile/` and `plugin/` produce `link:../plugin`. Online registration stores the entry project relative to that source and retains the configuration. After copying or cloning, grant access to the new physical location and build it there. Absolute links, including existing registrations, continue to select their fixed location. To make one portable, remove it and register it by relative path.
+**Unreleased.** A relative source passed to the CLI is located from the caller’s current directory. Online registration locates it from the Host policy workspace. Both save the link relative to the directory containing the profile’s `package.json`, using `/` separators. For example, sibling directories `profile/` and `plugin/` produce `link:../plugin`. Online registration stores the entry project relative to that source and retains the configuration. After copying or cloning, grant access to the new physical location and build it there. Absolute links, including existing registrations, continue to select their fixed location. To make one portable, remove it and register it by relative path.
 
 ## Adopt a completed build in a running profile
 
@@ -110,6 +110,10 @@ RemovePackageAsync deselects the package, settles owned Fibers, and removes its 
 Reinstallation after removal can load a new dependency closure in the same session. Same-version reuse requires a valid receipt and identical complete prepared content; another valid tree is `package-moved`, and corruption remains a failure. Retained files alone do not permit re-enable. Do not alter an installed tree to force equality.
 
 Logical removal preserves bytes for retained references, delayed loads, Workers and other processes. PackageChange.Residuals reports retained versions, including an old live version and a version waiting for restart. It does not report physical deletion.
+
+## Restore packages from a mixed profile
+
+**Unreleased.** In a mixed profile, `cordis plugin --profile P install ID` prepares one declared NuGet root. Use `install --packages-only` to prepare all declared NuGet roots and save their graph selections together. Both forms leave local projects unevaluated. Naming a link in this scope gives an error. A failed preparation leaves the saved profile and its patch unchanged; successfully prepared files can be reused on retry. Plain `install` retains its existing whole-profile behavior. Package source admission, build approval and restore graph checks apply to each selected root. For a strict first restore with the owner's lock, use `install ID --lock-file FILE`. These operations do not activate running plugins.
 
 ## First restore from an owner's lock
 

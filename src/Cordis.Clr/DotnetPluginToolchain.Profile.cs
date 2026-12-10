@@ -504,14 +504,43 @@ public sealed partial class DotnetPluginToolchain
     }
 
     /// <summary>Restore saved dependencies. An explicit update re-evaluates ranges using each root's own NuGet graph.</summary>
-    public async Task<ProfilePackageSave> RestoreProfilePackagesAsync(
+    public Task<ProfilePackageSave> RestoreProfilePackagesAsync(
         bool update,
         string? name,
         Func<PackageInspection, bool> approveBuild,
         Action<string> output,
         string configuration = "Debug",
         IReadOnlyDictionary<string, string>? installationBundles = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        RestorePackagesAsync(
+            update,
+            name,
+            false,
+            approveBuild,
+            output,
+            configuration,
+            installationBundles,
+            cancellationToken);
+
+    /// <summary>Prepare declared NuGet dependencies and save them together, without evaluating local projects.
+    /// Pass a package name for one root, or null for every declared NuGet root.</summary>
+    public Task<ProfilePackageSave> RestoreProfileNuGetPackagesAsync(
+        string? name,
+        Func<PackageInspection, bool> approveBuild,
+        Action<string> output,
+        IReadOnlyDictionary<string, string>? installationBundles = null,
+        CancellationToken cancellationToken = default) =>
+        RestorePackagesAsync(false, name, true, approveBuild, output, "Debug", installationBundles, cancellationToken);
+
+    private async Task<ProfilePackageSave> RestorePackagesAsync(
+        bool update,
+        string? name,
+        bool nugetOnly,
+        Func<PackageInspection, bool> approveBuild,
+        Action<string> output,
+        string configuration,
+        IReadOnlyDictionary<string, string>? installationBundles,
+        CancellationToken cancellationToken)
     {
         var (text, manifest) = await ReadProfileAsync(cancellationToken);
         var dependencies = Dependencies(manifest);
@@ -528,6 +557,13 @@ public sealed partial class DotnetPluginToolchain
         {
             if (name is not null && id != name)
                 continue;
+            if (nugetOnly && value is string linkSpec && linkSpec.StartsWith("link:", StringComparison.Ordinal))
+            {
+                if (name is not null)
+                    throw new InvalidOperationException($"'{id}' is a local source. Select a declared NuGet package.");
+                continue;
+            }
+
             if (managed.ContainsKey(id))
             {
                 if (name is not null)

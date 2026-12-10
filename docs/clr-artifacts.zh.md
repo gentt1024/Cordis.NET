@@ -26,7 +26,7 @@ Cordis.NET `0.2.2-alpha.2`（当前源码）已全面统一至 **`.NET 11`**—�
 
 `ClrLocalProject.QueryAsync(root, configuration)` 查询包 ID、入口工程与目标框架，不执行构建。`ResolveOutput()` 核验该配置上一次完成的运行输出。MSBuild 调用方可查询 `CordisGetLocalOutput`。输出缺失或损坏会得到诊断。模块完成回执只覆盖该工程。启动器须等整次构建成功退出后再启动。若自定义目标安排在模块完成之后，它可能在模块指针更新后失败。
 
-CLI 从调用者当前目录查找相对源码路径；在线登记从 Host 策略指定的工作区查找。两者均以持有声明的 profile 的 `package.json` 所在目录为基准保存 link，使用 `/` 分隔符。例如，同级的 `profile/` 与 `plugin/` 生成 `link:../plugin`。在线登记还保存相对于源码根的入口项目及配置。复制或重新克隆后，须在新位置授权并构建。既有及新建的绝对 link 继续指向固定位置；需要随工作区移动时，可移除后以相对路径重新登记。
+**尚未发布。** CLI 从调用者当前目录查找相对源码路径；在线登记从 Host 策略指定的工作区查找。两者均以持有声明的 profile 的 `package.json` 所在目录为基准保存 link，使用 `/` 分隔符。例如，同级的 `profile/` 与 `plugin/` 生成 `link:../plugin`。在线登记还保存相对于源码根的入口项目及配置。复制或重新克隆后，须在新位置授权并构建。既有及新建的绝对 link 继续指向固定位置；需要随工作区移动时，可移除后以相对路径重新登记。
 
 ## 在运行中的 profile 接管完成输出
 
@@ -110,6 +110,10 @@ RemovePackageAsync 取消选择、等待自有 Fiber 结束，再移除 Profile 
 移除后可在同会话重新安装并加载新依赖闭包。同版本复用要求有效回执和完全相同的准备内容，另一棵有效树返回 `package-moved`，损坏仍失败。保留文件本身不允许重新启用，不要修改已安装树来强行匹配。
 
 逻辑移除为保留引用、延迟加载、Worker 和其他进程保留字节。PackageChange.Residuals 报告保留版本，包括旧活动版本和等待重启的版本，不表示物理删除。
+
+## 恢复混合 profile 中的 NuGet 包
+
+**尚未发布。** 在混合 profile 中，`cordis plugin --profile P install ID` 准备指定的 NuGet 发行根。`install --packages-only` 准备所有已声明的 NuGet 根，再一次保存它们的图选择。这两个入口均不会求值本地项目，按名称指定 link 会收到错误。某个根准备失败时，已保存的 profile 和 patch 保持原样，重试可复用先前准备好的文件。无参数 `install` 保留原有的完整 profile 恢复行为。所选各根仍须通过来源准入、构建批准及还原图检查。持有所有者原锁、需要首次严格还原时，使用 `install ID --lock-file FILE`。这些操作仅准备部署，不激活运行中的插件。
 
 ## 使用所有者提供的原锁首次还原
 

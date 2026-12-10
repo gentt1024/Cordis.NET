@@ -5,7 +5,7 @@ using NuGet.Configuration;
 internal static class ProfilePackageCommands
 {
     private const string Usage =
-        "cordis plugin --profile <directory> [--source <feed>] [--allow-build ID@version] [--configuration Debug|Release] add <spec>... | install [ID --lock-file <packages.lock.json>] | update [ID] | remove <ID> | list | why <ID>";
+        "cordis plugin --profile <directory> [--source <feed>] [--allow-build ID@version] [--configuration Debug|Release] add <spec>... | install [--packages-only | ID [--lock-file <packages.lock.json>]] | update [ID] | remove <ID> | list | why <ID>";
 
     internal static async Task<int> RunAsync(string[] arguments)
     {
@@ -19,6 +19,7 @@ internal static class ProfilePackageCommands
         {
             string? profile = null;
             string? lockFile = null;
+            var packagesOnly = false;
             var configuration = "Debug";
             var sources = new List<string>();
             var approved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -29,6 +30,14 @@ internal static class ProfilePackageCommands
                 if (!word.StartsWith('-'))
                 {
                     words.Add(word);
+                    continue;
+                }
+
+                if (word == "--packages-only")
+                {
+                    if (packagesOnly)
+                        throw new ArgumentException("Specify --packages-only once.");
+                    packagesOnly = true;
                     continue;
                 }
 
@@ -64,10 +73,11 @@ internal static class ProfilePackageCommands
 
             var command = words.ToArray();
             var validCommand = lockFile is null
-                ? command is ["add", _, ..] or ["install"] or ["update"] or ["update", _] or ["remove", _] or
+                ? command is ["add", _, ..] or ["install"] or ["install", _] or ["update"] or ["update", _] or
+                    ["remove", _] or
                     ["list"] or ["why", _]
                 : command is ["install", _];
-            if (profile is null || !validCommand)
+            if (profile is null || !validCommand || packagesOnly && command is not ["install"])
                 throw new ArgumentException(Usage);
 
             await using var resolver = new ClrModuleResolver();
@@ -153,6 +163,10 @@ internal static class ProfilePackageCommands
                     Approve,
                     Console.Error.WriteLine,
                     configuration),
+                "install" when packagesOnly || words.Count == 2 => await packages.RestoreProfileNuGetPackagesAsync(
+                    words.Count == 2 ? words[1] : null,
+                    Approve,
+                    Console.Error.WriteLine),
                 "remove" => await packages.RemoveProfilePackageAsync(words[1]),
                 _ => await packages.RestoreProfilePackagesAsync(
                     words[0] == "update",
