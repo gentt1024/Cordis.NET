@@ -109,6 +109,16 @@ RemovePackageAsync 取消选择、等待自有 Fiber 结束，再移除 Profile 
 
 逻辑移除为保留引用、延迟加载、Worker 和其他进程保留字节。PackageChange.Residuals 报告保留版本，包括旧活动版本和等待重启的版本，不表示物理删除。
 
+## 使用所有者提供的原锁首次还原
+
+交付 Profile 的 `package.json`，包括依赖声明及 `dsh.profile.restore` 中的图身份。对每个 NuGet 根，从已选图的 `.cordis/nuget/<小写包 ID>/<图身份>/` 复制原始 `restore/packages.lock.json`，保留完整字节。交付文件可自行命名。
+
+```sh
+cordis plugin --profile ./profile --source Trusted --allow-build Example.Tools@1.2.3 install Example.Tools --lock-file ./locks/Example.Tools.json
+```
+
+在全新机器上，该命令先使用声明和原锁核对已保存的图身份，再执行 NuGet 锁定还原。每个根分别调用一次，仅为指定根生成本机 assets、回执和输出，保留各项 Profile 选择。对应 API 为 `RestoreProfilePackageFromLockAsync`。来源准入、映射和 SDK 构建审批仍然生效。包缺失、内容改变或还原目标不兼容都会导致失败。已有匹配的稳定输出可以复用。图身份确认锁定的依赖组合；输出由消费者本机构建，运行准入由 Host 决定。
+
 ## 离线删除保留文件
 
 对于本地项目，工作区所有者可以在所有使用该输出根的消费者及构建均已退出后，删除已被取代的内容目录。先读取所选配置的 `current` 指针并保留它指向的那一代。单个 Host 撤下路由或观察到 ALC 回收，无法证明共享目录已无人使用。以下命令用于 profile 拥有的安装制品。
