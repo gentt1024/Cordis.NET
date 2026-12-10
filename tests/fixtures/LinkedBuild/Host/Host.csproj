@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Cordis.NET.Clr.Toolchain" Version="[$(CordisTestVersion)]" />
+    <PackageReference Include="Cordis.NET.Management" Version="[$(CordisTestVersion)]" />
     <PackageReference Include="Cordis.NET.Profiles" Version="[$(CordisTestVersion)]" />
   </ItemGroup>
 </Project>

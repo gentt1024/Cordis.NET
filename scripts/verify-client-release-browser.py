@@ -67,7 +67,7 @@ def main():
                             "TreatWarningsAsErrors": "true", "IsPackable": "false"}.items():
             ET.SubElement(properties, name).text = value
         references = ET.SubElement(project, "ItemGroup")
-        ET.SubElement(references, "PackageReference", Include="Cordis.NET.AspNetCore", Version=version)
+        ET.SubElement(references, "PackageReference", Include="Cordis.NET.AspNetCore.Management", Version=version)
         project_path = source / "ReleaseBrowserHost.csproj"
         ET.ElementTree(project).write(project_path, encoding="utf-8")
         for name, command in (("restore", [dotnet, "restore", project_path]),
