@@ -105,7 +105,8 @@ public sealed partial class DotnetPluginToolchain
                 File.Move(copy, Path.Combine(feed, name + "." + specification + ".nupkg"));
             }
 
-            var settings = nugetSettings;
+            var context = nugetContext;
+            var settings = context?.Settings;
             var mapping = settings is null ? null : PackageSourceMapping.GetPackageSourceMapping(settings);
             var admitted = settings is null ? [] : AdmittedSources(settings, sources);
             var http = admitted
@@ -141,7 +142,7 @@ public sealed partial class DotnetPluginToolchain
 
             var sourceArguments = RestoreSourceArguments(
                 work,
-                settings,
+                context,
                 out var acquisitionEnvironment,
                 admitted.Except<PackageSource>(http, ReferenceEqualityComparer.Instance).ToArray());
             var project = await WriteRestoreProjectAsync(work, name, requirement, cancellationToken);

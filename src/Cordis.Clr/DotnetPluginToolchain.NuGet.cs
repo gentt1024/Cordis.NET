@@ -12,14 +12,28 @@ namespace Cordis.Clr;
 
 public sealed partial class DotnetPluginToolchain
 {
-    private ISettings? nugetSettings;
+    private sealed record NuGetContext(ISettings Settings, string? DiscoveryRoot);
+
+    private NuGetContext? nugetContext;
 
     /// <summary>Use the application's trusted standard NuGet settings for package acquisition within this toolchain's
     /// existing source allowlist. Configure once at startup, before serving requests.</summary>
-    public void UseNuGetSettings(ISettings settings)
+    public void UseNuGetSettings(ISettings settings) => ConfigureNuGet(settings, null);
+
+    /// <summary>Use settings loaded by NuGet from the given absolute, trusted directory.
+    /// Pass the same directory used for Settings.LoadDefaultSettings, including any trailing separator.</summary>
+    public void UseNuGetSettings(ISettings settings, string discoveryRoot)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(discoveryRoot);
+        if (!Path.IsPathFullyQualified(discoveryRoot))
+            throw new ArgumentException("NuGet discovery requires an absolute directory.", nameof(discoveryRoot));
+        ConfigureNuGet(settings, discoveryRoot);
+    }
+
+    private void ConfigureNuGet(ISettings settings, string? discoveryRoot)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (Interlocked.CompareExchange(ref nugetSettings, settings, null) is not null)
+        if (Interlocked.CompareExchange(ref nugetContext, new NuGetContext(settings, discoveryRoot), null) is not null)
             throw new InvalidOperationException("NuGet settings have already been configured for this toolchain.");
     }
 
@@ -143,26 +157,31 @@ public sealed partial class DotnetPluginToolchain
 
     private string[] RestoreSourceArguments(
         string work,
-        ISettings? settings,
+        NuGetContext? context,
         out Dictionary<string, string?>? environment,
         PackageSource[]? restoreSources = null)
     {
         environment = null;
-        if (settings is null)
+        if (context is null)
             return ["--configfile", Path.Combine(work, "NuGet.Config")];
+        var settings = context.Settings;
         var files = settings.GetConfigFilePaths();
         if (files.Count == 0)
             throw new InvalidOperationException("SDK restore requires file-backed NuGet settings.");
         List<string> args = [];
-        if (files.Count == 1)
+        if (context.DiscoveryRoot is null && files.Count == 1)
             args.AddRange(["--configfile", files[0]]);
         else
         {
-            var root = Path.GetDirectoryName(files[0])!;
+            // A file list cannot identify the original directory. Keep the exact-list
+            // compatibility check for callers that supplied only ISettings.
+            var root = context.DiscoveryRoot ?? Path.GetDirectoryName(files[0])!;
             var discovered = Settings.LoadDefaultSettings(root).GetConfigFilePaths();
             if (discovered.Count != files.Count || !discovered.Zip(files, LocalPath.SameFeed).All(same => same))
                 throw new InvalidOperationException("SDK restore cannot reproduce this NuGet configuration hierarchy.");
-            args.Add("-p:RestoreRootConfigDirectory=" + root);
+            // MSBuild parses property switches before NuGet sees the path.
+            var propertyValue = root.Replace("%", "%25").Replace(";", "%3B").Replace(",", "%2C").Replace("$", "%24");
+            args.Add("-p:RestoreRootConfigDirectory=" + propertyValue);
         }
 
         environment = new()
