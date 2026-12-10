@@ -270,7 +270,7 @@
     "scripts/verify-client-author-package.mjs": "07c2c9cd0ba1cd32cf3a02873f5c1ee5c87b554fb1194d489c25e2952fac3acf",
     "scripts/verify-client-author-watch.mjs": "b4e0f17a05f55fc1b89cb81708551fd58c3e3b8b8e5a21ae7fe56800e91882fd",
     "scripts/verify-client-module-types.mjs": "76ce8a08246584965da958443940058acf8b009c489cf3588570b546eb83a492",
-    "scripts/verify-client-release-browser.py": "e083fab978d6e2e18d3fb9b2c39ef0ead7ba46a206e3e8361e4757c47db2858d",
+    "scripts/verify-client-release-browser.py": "41fb37d95559d894629f7ff139299192a120dd66128e7e19eb9ecb66c255ccf1",
     "scripts/verify-client-release.mjs": "eee0447eec29c580cb624c1d3f3478e15c7e34c3300f58a6da8a9017aa3a8030",
     "scripts/verify-client-safety.mjs": "4c267421aa4610738d60644b3d610abf55ac0a244165c296cb20f356ce27e081",
     "scripts/verify-remote-access.py": "777c5bad959b0aeb62cdc8c54d5816a8f40d9b45ca82565c8359dd64739c25bf",
