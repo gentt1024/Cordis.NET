@@ -132,4 +132,4 @@ Cordis.NET 是 `upstream.lock.json` 锁定 DSH 基线与已约定通用应用基
 
 ### NuGet 来源与凭据
 
-**尚未发布。** CLI 使用调用用户的标准 NuGet 设置（`--source` 支持已启用的具名源或端点）。Host 可通过 `DotnetPluginToolchain.UseNuGetSettings(ISettings)` 为已准入端点显式选用可信设置，原有匿名 Host 入口保持不变。同一端点有多个配置名称时在选择凭据前拒绝，网络源强制 HTTPS，NuGet 在完整配置上执行 `packageSourceMapping` 后再交由 Host 准入。还原与 `publish --no-restore` 分进程执行，获取阶段的凭据变量不转发给包构建目标；策略要求签名但进程内验证未启用时按 fail-closed 拒绝。交互式 Credential Provider、客户端证书与完整签名信任链尚未完成资格验证。见[包获取](clr-artifacts.zh.md#标准包工作流)。
+**尚未发布。** CLI 使用调用用户的标准 NuGet 设置（`--source` 支持已启用的具名源或端点）。Host 可通过 `DotnetPluginToolchain.UseNuGetSettings(ISettings, string)` 为已准入端点显式选用可信设置，原有匿名 Host 入口保持不变。同一端点有多个配置名称时在选择凭据前拒绝，网络源强制 HTTPS，NuGet 在完整配置上执行 `packageSourceMapping` 后再交由 Host 准入。还原与 `publish --no-restore` 分进程执行，获取阶段的凭据变量不转发给包构建目标；策略要求签名但进程内验证未启用时按 fail-closed 拒绝。交互式 Credential Provider、客户端证书与完整签名信任链尚未完成资格验证。见[包获取](clr-artifacts.zh.md#标准包工作流)。

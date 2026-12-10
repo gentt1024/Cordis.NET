@@ -149,7 +149,7 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
     {
         ValidateIdentity(name, "0.0.0");
         source = SelectedSource(source);
-        if (nugetSettings is { } settings)
+        if (nugetContext?.Settings is { } settings)
         {
             var resource = await FindPackagesAsync(QuerySource(settings, name, source), cancellationToken);
             using var cache = new SourceCacheContext
@@ -207,7 +207,8 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
         try
         {
             // Every process writes its own staging tree. A crashed owner cannot leave a child writing a later operation's output.
-            var settings = nugetSettings;
+            var context = nugetContext;
+            var settings = context?.Settings;
             if (settings is not null)
             {
                 using var input = new MemoryStream(bytes, writable: false);
@@ -235,7 +236,7 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
                 request.Name,
                 "[" + request.Version + "]",
                 cancellationToken);
-            var sourceArguments = RestoreSourceArguments(work, settings, out var acquisitionEnvironment);
+            var sourceArguments = RestoreSourceArguments(work, context, out var acquisitionEnvironment);
             var runRecord = Path.Combine(profileDirectory, ".cordis", "package-run.json");
             await RunPreparationSdkAsync(
                 [
@@ -647,7 +648,7 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
     private async Task<byte[]> AcquireAsync(PackageRequest request, CancellationToken token)
     {
         var source = SelectedSource(request.Source);
-        if (nugetSettings is { } settings)
+        if (nugetContext?.Settings is { } settings)
             return await ReadConfiguredPackageAsync(
                 QuerySource(settings, request.Name, source),
                 request.Name,

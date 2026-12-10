@@ -24,6 +24,60 @@ public sealed partial class PackageManagementTests
         return (process.ExitCode, await error);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sdk_restore_uses_the_trusted_discovery_root(bool trailingSeparator)
+    {
+        var trusted = Directory.CreateDirectory(Path.Combine(directory, "trusted, settings")).FullName;
+        var root = trailingSeparator ? trusted + Path.DirectorySeparatorChar : trusted;
+        File.WriteAllText(
+            Path.Combine(trusted, "NuGet.Config"),
+            $"""<configuration><packageSources><clear/><add key="Approved" value="{Feed}"/></packageSources></configuration>""");
+        var settings = Settings.LoadDefaultSettings(root);
+        await using var resolver = new ClrModuleResolver();
+        using var tools = DotnetPluginToolchain.OpenOffline(directory, resolver, [Feed]);
+        tools.UseNuGetSettings(settings, root);
+
+        var package = await tools.PrepareProfilePackageAsync(
+            "IndependentPlugin",
+            "1.0.0",
+            null,
+            false,
+            _ => true,
+            _ =>
+            {
+            });
+        using var assets = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(package.Directory, "..", "..", "restore", "project.assets.json")));
+        var paths = assets.RootElement.GetProperty("project").GetProperty("restore").GetProperty("configFilePaths");
+        Assert.Equal(settings.GetConfigFilePaths(), paths.EnumerateArray().Select(path => path.GetString()));
+    }
+
+    [Fact]
+    public async Task Sdk_restore_rejects_a_new_configuration_in_the_original_discovery_directory()
+    {
+        var trusted = Directory.CreateDirectory(Path.Combine(directory, "trusted")).FullName;
+        var settings = Settings.LoadDefaultSettings(trusted);
+        await using var resolver = new ClrModuleResolver();
+        using var tools = DotnetPluginToolchain.OpenOffline(directory, resolver, [Feed]);
+        tools.UseNuGetSettings(settings, trusted);
+        File.WriteAllText(
+            Path.Combine(trusted, "NuGet.Config"),
+            """<configuration><packageSources><clear/><add key="Replacement" value="https://rejected.invalid/index.json"/></packageSources></configuration>""");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => tools.PrepareProfilePackageAsync(
+            "IndependentPlugin",
+            "1.0.0",
+            null,
+            false,
+            _ => throw new InvalidOperationException("Unexpected build approval."),
+            _ =>
+            {
+            }));
+        Assert.Contains("configuration hierarchy", error.Message);
+    }
+
     [Fact]
     public async Task Cli_distinguishes_explicit_HTTP_default_discovery_and_archive_only_add()
     {

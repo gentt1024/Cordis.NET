@@ -197,7 +197,8 @@ internal static class ProfilePackageCommands
         ClrModuleResolver resolver,
         IReadOnlyList<string> sources)
     {
-        var settings = Settings.LoadDefaultSettings(Environment.CurrentDirectory);
+        var discoveryRoot = Environment.CurrentDirectory;
+        var settings = Settings.LoadDefaultSettings(discoveryRoot);
         var configured = new PackageSourceProvider(settings).LoadPackageSources().ToArray();
         var selected = sources.Count == 0
             ? configured.Where(source => source.IsEnabled).Select(source => source.Source)
@@ -216,7 +217,7 @@ internal static class ProfilePackageCommands
                 return endpoint;
             });
         var packages = DotnetPluginToolchain.OpenOffline(profile, resolver, selected, "dotnet");
-        packages.UseNuGetSettings(settings);
+        packages.UseNuGetSettings(settings, discoveryRoot);
         return packages;
     }
 }

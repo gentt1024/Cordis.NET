@@ -8,7 +8,7 @@
 
 - An offline profile can prepare a declared NuGet root on a new machine with `install ID --lock-file PATH`. NuGet restores the original lock under the consumer's source and build policies.
 
-- CLR Hosts can opt into trusted native NuGet settings for approved feeds. The offline CLI uses the calling user's NuGet settings. Exact package preparation verifies the restored root before executing approved targets.
+- CLR Hosts can opt into trusted native NuGet settings for approved feeds. Hosts can pass the original discovery directory along with the settings. The offline CLI preserves the calling user’s discovery directory for SDK restore. Exact package preparation verifies the restored root before executing approved targets.
 
 ## [0.2.2-alpha.2]
 
