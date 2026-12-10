@@ -173,7 +173,11 @@ internal static class ProfilePackageCommands
                     StringComparison.OrdinalIgnoreCase));
                 if (named is { IsEnabled: false })
                     throw new InvalidOperationException("The selected NuGet source is disabled: " + value);
-                return named?.Source ?? value;
+                var endpoint = named?.Source ?? value;
+                if (Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp)
+                    throw new InvalidOperationException(
+                        $"Explicit NuGet source '{named?.Name ?? "(HTTP endpoint)"}' requires HTTPS. Select a secure source with --source.");
+                return endpoint;
             });
         var packages = DotnetPluginToolchain.OpenOffline(profile, resolver, selected, "dotnet");
         packages.UseNuGetSettings(settings);

@@ -691,17 +691,53 @@ public sealed partial class DotnetPluginToolchain : IProfilePackageToolchain, IP
     private string SelectedSource(string source)
     {
         source = NormalizeSource(source);
-        if (!sources.Contains(source, StringComparer.Ordinal))
+        return sources.FirstOrDefault(endpoint => SameEndpoint(endpoint, source)) ??
             throw new ArgumentException("The source is not in the host-selected source list.", nameof(source));
-        return source;
     }
 
-    private static string NormalizeSource(string source) =>
-        Uri.TryCreate(source, UriKind.Absolute, out var uri) && !uri.IsFile
-            ? uri.Scheme is "https" or "http"
-                ? uri.AbsoluteUri
-                : throw new ArgumentException("A feed must be a directory or HTTP(S) NuGet v3 index.")
-            : Path.GetFullPath(source);
+    private static string NormalizeSource(string source)
+    {
+        if (!Path.IsPathFullyQualified(source) && Uri.TryCreate(source, UriKind.Absolute, out var uri))
+        {
+            if (!uri.IsFile)
+                return uri.Scheme is "https" or "http"
+                    ? uri.AbsoluteUri
+                    : throw new ArgumentException("A feed must be a directory or HTTP(S) NuGet v3 index.");
+            source = uri.LocalPath;
+        }
+
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
+    }
+
+    private static bool SameEndpoint(string left, string right) =>
+        left == right || (Path.IsPathFullyQualified(left) && Path.IsPathFullyQualified(right) &&
+            SameLocalPath(left, right));
+
+    private static bool SameLocalPath(string left, string right)
+    {
+        if (left == right)
+            return true;
+        if (!OperatingSystem.IsWindows() || !string.Equals(left, right, StringComparison.OrdinalIgnoreCase) ||
+            !Path.Exists(left) || !Path.Exists(right))
+            return false;
+
+        // Check each spelling against the directory that owns it. An NTFS directory or UNC
+        // server can contain distinct case variants even when its parent is case-insensitive.
+        var first = new DirectoryInfo(left);
+        var second = new DirectoryInfo(right);
+        while (first.Parent is { } parent && second.Parent is { } otherParent)
+        {
+            if (first.Name != second.Name && parent
+                    .EnumerateFileSystemInfos()
+                    .Count(entry => string.Equals(entry.Name, first.Name, StringComparison.OrdinalIgnoreCase)) != 1)
+                return false;
+            first = parent;
+            second = otherParent;
+        }
+
+        // Drive letters are case-insensitive. Keep the server/share spelling for UNC roots.
+        return first.FullName == second.FullName || (first.FullName.Length == 3 && first.FullName[1] == ':');
+    }
 
     private static (string Name, string Version) ReadIdentity(ZipArchive archive)
     {

@@ -25,27 +25,32 @@ public sealed partial class DotnetPluginToolchain
     private static PackageSource[] AdmittedSources(ISettings settings, IReadOnlyList<string> endpoints)
     {
         var configured = new PackageSourceProvider(settings).LoadPackageSources().ToArray();
-        return endpoints.Select(Resolve).ToArray();
+        return endpoints.Select(Resolve).DistinctBy(source => source.Source, StringComparer.Ordinal).ToArray();
 
         PackageSource Resolve(string endpoint)
         {
-            var matches = configured.Where(source => NormalizeSource(source.Source) == endpoint).ToArray();
+            var matches = configured.Where(source => SameEndpoint(NormalizeSource(source.Source), endpoint)).ToArray();
             if (matches.Length > 1)
                 throw new InvalidOperationException("Multiple NuGet source names identify the approved endpoint.");
             var selected = matches.SingleOrDefault() ?? new PackageSource(endpoint, endpoint);
             if (!selected.IsEnabled)
                 throw new InvalidOperationException("The selected NuGet source is disabled.");
-            if (selected.IsHttp && (selected.SourceUri.Scheme != Uri.UriSchemeHttps ||
-                    selected.DisableTLSCertificateValidation || selected.SourceUri.UserInfo.Length != 0))
-                throw new InvalidOperationException(
-                    "Configured network sources require HTTPS, certificate validation and credentials outside the URL.");
             return selected;
         }
+    }
+
+    private static void RequireSecureTransport(PackageSource source)
+    {
+        if (source.IsHttp && (source.SourceUri.Scheme != Uri.UriSchemeHttps ||
+                source.DisableTLSCertificateValidation || source.SourceUri.UserInfo.Length != 0))
+            throw new InvalidOperationException(
+                "The selected NuGet source requires HTTPS, certificate validation and credentials outside the URL.");
     }
 
     private PackageSource QuerySource(ISettings settings, string name, string endpoint)
     {
         var source = AdmittedSources(settings, [SelectedSource(endpoint)]).Single();
+        RequireSecureTransport(source);
         var mapping = PackageSourceMapping.GetPackageSourceMapping(settings);
         if (mapping.IsEnabled &&
             !mapping.GetConfiguredPackageSources(name).Contains(source.Name, StringComparer.OrdinalIgnoreCase))
@@ -138,7 +143,8 @@ public sealed partial class DotnetPluginToolchain
     private string[] RestoreSourceArguments(
         string work,
         ISettings? settings,
-        out Dictionary<string, string?>? environment)
+        out Dictionary<string, string?>? environment,
+        PackageSource[]? restoreSources = null)
     {
         environment = null;
         if (settings is null)
@@ -152,7 +158,8 @@ public sealed partial class DotnetPluginToolchain
         else
         {
             var root = Path.GetDirectoryName(files[0])!;
-            if (!Settings.LoadDefaultSettings(root).GetConfigFilePaths().SequenceEqual(files, StringComparer.Ordinal))
+            var discovered = Settings.LoadDefaultSettings(root).GetConfigFilePaths();
+            if (discovered.Count != files.Count || !discovered.Zip(files, SameLocalPath).All(same => same))
                 throw new InvalidOperationException("SDK restore cannot reproduce this NuGet configuration hierarchy.");
             args.Add("-p:RestoreRootConfigDirectory=" + root);
         }
@@ -170,8 +177,10 @@ public sealed partial class DotnetPluginToolchain
 
         // On Windows the SDK normalizes the entire --source list as a file path if it begins
         // with a directory. Put URLs first so NuGet receives the approved endpoints verbatim.
-        foreach (var source in AdmittedSources(settings, sources).OrderByDescending(source => source.IsHttp))
+        restoreSources ??= AdmittedSources(settings, sources);
+        foreach (var source in restoreSources.OrderByDescending(source => source.IsHttp))
         {
+            RequireSecureTransport(source);
             args.AddRange(["--source", source.Source]);
             var key = "NuGetPackageSourceCredentials_" + source.Name;
             if (Environment.GetEnvironmentVariable(key) is { } credential)
@@ -179,7 +188,7 @@ public sealed partial class DotnetPluginToolchain
         }
 
         // Never interpret an empty allowlist as the SDK's default list.
-        if (sources.Length == 0)
+        if (restoreSources.Length == 0)
             args.AddRange(["--source", Directory.CreateDirectory(Path.Combine(work, "empty-feed")).FullName]);
         args.Add("-p:RestoreFallbackFolders=" + Directory.CreateDirectory(Path.Combine(work, "empty-feed")).FullName);
         return args.ToArray();

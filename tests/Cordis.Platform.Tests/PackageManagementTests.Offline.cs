@@ -8,6 +8,19 @@ namespace Cordis.Platform.Tests;
 
 public sealed partial class PackageManagementTests
 {
+    private static void PackDependencyFixture(string feed, string id, string version, string? dependency = null)
+    {
+        using var package = ZipFile.Open(Path.Combine(feed, $"{id}.{version}.nupkg"), ZipArchiveMode.Create);
+        using (var writer = new StreamWriter(package.CreateEntry(id + ".nuspec").Open()))
+            writer.Write(
+                $"<package><metadata><id>{id}</id><version>{version}</version><authors>fixture</authors><description>fixture</description>" +
+                (dependency is null
+                    ? ""
+                    : $"<dependencies><dependency id=\"Offline.Private\" version=\"[{dependency}]\" /></dependencies>") +
+                "</metadata></package>");
+        package.CreateEntry("lib/net11.0/_._");
+    }
+
     [Fact]
     public async Task Offline_restore_pins_latest_stable_and_retains_independent_native_graphs()
     {
@@ -17,24 +30,11 @@ public sealed partial class PackageManagementTests
         using var tools = DotnetPluginToolchain.OpenOffline(profile, resolver, [Feed]);
 
         // These ordinary packages require different versions of a private dependency. They have no plugin entries.
-        void Pack(string id, string version, string? dependency = null)
-        {
-            using var package = ZipFile.Open(Path.Combine(Feed, $"{id}.{version}.nupkg"), ZipArchiveMode.Create);
-            using (var writer = new StreamWriter(package.CreateEntry(id + ".nuspec").Open()))
-                writer.Write(
-                    $"<package><metadata><id>{id}</id><version>{version}</version><authors>fixture</authors><description>fixture</description>" +
-                    (dependency is null
-                        ? ""
-                        : $"<dependencies><dependency id=\"Offline.Private\" version=\"[{dependency}]\" /></dependencies>") +
-                    "</metadata></package>");
-            package.CreateEntry("lib/net11.0/_._");
-        }
-
-        Pack("Offline.Private", "1.0.0");
-        Pack("Offline.Private", "2.0.0");
-        Pack("Offline.Left", "1.0.0", "1.0.0");
-        Pack("Offline.Left", "2.0.0-preview.1", "2.0.0");
-        Pack("Offline.Right", "2.0.0", "2.0.0");
+        PackDependencyFixture(Feed, "Offline.Private", "1.0.0");
+        PackDependencyFixture(Feed, "Offline.Private", "2.0.0");
+        PackDependencyFixture(Feed, "Offline.Left", "1.0.0", "1.0.0");
+        PackDependencyFixture(Feed, "Offline.Left", "2.0.0-preview.1", "2.0.0");
+        PackDependencyFixture(Feed, "Offline.Right", "2.0.0", "2.0.0");
         var left = await tools.PrepareProfilePackageAsync(
             "Offline.Left",
             null,
@@ -71,7 +71,7 @@ public sealed partial class PackageManagementTests
         }
 
         // Repair a missing payload from its retained standard lock, even after another stable feed version appears.
-        Pack("Offline.Left", "1.1.0", "2.0.0");
+        PackDependencyFixture(Feed, "Offline.Left", "1.1.0", "2.0.0");
         Directory.Delete(left.Directory, recursive: true);
         Assert.Equal(left.Version, tools.ReadLockedVersion(left.Name, left.Declaration, left.Graph));
         var repaired = await tools.PrepareProfilePackageAsync(

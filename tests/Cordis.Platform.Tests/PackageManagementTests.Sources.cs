@@ -8,6 +8,175 @@ namespace Cordis.Platform.Tests;
 public sealed partial class PackageManagementTests
 {
     [Fact]
+    public async Task Cli_distinguishes_explicit_HTTP_default_discovery_and_archive_only_add()
+    {
+        var profile = Directory.CreateDirectory(Path.Combine(directory, "profile")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(profile, "package.json"), "{}");
+
+        void Configure(string mapping) => File.WriteAllText(
+            Path.Combine(directory, "NuGet.Config"),
+            $"""
+             <configuration><packageSources><clear/><add key="Local" value="{Feed}"/>
+               <add key="Legacy" value="http://unused.invalid/index.json"/></packageSources>{mapping}</configuration>
+             """);
+
+        async Task<(int Code, string Error)> Run(params string[] arguments)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("dotnet")
+            {
+                WorkingDirectory = directory,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "fixtures", "cli", "Cordis.Cli.dll"));
+            foreach (var argument in new[] { "plugin", "--profile", profile }.Concat(arguments))
+                start.ArgumentList.Add(argument);
+            using var process = System.Diagnostics.Process.Start(start)!;
+            var error = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
+            return (process.ExitCode, await error);
+        }
+
+        Configure("<packageSourceMapping><clear/></packageSourceMapping>");
+        var archive = Path.Combine(Feed, "IndependentPlugin.1.0.0.nupkg");
+        var explicitHttp = await Run("--source", "Legacy", "add", archive);
+        Assert.Equal(1, explicitHttp.Code);
+        Assert.Contains("Legacy", explicitHttp.Error);
+        var uncertain = await Run("add", "IndependentPlugin@1.0.0");
+        Assert.Equal(1, uncertain.Code);
+        Assert.Contains("--source", uncertain.Error);
+        Assert.Equal("{}", await File.ReadAllTextAsync(Path.Combine(profile, "package.json")));
+        var local = await Run("--allow-build", "IndependentPlugin@1.0.0", "add", archive);
+        Assert.True(local.Code == 0, local.Error);
+        Configure(
+            """
+            <packageSourceMapping><clear/><packageSource key="Local"><package pattern="*"/></packageSource>
+            <packageSource key="Legacy"><package pattern="IndependentPlugin"/></packageSource></packageSourceMapping>
+            """);
+        var selected = await Run("--source", "Local", "add", "IndependentPlugin@2.0.0");
+        Assert.Equal(1, selected.Code);
+        Assert.Contains("NU1100", selected.Error);
+    }
+
+    [Fact]
+    public async Task Local_feed_spelling_follows_the_filesystem_and_URL_paths_remain_case_sensitive()
+    {
+        var trusted = Directory.CreateDirectory(Path.Combine(directory, "policy")).FullName;
+        File.WriteAllText(
+            Path.Combine(trusted, "NuGet.Config"),
+            $"""
+             <configuration><packageSources><clear/><add key="Local" value="{Feed}{Path.DirectorySeparatorChar}"/></packageSources>
+               <packageSourceMapping><clear/><packageSource key="Local"><package pattern="IndependentPlugin"/></packageSource></packageSourceMapping></configuration>
+             """);
+        await using var resolver = new ClrModuleResolver();
+        using var tools = DotnetPluginToolchain.OpenOffline(
+            directory,
+            resolver,
+            [Feed, "https://example.invalid/Feed/index.json"]);
+        tools.UseNuGetSettings(Settings.LoadSpecificSettings(trusted, "NuGet.Config"));
+        Assert.Contains("1.0.0", await tools.VersionsAsync("IndependentPlugin", Feed + Path.DirectorySeparatorChar));
+        var alternate = Path.Combine(directory, "FEED");
+        if (OperatingSystem.IsWindows() && Directory.Exists(alternate))
+            Assert.Contains("1.0.0", await tools.VersionsAsync("IndependentPlugin", alternate));
+        else
+        {
+            Directory.CreateDirectory(alternate);
+            await Assert.ThrowsAsync<ArgumentException>(() => tools.VersionsAsync("IndependentPlugin", alternate));
+        }
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            tools.VersionsAsync("IndependentPlugin", "https://example.invalid/feed/index.json"));
+        var root = Path.GetPathRoot(directory)!;
+        using var roots = DotnetPluginToolchain.OpenOffline(directory, resolver, [root]);
+        Assert.Equal(root, Assert.Single(roots.Sources));
+        if (OperatingSystem.IsWindows())
+        {
+            const string share = @"\\server\share";
+            using var unc = DotnetPluginToolchain.OpenOffline(directory, resolver, [share, share + @"\"]);
+            Assert.Equal(share, Assert.Single(unc.Sources));
+        }
+    }
+
+    [Theory]
+    [InlineData("allowed")]
+    [InlineData("different-bytes")]
+    [InlineData("blocked-dependency")]
+    [InlineData("tied-dependency")]
+    [InlineData("blocked-root")]
+    public async Task Explicit_archive_with_mapping_checks_root_bytes_and_transitive_admission(string scenario)
+    {
+        PackDependencyFixture(Feed, "Offline.Private", "1.0.0");
+        PackDependencyFixture(Feed, "Offline.Root", "1.0.0", "1.0.0");
+        var input = Path.Combine(directory, "selected.nupkg");
+        File.Copy(Path.Combine(Feed, "Offline.Root.1.0.0.nupkg"), input);
+        if (scenario == "different-bytes")
+            using (var zip = System.IO.Compression.ZipFile.Open(input, System.IO.Compression.ZipArchiveMode.Update))
+                zip.CreateEntry("selected-content.txt");
+
+        var rule = scenario switch
+        {
+            "blocked-dependency" or "tied-dependency" => "Offline.Private",
+            "blocked-root" => "Offline.Root",
+            _ => "Unrelated.*"
+        };
+        var equalPriority = scenario == "tied-dependency" ? """<package pattern="Offline.Private"/>""" : "";
+        var policy = Directory.CreateDirectory(Path.Combine(directory, "policy")).FullName;
+        File.WriteAllText(
+            Path.Combine(policy, "NuGet.Config"),
+            $"""
+             <configuration><packageSources><clear/><add key="Approved" value="{Feed}"/>
+               <add key="Legacy" value="http://unused.invalid/index.json"/></packageSources>
+              <packageSourceMapping><clear/><packageSource key="Approved"><package pattern="*"/>{equalPriority}</packageSource>
+               <packageSource key="Legacy"><package pattern="{rule}"/></packageSource></packageSourceMapping></configuration>
+             """);
+        await using var resolver = new ClrModuleResolver();
+        using var tools = DotnetPluginToolchain.OpenOffline(
+            directory,
+            resolver,
+            [Feed, "http://unused.invalid/index.json"]);
+        tools.UseNuGetSettings(Settings.LoadSpecificSettings(policy, "NuGet.Config"));
+        var approved = 0;
+
+        Task<ProfileNuGetPackage> Prepare() => tools.PrepareProfilePackageAsync(
+            input,
+            null,
+            null,
+            false,
+            package =>
+            {
+                Assert.Equal(input, package.Request.Source);
+                Assert.Equal(
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(input))),
+                    package.ContentHash);
+                approved++;
+                return true;
+            },
+            _ =>
+            {
+            });
+
+        if (scenario == "allowed")
+        {
+            Assert.Equal("1.0.0", (await Prepare()).Version);
+            Assert.Equal(1, approved);
+        }
+        else
+        {
+            var error = await Record.ExceptionAsync(Prepare);
+            Assert.NotNull(error);
+            Assert.Contains(
+                scenario switch
+                {
+                    "different-bytes" => "different bytes",
+                    "blocked-root" or "tied-dependency" => "Legacy",
+                    _ => "NU1100"
+                },
+                error.Message);
+            Assert.Equal(0, approved);
+        }
+    }
+
+    [Fact]
     public async Task Configured_sources_apply_native_mapping_before_host_admission()
     {
         var allowed = Directory.CreateDirectory(Path.Combine(directory, "allowed")).FullName;

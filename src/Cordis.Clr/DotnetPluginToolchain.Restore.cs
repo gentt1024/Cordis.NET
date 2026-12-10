@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using System.IO.Compression;
 using System.Xml.Linq;
 using Cordis.Composition;
+using NuGet.Configuration;
+using NuGet.Packaging;
 
 namespace Cordis.Clr;
 
@@ -85,15 +87,44 @@ public sealed partial class DotnetPluginToolchain
             }
 
             var settings = nugetSettings;
+            var mapping = settings is null ? null : PackageSourceMapping.GetPackageSourceMapping(settings);
+            var admitted = settings is null ? [] : AdmittedSources(settings, sources);
+            var http = admitted
+                .Where(source => source.IsHttp && source.SourceUri.Scheme == Uri.UriSchemeHttp)
+                .ToArray();
+            var blocked = http
+                .Select(source => source.Name == source.Source ? "(HTTP endpoint)" : source.Name)
+                .ToArray();
+            var seededArchive = feed is not null && mapping?.IsEnabled == false;
+            if (http.Length > 0)
+            {
+                output(
+                    $"NuGet HTTP source(s) {string.Join(", ", blocked)} cannot be contacted. Configure HTTPS or select approved sources with --source.");
+                if (!seededArchive)
+                    CheckMapping(name);
+            }
+
             if (settings is null)
                 await WriteNuGetConfigAsync(work, name, feed, cancellationToken);
-            else if (feed is not null)
+            else if (seededArchive)
             {
-                using var input = File.OpenRead(Path.Combine(feed, name + "." + specification + ".nupkg"));
+                using var input = File.OpenRead(Path.Combine(feed!, name + "." + specification + ".nupkg"));
+                if (http.Length > 0)
+                {
+                    using var reader = new PackageArchiveReader(input, leaveStreamOpen: true);
+                    if (reader.GetPackageDependencies().Any(group => group.Packages.Any()))
+                        CheckMapping(name);
+                    input.Position = 0;
+                }
+
                 await SeedInspectedRootAsync(settings, work, archive!, name, specification!, input, cancellationToken);
             }
 
-            var sourceArguments = RestoreSourceArguments(work, settings, out var acquisitionEnvironment);
+            var sourceArguments = RestoreSourceArguments(
+                work,
+                settings,
+                out var acquisitionEnvironment,
+                admitted.Except<PackageSource>(http, ReferenceEqualityComparer.Instance).ToArray());
             var project = await WriteRestoreProjectAsync(work, name, requirement, cancellationToken);
             var locked = !update && savedLock is not null && File.Exists(savedLock);
             if (locked)
@@ -108,6 +139,19 @@ public sealed partial class DotnetPluginToolchain
                 await WriteRestoreProjectAsync(work, name, requirement, cancellationToken);
                 await RestoreAsync(false);
                 resolved = ReadRootLock(lockPath, name);
+            }
+
+            if (http.Length > 0)
+            {
+                // Native mapping has already restricted restore. Also reject equal-priority HTTP matches
+                // in the actual graph before any restored targets can run.
+                using var restored = JsonDocument.Parse(await File.ReadAllBytesAsync(lockPath, cancellationToken));
+                foreach (var dependency in restored
+                             .RootElement.GetProperty("dependencies")
+                             .EnumerateObject()
+                             .SelectMany(target => target.Value.EnumerateObject()))
+                    if (!seededArchive || !dependency.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                        CheckMapping(dependency.Name);
             }
 
             var graph = GraphIdentity(lockPath, requirement);
@@ -174,6 +218,16 @@ public sealed partial class DotnetPluginToolchain
             var deployed = ReadProfilePackage(identity.Name, specification, graph);
             completed = true;
             return deployed;
+
+            void CheckMapping(string package)
+            {
+                if (mapping?.IsEnabled != true || mapping
+                        .GetConfiguredPackageSources(package)
+                        .Intersect(http.Select(source => source.Name), StringComparer.OrdinalIgnoreCase)
+                        .Any())
+                    throw new InvalidOperationException(
+                        $"Cannot exclude HTTP source(s) {string.Join(", ", blocked)} for {package}. Configure HTTPS or select approved sources with --source.");
+            }
 
             Task RestoreAsync(bool useLock) => RunSdkAsync(
                 [
