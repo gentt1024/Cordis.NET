@@ -9,7 +9,7 @@
 ## 如何使用登记
 
 - **基线身份：**`U0` 为历史基线 DSH `0.2.1-rc.2`（`687f282`，Cordis `4.0.5`）。现行[正式 DSH 锁](../upstream.lock.json)固定 `U1`，即 DSH `0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`，Cordis `4.1.0`）。[Windows 源码测试适配](../reference/candidate-adaptation.json)单独记录验证检出身份。
-- **状态分类：**每项明确归类为**未决问题**、**必要平台适配与明确限制**或**已恢复项**。裁决变化时在原编号下更新结论，并链接说明受影响调用者、证据与重审条件的 Issue 或 PR。
+- **状态分类：**每项明确归类为**未决问题**、**必要平台适配与明确限制**、**超越 U1 的有意扩展**或**已恢复项**。裁决变化时在原编号下更新结论，并链接说明受影响调用者、证据与重审条件的 Issue 或 PR。
 - **证据入口：**`历史 U0 对照`列保留原始审计对照源码（`687f282`），`.NET 入口`列指向当前分支的原生实现。验证覆盖见[验证说明](validation.zh.md)，历史 U0 覆盖表见[历史归档](archive/0.2.1-rc.2-candidate-coverage.zh.md)。
 
 ## 未决问题
@@ -53,8 +53,21 @@
 | SCOPE-002 | CLR 适配。借用视图在单个存储代际内保持实时可见，排空后旧视图不再跟随后续注册（[存储测试](../tests/Cordis.Composition.Tests/ScopeStoreTests.cs)）。 | [packages/core/scope/src/store.ts](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/core/scope/src/store.ts) | [ScopeEntries.cs](../src/Cordis.Composition/ScopeEntries.cs) |
 | HOST-001 | 平台适配。Generic Host 拥有其托管服务与停止顺序，可执行程序负责致命进程终止。 | [packages/boot/app-boot/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/boot/app-boot/src/index.ts) | [CordisHostExtensions.cs](../src/Cordis.Hosting/CordisHostExtensions.cs) |
 | CLI-001 | 启动器适配。首次退出请求启动五秒宽限期，二次进程信号立即退出（具体信号路径因平台而异）。 | [apps/cli/src/process-shutdown.ts](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/apps/cli/src/process-shutdown.ts) | [ApplicationShutdown.cs](../tools/Cordis.Cli/ApplicationShutdown.cs) |
-| MGMT-001 | 平台适配。Profile 持久化、实时应用与重启要求拥有独立结果；宿主负责授权本地源码求值与包构建。可信 NuGet 设置只在获准端点内提供凭据和来源映射。 首次还原可使用所有者提供的原锁，在相同准入策略下为已声明的图生成本机制品。 相对 link 随声明所在的 profile 迁移；固定版本的 [DSH CLI](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/cli/reference/README.md) 以调用目录解析输入后交给 pnpm。CLR 可以在一次保存中只恢复选定的 NuGet 根。 | [packages/boot/plugin-manager/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/boot/plugin-manager/src/index.ts) | [PluginConfigurationOperations.Packages.cs](../src/Cordis.Composition/PluginConfigurationOperations.Packages.cs) |
+| MGMT-001 | 平台适配与上游包管理行为恢复。Profile 持久化、实时应用与重启要求拥有独立结果；宿主负责授权本地源码求值与包构建。**尚未发布（方向 A，[PR #46](https://github.com/gentt1024/Cordis.NET/pull/46)）：**通过 `UseNuGetSettings(ISettings)` 恢复对原生包管理器配置与鉴权的委托，在获准 HTTPS 端点内提供凭据、完整 `packageSourceMapping`（先映射再准入）、restore/publish 凭据隔离及 fail-closed 签名校验。**尚未发布（方向 D1，[PR #47](https://github.com/gentt1024/Cordis.NET/pull/47)）：**通过每根未改写 `packages.lock.json` 原始字节输入（`RestoreProfilePackageFromLockAsync` / `install ID --lock-file`）恢复冻结还原语义，先按 `dsh.profile.restore` 核对声明与原锁字节，再执行原生 `--locked-mode` 还原，不重新序列化亦不携带生产者路径。**尚未发布（方向 D3，[PR #48](https://github.com/gentt1024/Cordis.NET/pull/48)）：**CLR MSBuild 安全边界适配（`RestoreProfileNuGetPackagesAsync`、`install ID`、`install --packages-only`），在一次 Profile 提交中仅恢复已声明的 NuGet 根，不求值未授权本地 `.csproj`。可移植相对 `link:` 持久化作为有意扩展单列于 `MGMT-002`。 | [packages/boot/plugin-manager/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/boot/plugin-manager/src/index.ts) | [PluginConfigurationOperations.Packages.cs](../src/Cordis.Composition/PluginConfigurationOperations.Packages.cs) · [DotnetPluginToolchain.Profile.cs](../src/Cordis.Clr/DotnetPluginToolchain.Profile.cs) |
 | GOV-001 | 流程政策。独立审查核对行为与证据，维护者裁决重大偏离。 | 项目政策 | [移植指南](porting.zh.md) |
+
+## 维护者批准的超越 U1 基线的有意扩展
+
+经维护者正式裁决、有意超越锁定 DSH `0.2.2-rc.5`（`9c2670d`）行为基线的通用能力（既非上游已有行为恢复，亦非不可避免的 CLR 平台适配）：
+
+| 编号 | 裁决结论、兼容边界与重审条件 | 锁定 U1 对照 | .NET 入口 |
+| --- | --- | --- | --- |
+| MGMT-002 | **维护者批准的有意扩展（尚未发布，方向 D2，[PR #48](https://github.com/gentt1024/Cordis.NET/pull/48)）。**相对本地源码输入以声明所在 Profile 目录为锚点持久化为可移植 `link:`（`PackageManifest(raw, directory)`、`CreateRelativeLink`），配套相对 `project` 路径严格限制在源码根内（禁止 `.`/`..` 越界），并按实际文件系统卷核验大小写别名（`LocalPath.cs`）。固定绝对 `link:` 声明保持原有兼容语义不变。移动或复制 Profile 绝不继承旧宿主 `LocalSourcePolicy` 授权，须在新物理根重新授权并构建；运行中文件系统符号链接改指另一项目继续作为 `HMR-003` 保持未决。独立 `pnpm@11.28.5` 实验已证实锁定 DSH `0.2.2-rc.5` CLI 会以调用者 `cwd` 绝对化相对输入，搬迁后报 `ERR_PNPM_OUTDATED_LOCKFILE`；跨平台验收覆盖 Windows、Linux 与实体 macOS（大小写敏感及不敏感 APFS，含 MSBuild 求值前拒绝符号链接）。**重审条件：**未来升级的固定 DSH 基线若引入 Profile 相对 `link:` 持久化或改变 CLI 链接归一化语义，应重新审查本项差异。 | [apps/cli/src/plugin.ts](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/cli/src/plugin.ts) · [apps/cli/reference/README.md](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/cli/reference/README.md) | [Profiles.cs](../src/Cordis.Composition/Profiles.cs) · [LocalPath.cs](../src/Cordis.Composition/LocalPath.cs) |
+
+随 A/D 忠实性审查同步记录的维护者范围裁决：
+
+- **CLI 职责边界：**后续 `cordis` CLI 能力围绕 Cordis 自身拥有的 Profile、部署、授权与运行生命周期职责演进，不重复实现 `.NET`、NuGet、Git 或 npm/pnpm 成熟生态的通用工具能力。
+- **发行打包与挂账研究：**认可在后续新版本中移除 `@cordis-net/client-modules` 的 `private: true`，以支持标准私有 npm Registry 分发，同时保留 GitHub Release 的制品身份与摘要权威。认可方向 E（`Cordis.NET.Clr` 运行时与作者工具链依赖边界）的研究价值，暂作挂账，不阻塞下一预览版本发行。
 
 ## 已恢复的 U0 项
 
@@ -108,7 +121,7 @@
 | U1-09 | 已恢复声明浏览器模块与导出资源；包托管浏览器夹具验证 Loader 变化、无改动重建与撤回。 | [packages/client/modules/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/modules/src/index.ts) | CLIENT-001, CLIENT-002, CLIENT-003, CLIENT-004 |
 | U1-10 | 限于文档列出的 Gateway 方法、访问观察与载体；不宣称完整压缩或传输等价。 | [packages/api/gateway/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/api/gateway/src/index.ts) | REMOTE-001, REMOTE-002, REMOTE-005, CONN-002 |
 | U1-11 | 已恢复字段或同步解析器资源提取；严格生成客户端与不支持的后端形状保持显式边界。 | [packages/typert/generator/src/analyzer.ts](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/typert/generator/src/analyzer.ts) · [protocol](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/typert/protocol/src/types.ts) | TYPERT-001, TYPERT-002, TYPERT-003, TYPERT-004, REMOTE-002 |
-| U1-12 | 平台适配。通过 Profile/管理消费者检查平台选择与启动；产品管理界面与外壳策略在框架范围之外。 | [packages/boot/app-boot/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/boot/app-boot/src/index.ts) | HMR-003, MGMT-001, SETTINGS-001, SETTINGS-002 |
+| U1-12 | 平台适配。通过 Profile/管理消费者检查平台选择与启动；产品管理界面与外壳策略在框架范围之外。 | [packages/boot/app-boot/src/index.ts](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/boot/app-boot/src/index.ts) | HMR-003, MGMT-001, MGMT-002, SETTINGS-001, SETTINGS-002 |
 
 ## Core 验收与保留限制
 
