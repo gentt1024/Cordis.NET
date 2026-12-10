@@ -26,6 +26,8 @@ An unchanged build hashes the SDK-selected inputs and verifies the retained bund
 
 Use `ClrLocalProject.QueryAsync(root, configuration)` to obtain the package ID, entry project and framework without building. Its `ResolveOutput()` verifies the last completed output for that configuration. MSBuild callers can query `CordisGetLocalOutput`. Missing or damaged output produces a diagnostic. Module completion has project scope. A launcher must check the exit status of its entire build before starting. A custom target scheduled after module completion can still fail after the module pointer has advanced.
 
+A relative source passed to the CLI is located from the caller’s current directory. Online registration locates it from the Host policy workspace. Both save the link relative to the directory containing the profile’s `package.json`, using `/` separators. For example, sibling directories `profile/` and `plugin/` produce `link:../plugin`. Online registration stores the entry project relative to that source and retains the configuration. After copying or cloning, grant access to the new physical location and build it there. Absolute links, including existing registrations, continue to select their fixed location. To make one portable, remove it and register it by relative path.
+
 ## Adopt a completed build in a running profile
 
 Give the launch its local route table and the preparation callback:

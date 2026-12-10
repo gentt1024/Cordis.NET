@@ -128,11 +128,11 @@ public sealed partial class PluginConfigurationOperations
         var storedName =
             dependencies?.Keys.SingleOrDefault(key => key.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (storedName is null || dependencies![storedName] is not string link ||
-            !link.StartsWith("link:", StringComparison.Ordinal) || !Path.IsPathFullyQualified(link["link:".Length..]))
+            !link.StartsWith("link:", StringComparison.Ordinal))
             throw new FormatException("A managed source requires a matching profile link.");
         return new(
             storedName,
-            PackageManifest.LinkDirectory(link),
+            manifest.LinkDirectory(link),
             managed.ProjectFile,
             managed.Configuration,
             manifest.Bundles.Contains(storedName));
@@ -168,7 +168,7 @@ public sealed partial class PluginConfigurationOperations
     {
         if (facts.OutputDirectory is not { } directory)
             return null;
-        var metadata = ParseManifest(await inputs.ReadAsync(Path.Combine(directory, "package.json")));
+        var metadata = ParseManifest(await inputs.ReadAsync(Path.Combine(directory, "package.json")), directory);
         if (!string.Equals(
                 metadata.Raw.GetValueOrDefault("name") as string,
                 facts.PackageId,
@@ -297,9 +297,12 @@ public sealed partial class PluginConfigurationOperations
                             StringComparer.OrdinalIgnoreCase) ||
                         occupied is not null && (occupied != name || dependencies[occupied] is not string link ||
                             !link.StartsWith("link:", StringComparison.Ordinal) ||
-                            !ProfileInputs.SamePath(PackageManifest.LinkDirectory(link), facts.SourceRoot)) ||
+                            !string.Equals(
+                                Path.TrimEndingDirectorySeparator(manifest.LinkDirectory(link)),
+                                facts.SourceRoot,
+                                StringComparison.Ordinal)) ||
                         manifest.ManagedLocalSources.TryGetValue(name, out var previous) &&
-                        !ProfileInputs.SamePath(previous.ProjectFile, facts.ProjectFile))
+                        !string.Equals(previous.ProjectFile, facts.ProjectFile, StringComparison.Ordinal))
                         throw new Refusal("source-conflict");
                     installed = occupied is not null;
                     selected = manifest.Bundles.Contains(name);
@@ -311,11 +314,19 @@ public sealed partial class PluginConfigurationOperations
                     var bundle = await ReadSourceBundleAsync(facts, inputs);
 
                     stage = "admit";
-                    dependencies[name] = "link:" + facts.SourceRoot;
+                    var relative = !Path.IsPathFullyQualified(request.Source);
+                    dependencies[name] =
+                        relative ? manifest.CreateRelativeLink(facts.SourceRoot) : "link:" + facts.SourceRoot;
                     PackageManifest.SetManagedLocalSource(
                         manifest.Raw,
                         name,
-                        new(facts.ProjectFile, facts.Configuration));
+                        new(
+                            relative
+                                ? Path
+                                    .GetRelativePath(facts.SourceRoot, facts.ProjectFile)
+                                    .Replace(Path.DirectorySeparatorChar, '/')
+                                : facts.ProjectFile,
+                            facts.Configuration));
                     SetRestoreGraph(manifest.Raw, name, null);
                     if (enable && !selected)
                         manifest = WithBundles(manifest, manifest.Bundles.Append(name).ToArray());

@@ -15,6 +15,33 @@ public sealed class ProfileOriginalTests : IDisposable
     private string At(string name) => Path.Combine(directory, name);
 
     [Fact]
+    public void Relative_links_bind_to_the_owning_manifest_and_managed_projects_to_their_source()
+    {
+        var path = At("package.json");
+        File.WriteAllText(
+            path,
+            """{"dependencies":{"Plugin":"link:../source"},"dsh":{"profile":{"localSources":{"Plugin":{"project":"src/Plugin.csproj","configuration":"Release"}}}}}""");
+        var manifest = PackageManifest.Read(path);
+        var source = Path.GetFullPath("../source", directory);
+        Assert.Equal(source, Assert.Single(manifest.LinkedRoots).Directory);
+        Assert.Equal(
+            new ManagedLocalSource(Path.Combine(source, "src", "Plugin.csproj"), "Release"),
+            manifest.ManagedLocalSources["Plugin"]);
+        Assert.Throws<FormatException>(() => new PackageManifest(manifest.Raw).LinkedRoots);
+        var original = File.ReadAllText(path);
+        foreach (var invalid in new[] { "../other.csproj", Path.Combine(source, "old.csproj") })
+        {
+            File.WriteAllText(
+                path,
+                original.Replace(
+                    "\"src/Plugin.csproj\"",
+                    System.Text.Json.JsonSerializer.Serialize(invalid),
+                    StringComparison.Ordinal));
+            Assert.Throws<FormatException>(() => PackageManifest.Read(path).ManagedLocalSources);
+        }
+    }
+
+    [Fact]
     public async Task OnlyShippedNamesAutoInitialize()
     {
         var maps = new Dictionary<string, string>();

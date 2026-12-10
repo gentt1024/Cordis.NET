@@ -86,7 +86,7 @@ public static partial class ProfileMaintenance
         if (dsh.GetValueOrDefault("profile") is not EntryOptions profile)
             dsh["profile"] = profile = new();
         profile["bundles"] = bundles.ToArray();
-        var updated = new PackageManifest(raw);
+        var updated = new PackageManifest(raw, Path.GetFullPath(directory));
         updated.Write(Path.Combine(directory, "package.json"));
         return updated;
     }

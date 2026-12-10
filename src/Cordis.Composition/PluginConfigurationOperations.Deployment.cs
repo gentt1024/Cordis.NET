@@ -32,7 +32,7 @@ public sealed partial class PluginConfigurationOperations
         var manifestPath = Path.Combine(directory, "package.json");
         var next = expectedManifestJson is null
             ? Profiles.DefaultManifest(directory, [])
-            : ParseManifest(expectedManifestJson);
+            : ParseManifest(expectedManifestJson, directory);
         var previous = ConfigurationFile.Write(next.Raw, true);
         var dependencies = ChildObject(
             next.Raw,
@@ -60,7 +60,7 @@ public sealed partial class PluginConfigurationOperations
                 ArgumentException.ThrowIfNullOrWhiteSpace(edit.Declaration);
                 if (edit.Declaration.StartsWith("link:", StringComparison.Ordinal))
                 {
-                    _ = PackageManifest.LinkDirectory(edit.Declaration);
+                    _ = next.LinkDirectory(edit.Declaration);
                     if (edit.RestoreGraph is not null)
                         throw new ArgumentException(
                             "A linked source cannot also select a package restore graph.",

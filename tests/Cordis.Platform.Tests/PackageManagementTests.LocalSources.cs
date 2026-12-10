@@ -402,7 +402,8 @@ public sealed partial class PackageManagementTests
             localSourcePolicy: policy,
             dotnetCommand: Path.Combine(directory, "absent-dotnet"));
         var manager = await MountLocalManagerAsync(host, _ => "author");
-        await Assert.ThrowsAnyAsync<IOException>(() => manager.InspectLocalSourceAsync(new(junction, "Debug")));
+        await Assert.ThrowsAnyAsync<IOException>(() =>
+            manager.InspectLocalSourceAsync(new(Path.GetFileName(junction), "Debug")));
         Assert.DoesNotContain(LocalSourceStage.Evaluate, stages);
         Assert.Empty(host.Toolchain.Bundles);
     }

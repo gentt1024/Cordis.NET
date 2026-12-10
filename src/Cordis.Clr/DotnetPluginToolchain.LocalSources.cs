@@ -195,7 +195,13 @@ public sealed partial class DotnetPluginToolchain
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source, policy.Workspace));
         try
         {
-            LocalBuildFiles.Within(root, policy.Workspace);
+            var relative = LocalBuildFiles.Within(root, policy.Workspace);
+            // GetRelativePath can fold case even on a case-sensitive volume. Authorize the exact workspace prefix.
+            if (!string.Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(relative, policy.Workspace)),
+                    root,
+                    StringComparison.Ordinal))
+                throw new InvalidDataException("Workspace spelling differs.");
         }
         catch (InvalidDataException)
         {
@@ -215,10 +221,7 @@ public sealed partial class DotnetPluginToolchain
     }
 
     private static bool SameSourcePath(string left, string right) =>
-        Path.IsPathFullyQualified(left) && string.Equals(
-            Path.GetFullPath(left),
-            right,
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        Path.IsPathFullyQualified(left) && SameLocalPath(Path.GetFullPath(left), right);
 
     // Resolve the Host's command once. Starting a process in an author's directory must never select an executable there.
     private static string ResolveHostDotnet(string command)

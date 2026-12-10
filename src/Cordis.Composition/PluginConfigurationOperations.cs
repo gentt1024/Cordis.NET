@@ -705,7 +705,7 @@ public sealed partial class PluginConfigurationOperations(
         if (dsh.GetValueOrDefault("profile") is not EntryOptions profile)
             dsh["profile"] = profile = new();
         profile["bundles"] = bundles;
-        return new(raw);
+        return new(raw, manifest.ManifestDirectory);
     }
 
     private async Task<(PackageManifest Manifest, string Directory)?> ReadBundleManifestAsync(
@@ -715,7 +715,7 @@ public sealed partial class PluginConfigurationOperations(
         if (!launch.InstallationBundles.TryGetValue(name, out var directory) &&
             !(launch.LocalBundles?.TryGetValue(name, out directory) ?? false))
             throw new FileNotFoundException($"Cannot resolve bundle '{name}'.");
-        var manifest = ParseManifest(await inputs.ReadAsync(Path.Combine(directory!, "package.json")));
+        var manifest = ParseManifest(await inputs.ReadAsync(Path.Combine(directory!, "package.json")), directory!);
         return manifest.HasBundleDeclaration ? (manifest, directory!) : null;
     }
 

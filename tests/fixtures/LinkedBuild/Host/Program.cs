@@ -114,6 +114,7 @@ await SelectAsync(author);
 Check(await ValueAsync() == "v1", "Initial link was not active");
 if (automatic)
 {
+    await CheckCopiedProfileAsync();
     var otherCold = await BuildAsync("initial-other", expectSuccess: true, other);
     samples.Add(
         new
@@ -417,12 +418,82 @@ File.WriteAllText(
 
 async Task SelectAsync(string directory)
 {
-    var request = new LocalSourceRequest(directory, "Debug");
+    var request = new LocalSourceRequest(Path.GetRelativePath(root, directory), "Debug");
     var inspection = await manager.InspectLocalSourceAsync(request);
     var selection = await manager.RegisterLocalSourceAsync(
         request,
         new("select-" + Path.GetFileName(directory), inspection.InspectionId));
     Check(selection.Application == "applied", $"Could not select {directory}: {selection.Application}");
+    var manifest = PackageManifest.Read(Path.Combine(profile, "package.json"));
+    var dependencies = (EntryOptions)manifest.Raw["dependencies"]!;
+    var id = inspection.Facts.PackageId;
+    Check(
+        Equals(dependencies[id], "link:../" + Path.GetFileName(directory)),
+        "Registration did not retain a profile-relative link");
+    Check(
+        manifest.ManagedLocalSources[id].ProjectFile == inspection.Facts.ProjectFile,
+        "Registered entry project changed");
+}
+
+async Task CheckCopiedProfileAsync()
+{
+    var copy = Directory.CreateDirectory(Path.Combine(root, "relocated")).FullName;
+    var copyProfile = Directory.CreateDirectory(Path.Combine(copy, "profile")).FullName;
+    var copyAuthor = Directory.CreateDirectory(Path.Combine(copy, "Author")).FullName;
+    File.Copy(Path.Combine(profile, "package.json"), Path.Combine(copyProfile, "package.json"));
+    foreach (var name in new[] { "cordis.plugin.json", "WorkflowPlugin.csproj", "Entry.cs" })
+        File.Copy(Path.Combine(author, name), Path.Combine(copyAuthor, name));
+    await using var consumer = new ClrModuleResolver();
+    try
+    {
+        using var unauthorized = await DotnetPluginToolchain.OpenForRunAsync(
+            copyProfile,
+            consumer,
+            [feed],
+            policy,
+            dotnetCommand: dotnet);
+        throw new InvalidOperationException("The copied profile reused the original source grant.");
+    }
+    catch (UnauthorizedAccessException)
+    {
+        // The existing policy admits only the two original directories.
+    }
+
+    var evaluated = false;
+    var freshPolicy = new LocalSourcePolicy(
+        copy,
+        (access, _) =>
+        {
+            Check(
+                access.ProfileDirectory == copyProfile && access.SourceRoot == copyAuthor,
+                "Copy used the original profile or source");
+            if (access.Stage == LocalSourceStage.Evaluate)
+            {
+                Check(
+                    access.ProjectFile == Path.Combine(copyAuthor, "WorkflowPlugin.csproj") &&
+                    access.Configuration == "Debug",
+                    "Copy evaluated the wrong entry project or configuration");
+                evaluated = true;
+            }
+
+            return Task.FromResult(true);
+        });
+    try
+    {
+        using var unbuilt = await DotnetPluginToolchain.OpenForRunAsync(
+            copyProfile,
+            consumer,
+            [feed],
+            freshPolicy,
+            dotnetCommand: dotnet);
+        throw new InvalidOperationException("Unbuilt copy used an earlier workspace's Complete.");
+    }
+    catch (FileNotFoundException error) when (evaluated && error.Message.Contains(
+                                                  "Build the selected",
+                                                  StringComparison.Ordinal))
+    {
+        // The original Host is still active, with a valid Complete at the old location.
+    }
 }
 
 async Task<IProfileApplyLease> PrepareApplyAsync(ProfileApplyRequest request)

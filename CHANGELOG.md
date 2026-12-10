@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Relative local links and managed entry projects can move with their declaring profile. Absolute links keep their original location.
+
 - An offline profile can prepare a declared NuGet root on a new machine with `install ID --lock-file PATH`. NuGet restores the original lock under the consumer's source and build policies.
 
 - CLR Hosts can opt into trusted native NuGet settings for approved feeds. The offline CLI uses the calling user's NuGet settings. Exact package preparation verifies the restored root before executing approved targets.

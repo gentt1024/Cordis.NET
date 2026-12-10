@@ -280,7 +280,7 @@ public sealed class ProductBoundaryTests
         await Assert.ThrowsAsync<FormatException>(() => PluginConfigurationOperations.CommitDeployedPackagesAsync(
             directory,
             null,
-            [new("broken", "link:relative", true)]));
+            [new("broken", "link:", true)]));
         Assert.False(File.Exists(path));
         Assert.False(File.Exists(Path.Combine(directory, "cordis.patch.yml")));
         var refusal = await Assert.ThrowsAsync<FileNotFoundException>(() =>
