@@ -69,7 +69,7 @@
 随 A/D 忠实性审查同步记录的维护者范围裁决：
 
 - **CLI 职责边界：**后续 `cordis` CLI 能力围绕 Cordis 自身拥有的 Profile、部署、授权与运行生命周期职责演进，不重复实现 `.NET`、NuGet、Git 或 npm/pnpm 成熟生态的通用工具能力。
-- **发行打包：**认可在后续新版本中移除 `@cordis-net/client-modules` 的 `private: true`，以支持标准私有 npm Registry 分发，同时保留 GitHub Release 的制品身份与摘要权威。在开发分支上，加载已准备模块和获取、准备包分别按需引用。开发 Host 的迁移见[兼容性说明](compatibility.zh.md)。
+- **发行打包：**从 0.2.2-alpha.3 起，生成的浏览器模块归档自带版本，可通过标准 npm Registry 分发。GitHub Release 提供正式归档和校验和。加载已准备模块和获取、准备包分别按需引用。开发 Host 的迁移见[兼容性说明](compatibility.zh.md)。
 
 ## 已恢复的 U0 项
 

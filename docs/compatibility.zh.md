@@ -78,7 +78,7 @@ DSH 包可在 `package.json` 中通过 `dsh.bundle.platforms` 限定宿主平台
 
 ## 开发 SDK 与 Host 运行时
 
-当前源码（`0.2.2-alpha.2`）使用固定 SDK `11.0.100`（C# 14、`AnalysisLevel` 10、显式保留 `Microsoft.Extensions.DependencyInjection` `10.0.0`）构建，统一交付单一 `lib/net11.0` 库批次与 `tools/net11.0/any` CLI，不引入 `net10.0` 多目标编译。C# 15 的接纳仍作为后续独立议题。
+当前源码（`0.2.2-alpha.3`）使用固定 SDK `11.0.100`（C# 14、`AnalysisLevel` 10、显式保留 `Microsoft.Extensions.DependencyInjection` `10.0.0`）构建，统一交付单一 `lib/net11.0` 库批次与 `tools/net11.0/any` CLI，不引入 `net10.0` 多目标编译。C# 15 的接纳仍作为后续独立议题。
 
 - **`.NET 11` 运行时基线与回收边界：**`.NET 11` 修复了 `.NET 10` 中 `TypeDescriptor` 静态缓存持有可回收类型的持根问题（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)，已在 `.NET 11` 通过 [dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619) 修复）。不过在 `.NET 11` 上，残留托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍可阻止 `AssemblyLoadContext` 被 GC 回收，而操作系统文件句柄则可能单独阻止回收后的影子目录或保留文件物理删除（见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。
 - **`.NET 11` 序列化与 MSBuild 行为：**`System.Text.Json` 源生成器在 JSON 省略 `init`-only 属性时保留 CLR 初始化值（`BCL-002`）。有界的在线本地项目 MSBuild 属性查询禁用持久构建服务器（`BUILD-001`），确保所属进程组能够排空，普通作者构建保持 SDK 默认策略。Typert 与桌面 Visual Studio MSBuild 加载所选 SDK 的 Roslyn 程序集（`SDK-001`）。

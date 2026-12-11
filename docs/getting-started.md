@@ -2,18 +2,18 @@
 
 English | [中文](getting-started.zh.md)
 
-This tutorial creates a console application, registers a plugin, calls its service and stops it. It targets Cordis.NET `0.2.2-alpha.2` (`net11.0` packages; check [release and source status](development.md#current-support-and-release-status) for publication status, or pin `0.2.2-alpha.1` on `-f net10.0` if staying on the historical `.NET 10` release). You need the `.NET 11` SDK (`11.0.100` or compatible) and access to nuget.org; no repository checkout or Node installation is required.
+This tutorial creates a console application, registers a plugin, calls its service and stops it. It targets Cordis.NET `0.2.2-alpha.3` (`net11.0` packages; check [release and source status](development.md#current-support-and-release-status) for publication status, or pin `0.2.2-alpha.1` on `-f net10.0` if staying on the historical `.NET 10` release). You need the `.NET 11` SDK (`11.0.100` or compatible) and access to nuget.org; no repository checkout or Node installation is required.
 
 ## Create the application
 
-Run these commands in the directory where you want to create the project:
+After the release is available on nuget.org, run these commands in the project directory. To try a candidate, replace the package version and source with those supplied for that batch.
 
 ```console
 dotnet new console -n MyApp -f net11.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2 --source https://api.nuget.org/v3/index.json
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.3 --source https://api.nuget.org/v3/index.json
 ```
 
-`Cordis.NET.Core` supplies the plugin runtime. Cordis.NET `0.2.2-alpha.2` ships single-target `net11.0` packages for both static in-process composition and dynamic CLR hot replacement (see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime)). When working from a Cordis.NET source checkout, use the SDK pinned in its `global.json` (`11.0.100`).
+`Cordis.NET.Core` supplies the plugin runtime. Cordis.NET `0.2.2-alpha.3` ships single-target `net11.0` packages for both static in-process composition and dynamic CLR hot replacement (see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime)). When working from a Cordis.NET source checkout, use the SDK pinned in its `global.json` (`11.0.100`).
 
 ## Register a plugin and call its service
 

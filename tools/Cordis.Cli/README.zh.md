@@ -6,10 +6,10 @@
 
 ## 安装工具
 
-Cordis.NET `0.2.2-alpha.2` 交付 `net11.0` 全局工具包，要求本机安装 `.NET 11` 与 ASP.NET Core 11 运行时（公开发布状态见[发行与源码状态](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#当前支持与发行状态)）：
+Cordis.NET `0.2.2-alpha.3` 交付 `net11.0` 全局工具包，要求本机安装 `.NET 11` 与 ASP.NET Core 11 运行时（公开发布状态见[发行与源码状态](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#当前支持与发行状态)）：
 
 ```console
-dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.2
+dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.3
 ```
 
 若仍在使用已发布的 `0.2.2-alpha.1`（`net10.0`）工具，历史前滚策略（`Major` 与 `LatestMajor`）见[选择 Host 运行时](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.zh.md#选择-host-运行时)。

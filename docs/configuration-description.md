@@ -16,7 +16,7 @@ Plugin<T>.Config remains the validation authority. If both Config and Configurat
 
 ## Run the live-field example
 
-Create a `.NET 11` console application (`0.2.2-alpha.2` packages target `net11.0`; see [release and source status](development.md#current-support-and-release-status) for publication status):
+Create a `.NET 11` console application (`0.2.2-alpha.3` packages target `net11.0`; see [release and source status](development.md#current-support-and-release-status) for publication status):
 
 ```console
 dotnet new console -n ConfigExample -f net11.0

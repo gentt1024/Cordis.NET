@@ -6,7 +6,7 @@ Settings 通过运行中 Profile 的现有写入者提供选定实时配置。�
 
 ## 准备 Host 与表单
 
-在 `.NET 11` ASP.NET Core Host 中使用匹配的 Composition 与 AspNetCore 包（`0.2.2-alpha.2` 统一面向 `net11.0`）。作者通过 Config Schema 声明实时字段，运行中的 Entry 须提供要编辑的表单，见[配置描述](configuration-description.zh.md)。
+在 `.NET 11` ASP.NET Core Host 中使用匹配的 Configuration、Management 与 AspNetCore.Management 包（`0.2.2-alpha.3` 统一面向 `net11.0`）。作者通过 Config Schema 声明实时字段，运行中的 Entry 须提供要编辑的表单，见[配置描述](configuration-description.zh.md)。
 
 下方是 Host 与消费者接线片段，不是一个合并程序。消费者假定已有 `worker` 表单及其实时 `limit` 字段；[ManagedApplication](../examples/ManagedApplication/README.zh.md)提供完整示例，使用的 namespace 是 `example.managedplugin`。
 

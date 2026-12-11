@@ -6,7 +6,7 @@ Settings exposes selected live configuration through the running profile's exist
 
 ## Prepare the Host and form
 
-Use matching Composition and AspNetCore packages (`0.2.2-alpha.2` targets `net11.0`) with a `.NET 11` ASP.NET Core Host. Authors must declare live fields through their Config schema; a running entry must offer the form you want to edit. See [configuration descriptions](configuration-description.md) for those declarations.
+Use matching Configuration, Management and AspNetCore.Management packages (`0.2.2-alpha.3` targets `net11.0`) with a `.NET 11` ASP.NET Core Host. Authors must declare live fields through their Config schema; a running entry must offer the form you want to edit. See [configuration descriptions](configuration-description.md) for those declarations.
 
 The snippets below are Host and consumer integration fragments, not one combined program. The consumers assume a `worker` form with a live `limit` field; [ManagedApplication](../examples/ManagedApplication/README.md) is a complete example with namespace `example.managedplugin` instead.
 

@@ -16,7 +16,10 @@ if ((await readdir(output)).length) throw new Error('Preserve previous evidence 
 const distribution = resolve(output, 'distribution')
 await cp(runtime, distribution, {recursive:true})
 const metadata = JSON.parse(await readFile(resolve(distribution, 'package.json'), 'utf8'))
-metadata.version = process.argv[4] ?? '0.0.0-replacement-verification'
+assert.equal(metadata.name, '@cordis-net/client-modules')
+assert.notEqual(metadata.private, true, 'The browser distribution must permit npm registry publication')
+assert.ok(metadata.version, 'The browser distribution must carry its source version')
+metadata.version = process.argv[4] ?? metadata.version
 await writeFile(resolve(distribution, 'package.json'), JSON.stringify(metadata, null, 2))
 let npm
 try { npm = resolve(dirname(createRequire(process.execPath).resolve('npm/package.json')), 'bin/npm-cli.js') }

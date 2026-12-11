@@ -13,8 +13,8 @@
 
 ## 当前发行与源码
 
-- **最新已公开发布版本（`0.2.2-alpha.1`）：**[发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.1)提供已发布的 `net10.0` 预览版的标签、正式发布工作流、制品清单和摘要。
-- **当前源码／`0.2.2-alpha.2` 发行候选（待正式标签发布）：**已在 `main`（`0c36dca`）冻结，运行于 `.NET 11`（`SDK 11.0.100`、单一 `net11.0`、C# 14），沿用同一[上游锁](../upstream.lock.json)（DSH `0.2.2-rc.5` / `9c2670d`，Cordis `4.1.0`）。`.NET 11` 迁移（[PR #43](https://github.com/gentt1024/Cordis.NET/pull/43)）与本地 `Complete` 监听及 `Failed` Fiber 对齐（[PR #44](https://github.com/gentt1024/Cordis.NET/pull/44)）均已通过 Windows/Linux CI 及实体 Mac 同批消费，且独立下游消费者已在长驻 Host 中验证了普通 `dotnet build` 自动接管、`Failed` Fiber 单次 Apply 保留与健康 `Complete` 恢复。`0.2.2-alpha.2` 的正式公开发布仍须取得 `v0.2.2-alpha.2` 标签发行运行的通过结果及对应新标签的实体 Mac 回执，并在核对后批准 `nuget-production`；候选运行不能替代正式标签发行证据。
+- **已发布版本**　[0.2.2-alpha.2 发行页](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.2)提供标签、配套制品、校验和及正式验收记录。
+- **0.2.2-alpha.3 发行准备**　[#52 的工程 CI](https://github.com/gentt1024/Cordis.NET/actions/runs/48582066181) 与[实体 Mac 回执](../verification/package-architecture-2026-12-11/macos-portable.json)对应的验证使用同一 Linux 批次。正式发行须从新标签生产制品，执行跨平台验收并通过生产环境审批。
 
 Core 与升级差分轨迹直接与 `9c2670d3bce5275e0d1610272958121af87787bb` 的输出对照；Windows 原始源码测试记录独立的验证补丁身份。真实浏览器消费者通过运行中的 Profile Loader 切换客户端模块来源，验证发布、无改动重建与撤回最后一个来源后的 HTTP 响应。
 
@@ -61,7 +61,7 @@ Core 与升级差分轨迹直接与 `9c2670d3bce5275e0d1610272958121af87787bb` �
 
 - **Jint 冷启动延迟：**Jint 引擎冷构造与原生初始化可能延迟 HMR 刷新、排队工作与排空关停。历史超时仍记录为失败，CI 通过不建立产品延迟上限。HMR 协调回归为每次刷新（含首次使用 Jint）留出最高 30 秒预算，同时仍要求错误发布、状态保留、恢复与清理。
 - **平台与 IDE 范围：**
-  - **当前 `.NET 11`（`0.2.2-alpha.2`）验收：**Windows x64 与 Linux x64 在 GitHub Actions 运行（运行时、上游源码分片、包与 AOT，以及同批 portable CLR 消费）；macOS 采用大小写敏感 APFS 卷上的实体 Mac 验收，以 JIT 与无头 Chrome 消费同一 Linux 批次（不代表完整运行时、应用或 Native AOT 验收），正式发布前须取得对应正式 tag 的新回执再批准 `nuget-production`。
+  - **当前 `.NET 11`（`0.2.2-alpha.3`）验收：**Windows x64 与 Linux x64 在 GitHub Actions 运行（运行时、上游源码分片、包与 AOT，以及同批 portable CLR 消费）；macOS 采用大小写敏感 APFS 卷上的实体 Mac 验收，以 JIT 与无头 Chrome 消费同一 Linux 批次（不代表完整运行时、应用或 Native AOT 验收），正式发布前须取得对应正式 tag 的新回执再批准 `nuget-production`。
   - **原 U1（`0.2.2-rc.5` / `0.2.2-alpha.1`）集成验收：**覆盖 Windows x64 与 Linux x64（运行时、上游源码分片、包与 AOT，以及 `.NET 10` / `.NET 11` portable CLR 消费）；该轮 U1 验收不包含 macOS。
   - **历史 macOS 证据：**早期已发布版本（`0.2.0-alpha.5.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`）仅包含同批次 macOS 作者工具与浏览器消费检查（不含完整运行时、应用或 AOT 验收）；`0.2.1-alpha.4` 暂缓了 macOS 验证。
   - **IDE 与 UI 边界：**Rider 验收不覆盖其他 IDE。Windows 打开文档只证明系统移交，不覆盖编辑器内容或其他桌面平台。WPF、Avalonia、Godot .NET 与 Blazor 仍属于需要独立集成证据的消费者（见[剩余支持边界](development.zh.md#剩余支持边界)）。

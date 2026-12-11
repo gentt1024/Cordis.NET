@@ -5,7 +5,7 @@ English | [中文](development.zh.md)
 ## Current support and release status
 
 - **Published release**　[0.2.2-alpha.2](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.2) uses SDK `11.0.100`, `net11.0` and C# 14. Its release page identifies its artifacts and checksums.
-- **Current source**　The new package layout keeps that SDK, TFM and [upstream baseline](../upstream.lock.json). The split packages are available in engineering candidates. Choose matching artifacts and recompile consumers following the [migration guide](compatibility.md).
+- **Current source**　The new package layout keeps that SDK, TFM and [upstream baseline](../upstream.lock.json). The 0.2.2-alpha.3 release candidate contains the split packages. Choose matching artifacts and recompile consumers following the [migration guide](compatibility.md).
 
 Use one matching package and tool batch; a passing PR or local candidate build does not establish formal publication.
 

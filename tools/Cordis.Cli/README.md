@@ -6,10 +6,10 @@ Validate configuration, run an ordinary CLR application and manage plugins throu
 
 ## Install the tool
 
-Cordis.NET `0.2.2-alpha.2` ships a `net11.0` global tool package requiring `.NET 11` and ASP.NET Core 11 runtimes (check [release and source status](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.md#current-support-and-release-status) for publication status):
+Cordis.NET `0.2.2-alpha.3` ships a `net11.0` global tool package requiring `.NET 11` and ASP.NET Core 11 runtimes (check [release and source status](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.md#current-support-and-release-status) for publication status):
 
 ```console
-dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.2
+dotnet tool install --global Cordis.NET.Tool --version 0.2.2-alpha.3
 ```
 
 For consumers remaining on published `0.2.2-alpha.1` (`net10.0`), see the historical roll-forward guidance (`Major` vs `LatestMajor`) in [Choose a Host runtime](https://github.com/gentt1024/Cordis.NET/blob/main/docs/clr-artifacts.md#choose-a-host-runtime).

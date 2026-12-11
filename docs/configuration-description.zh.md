@@ -16,7 +16,7 @@ Plugin<T>.Config 仍是校验权威，同时提供 Config 与 Configuration 时�
 
 ## 运行实时字段示例
 
-使用 `.NET 11` SDK 创建控制台应用（`0.2.2-alpha.2` 包统一面向 `net11.0`；公开发布状态见[发行与源码状态](development.zh.md#当前支持与发行状态)）：
+使用 `.NET 11` SDK 创建控制台应用（`0.2.2-alpha.3` 包统一面向 `net11.0`；公开发布状态见[发行与源码状态](development.zh.md#当前支持与发行状态)）：
 
 ```console
 dotnet new console -n ConfigExample -f net11.0

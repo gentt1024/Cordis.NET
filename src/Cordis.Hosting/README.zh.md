@@ -6,10 +6,10 @@
 
 ## 安装
 
-Cordis.NET `0.2.2-alpha.2` 统一面向 `net11.0`（SDK `11.0.100`，C# 14）。请在 `.NET 11` 工程中使用版本一致的 Cordis.NET 包：
+Cordis.NET `0.2.2-alpha.3` 统一面向 `net11.0`（SDK `11.0.100`，C# 14）。请在 `.NET 11` 工程中使用版本一致的 Cordis.NET 包：
 
 ```console
-dotnet add package Cordis.NET.Hosting --version 0.2.2-alpha.2
+dotnet add package Cordis.NET.Hosting --version 0.2.2-alpha.3
 ```
 
 本版沿用 DSH `0.2.2-rc.5` / Cordis `4.1.0`。从 `0.2.2-alpha.1`（`net10.0`）或更早版本升级见[版本迁移说明](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.zh.md#当前基线与作者迁移)；当前 NuGet 公开发布状态见[发行与源码状态](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.zh.md#当前支持与发行状态)。

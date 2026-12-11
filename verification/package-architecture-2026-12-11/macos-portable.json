@@ -1,0 +1,66 @@
+{
+  "pullRequest": 52,
+  "status": "passed",
+  "packageVersion": "0.2.2-alpha.2",
+  "checkout": "a2d84607bcebb57192238cfeb7ca63841e438518",
+  "mainMergeCommit": "6640afacbc9e6527fb870f6342c5849cb8c4b516",
+  "tree": "a90611eecf2002da583e47c3e6c2fcee68a344f0",
+  "run": 48582066181,
+  "attempt": 1,
+  "linuxProducer": 149278229823,
+  "artifacts": [
+    {
+      "id": 16424060696,
+      "name": "validated-packages-ubuntu-24.04",
+      "sha256": "fb293a87dc14ed470375fc7631d3278eabf82faf315ffcb9fdbfc7f6f727c729"
+    },
+    {
+      "id": 16421394973,
+      "name": "portable-authoring-inputs",
+      "sha256": "4e91f8c71c5a9720d29dee3bbebfde6352d3a663e3a6645b860e698c363cf672"
+    }
+  ],
+  "authorToolSha256": "81b6fd1dfd4ea978c31cbbb815f3d37a7695c15f790528da5e8e9c2e3b3be5a2",
+  "environment": {
+    "model": "MacBookPro18,4",
+    "os": "macOS 27.3 (26C5035r), arm64",
+    "sdk": "11.0.100",
+    "runtime": "11.0.0",
+    "aspnetRuntime": "11.0.0",
+    "node": "24.12.0",
+    "npm": "11.6.2",
+    "python": "3.13.12",
+    "chrome": "158.0.8127.108",
+    "filesystem": "Case-sensitive APFS",
+    "checkoutOutputAndTempOnSameVolume": true
+  },
+  "stepExitCodes": {
+    "linked-build": 0,
+    "client-safety": 0,
+    "typert": 0,
+    "typert-dotnet": 0,
+    "native-release-browser": 0,
+    "browser": 0,
+    "remote-metadata": 0,
+    "remote-identity": 0,
+    "remote-access": 0,
+    "access-client": 0
+  },
+  "linkedBuildStepsPassed": 6,
+  "chromeAssertions": {
+    "clientSafety": 32,
+    "nativeHost": 38,
+    "authorPackage": 24
+  },
+  "typertDotnetSteps": 212,
+  "caseParts": "passed",
+  "sourceAndArtifactsUnchanged": true,
+  "apfsCleanup": {
+    "initialDetachExitCode": 1,
+    "diskutilEjectExitCode": 0,
+    "temporaryImageRemoved": true
+  },
+  "resultsSha256": "a7dccb80b4c555b9cec95f124507d16e665cea1a29fed4bd61629e8b9d06dda0",
+  "evidenceIndexEntries": 522,
+  "indexSha256": "731566475178af75d7cb802bddb042f6dd3a695e6ba143b3d67f5439fa5d0d81"
+}

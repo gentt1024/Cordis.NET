@@ -5,7 +5,7 @@
 ## 当前支持与发行状态
 
 - **已发布版本**　[0.2.2-alpha.2](https://github.com/gentt1024/Cordis.NET/releases/tag/v0.2.2-alpha.2) 使用 SDK `11.0.100`、`net11.0` 和 C# 14。发行页提供该版制品与校验和。
-- **当前源码**　包布局使用相同的 SDK、TFM 和[上游基线](../upstream.lock.json)。新拆分的包属于未发布的工程候选。升级应用时，按[迁移说明](compatibility.zh.md)选取同批制品并重新编译。
+- **当前源码**　包布局使用相同的 SDK、TFM 和[上游基线](../upstream.lock.json)。0.2.2-alpha.3 发行候选包含新拆分的包。升级应用时，按[迁移说明](compatibility.zh.md)选取同批制品并重新编译。
 
 包与工具应使用同批版本；PR 或本地候选构建通过不等于正式公开发布。
 

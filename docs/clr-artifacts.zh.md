@@ -10,7 +10,7 @@
 
 <a id="选择开发-host-的运行时"></a>
 
-Cordis.NET `0.2.2-alpha.2`（当前源码）已全面统一至 **`.NET 11`**——使用 SDK `11.0.100`（C# 14）构建，交付单一 `net11.0` 包与工具，不提供 `net10.0` 多目标编译。消费 `0.2.2-alpha.2` 的 Host 与插件必须将目标框架设为 `<TargetFramework>net11.0</TargetFramework>` 并运行在 `.NET 11` 运行时上（`net10.0` 工程在还原 `0.2.2-alpha.2` 包时会因 `NU1202` 失败）。
+Cordis.NET `0.2.2-alpha.3`（当前源码）已全面统一至 **`.NET 11`**——使用 SDK `11.0.100`（C# 14）构建，交付单一 `net11.0` 包与工具，不提供 `net10.0` 多目标编译。消费 `0.2.2-alpha.3` 的 Host 与插件必须将目标框架设为 `<TargetFramework>net11.0</TargetFramework>` 并运行在 `.NET 11` 运行时上（`net10.0` 工程在还原 `0.2.2-alpha.3` 包时会因 `NU1202` 失败）。
 
 - **为什么将 `.NET 11` 设为唯一基线：**需要动态加载和进程内热替换 CLR 插件的长驻 Host 依赖可靠的可回收 `AssemblyLoadContext` 回收机制。在 `.NET 10` 上，`TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）；`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。启动后可通过 `System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription`（应显示 `.NET 11.x`）或 `Environment.Version` 核对实际运行时。
 - **`.NET 11` 上卸载回收与物理删除仍是两层独立边界：**`.NET 11` 并不保证所有 `AssemblyLoadContext` 必然回收——残留的托管引用（委托、`Type` 引用、未结束任务或事件订阅）仍会保持 `AssemblyLoadContext` 存活并阻止 GC 回收。与之独立的是操作系统文件句柄限制（例如 Windows 打开句柄）：即使弱引用已显示 ALC 回收完成，文件句柄仍可能阻止影子目录或保留文件的物理删除。停止使用方后，请分别观察卸载请求、弱引用状态与物理删除结果。

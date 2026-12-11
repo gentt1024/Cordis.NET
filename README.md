@@ -14,11 +14,11 @@ The project is a faithful, idiomatic .NET port of the DSH-maintained Cordis runt
 
 ## Get started
 
-These commands install the published Core package. To try the package layout described in this checkout, use matching versions from the candidate feed.
+Use these commands once 0.2.2-alpha.3 is available on NuGet. For prerelease testing, select the supplied candidate feed and its exact package version.
 
 ```console
 dotnet new console -n MyApp -f net11.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.3
 ```
 
 Follow [your first plugin](docs/getting-started.md) for the complete program, expected output, and shutdown. No repository checkout is required.

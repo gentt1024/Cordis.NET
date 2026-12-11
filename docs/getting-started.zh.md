@@ -2,18 +2,18 @@
 
 [English](getting-started.md) | 中文
 
-本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。示例面向 Cordis.NET `0.2.2-alpha.2`（`net11.0` 制品；公开发布状态见[发行与源码状态](development.zh.md#当前支持与发行状态)，若暂留在历史 `.NET 10` 版本则固定 `0.2.2-alpha.1` 与 `-f net10.0`）。你需要 `.NET 11` SDK（`11.0.100` 或兼容版本）及 nuget.org 访问能力，无需克隆仓库或安装 Node。
+本教程创建一个控制台应用，注册插件、调用它提供的服务，再停止插件。示例面向 Cordis.NET `0.2.2-alpha.3`（`net11.0` 制品；公开发布状态见[发行与源码状态](development.zh.md#当前支持与发行状态)，若暂留在历史 `.NET 10` 版本则固定 `0.2.2-alpha.1` 与 `-f net10.0`）。你需要 `.NET 11` SDK（`11.0.100` 或兼容版本）及 nuget.org 访问能力，无需克隆仓库或安装 Node。
 
 ## 创建应用
 
-在准备创建项目的目录中运行：
+该版本在 nuget.org 公开后，可在项目目录运行以下命令。试用候选时，请将版本号和源地址替换为该批次的实际值。
 
 ```console
 dotnet new console -n MyApp -f net11.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2 --source https://api.nuget.org/v3/index.json
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.3 --source https://api.nuget.org/v3/index.json
 ```
 
-`Cordis.NET.Core` 提供插件运行时。Cordis.NET `0.2.2-alpha.2` 统一交付单一 `net11.0` 包，同时支持静态进程内组合与动态 CLR 热替换（详见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。从 Cordis.NET 源码开发时，使用仓库 `global.json` 固定的 SDK（`11.0.100`）。
+`Cordis.NET.Core` 提供插件运行时。Cordis.NET `0.2.2-alpha.3` 统一交付单一 `net11.0` 包，同时支持静态进程内组合与动态 CLR 热替换（详见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)）。从 Cordis.NET 源码开发时，使用仓库 `global.json` 固定的 SDK（`11.0.100`）。
 
 ## 注册插件并调用服务
 

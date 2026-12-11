@@ -9,12 +9,12 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.2.2-alpha.2</Version>
+    <Version>0.2.2-alpha.3</Version>
     <Authors>gentt1024 and Cordis.NET contributors</Authors>
     <Description>A native .NET implementation of the pinned DeepSeek Harness Cordis model.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>dotnet;plugin-system;modularity;cordis</PackageTags>
-    <PackageReleaseNotes>Requires .NET 11. Built with SDK 11.0.100 and C# 14 against the DSH 0.2.2-rc.5 and Cordis 4.1.0 behavior baseline. Failed Fibers retain their error across Restart and dependency notifications. Use UpdateAsync with the intended configuration for an explicit retry. Development Hosts can opt in to observe completed builds of authorized, selected local links.</PackageReleaseNotes>
+    <PackageReleaseNotes>Requires .NET 11. Select packages by capability and recompile Hosts and plugins. Prepared CLR module loading is separate from the optional SDK and NuGet toolchain. Profiles support trusted NuGet settings, original lock files, portable relative links and targeted package restore.</PackageReleaseNotes>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/gentt1024/Cordis.NET.git</RepositoryUrl>
     <PackageProjectUrl>https://github.com/gentt1024/Cordis.NET</PackageProjectUrl>
