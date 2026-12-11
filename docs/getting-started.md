@@ -6,7 +6,7 @@ This tutorial creates a console application, registers a plugin, calls its servi
 
 ## Create the application
 
-Run these commands in the directory where you want to create the project:
+After the release is available on nuget.org, run these commands in the project directory. To try a candidate, replace the package version and source with those supplied for that batch.
 
 ```console
 dotnet new console -n MyApp -f net11.0

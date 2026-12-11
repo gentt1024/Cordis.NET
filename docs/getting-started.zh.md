@@ -6,7 +6,7 @@
 
 ## 创建应用
 
-在准备创建项目的目录中运行：
+该版本在 nuget.org 公开后，可在项目目录运行以下命令。试用候选时，请将版本号和源地址替换为该批次的实际值。
 
 ```console
 dotnet new console -n MyApp -f net11.0

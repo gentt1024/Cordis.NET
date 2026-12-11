@@ -14,7 +14,7 @@ Cordis.NET 用插件组织 C# 应用：插件提供服务、声明依赖，并�
 
 ## 开始使用
 
-以下命令安装已发布的 Core 包。试用本文所述的新包布局时，请选择同一候选 Feed 中的配套版本。
+0.2.2-alpha.3 在 NuGet 公开后可使用以下命令。发行前试用时，请使用提供的候选源及该批次的精确版本。
 
 ```console
 dotnet new console -n MyApp -f net11.0
