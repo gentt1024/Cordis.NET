@@ -125,8 +125,11 @@ def main():
                 log.write("".join(lines))
 
     try:
-        composition = f'<PackageReference Include="Cordis.NET.Composition" Version="{version}"/>'
-        clr = f'<PackageReference Include="Cordis.NET.Clr" Version="{version}"/>'
+        composition = f'<PackageReference Include="Cordis.NET.Remote" Version="{version}"/><PackageReference Include="Cordis.NET.Typert.Build" PrivateAssets="all" Version="{version}"/>'
+        settings_author = (composition + f'<PackageReference Include="Cordis.NET.Clr.Abstractions" Version="{version}"/>'
+                           f'<PackageReference Include="Cordis.NET.Clr.Build" PrivateAssets="all" Version="{version}"/>'
+                           f'<PackageReference Include="Cordis.NET.Configuration" Version="{version}"/>'
+                           f'<PackageReference Include="Cordis.NET.Management" Version="{version}"/>')
         if options.web_contracts_only:
             external = pack_external_data(root / "tests/fixtures/DeclarationModel", feed, dotnet, composition, run, project)
             verify_web_contracts(root, feed, output, version, dotnet, composition, run, project, hosted, external[2])
@@ -135,7 +138,7 @@ def main():
             return
         if options.saved_remote_only:
             sdk = run("saved-remote-selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-            compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
+            compiler = source / "cache/cordis.net.typert.build" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
             roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
             verify_data_consumer(root / "tests/fixtures/DeclarationModel", source, feed, output,
                 dotnet, composition, compiler, roslyn, run, project, hosted, saved_remote_only=True)
@@ -161,7 +164,7 @@ def main():
             return
         author, author_project = project("Author",
             '<AssemblyName>IndependentSettings.Provider</AssemblyName><PackageId>IndependentSettings.Provider</PackageId>'
-            '<Version>1.0.0-alpha</Version><CordisTypertService>settingsController</CordisTypertService>', clr,
+            '<Version>1.0.0-alpha</Version><CordisTypertService>settingsController</CordisTypertService>', settings_author,
             '<ItemGroup><CordisTypertModelRoot Include="IndependentSettings.Unrelated"/>'
             '<None Include="cordis.plugin.json" Pack="true" PackagePath="/" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>')
         shutil.copyfile(root / "tests/fixtures/SettingsDotnet/Author.cs", author / "Author.cs")
@@ -199,7 +202,7 @@ def main():
 
         # Source drift must refuse a valid saved artifact, without corrupting its identity.
         drift, drift_project = project("Drift", '<AssemblyName>IndependentSettings.Provider</AssemblyName>'
-            '<CordisTypertService>settingsController</CordisTypertService>', clr,
+            '<CordisTypertService>settingsController</CordisTypertService>', settings_author,
             '<ItemGroup><AdditionalFiles Include="baseline.cordis.model.json"/></ItemGroup>')
         shutil.copyfile(author / "Author.cs", drift / "Author.cs")
         (drift / "Unrelated.cs").write_text(unrelated_source.replace("= 7", "= 8"), encoding="utf-8")
@@ -214,12 +217,20 @@ def main():
             rejected = run("valid-stale-model-" + label + "-rejected", [dotnet, "build", drift_project, "-c", "Release"], True)
             assert b"CORDISREMOTE002" in rejected and b"Published declaration model drift" in rejected, rejected[-5000:]
 
+        reference_models = {}
+        for assembly in ("Cordis.Management", "Cordis.Profiles"):
+            name = assembly + ".cordis.model.json"
+            with zipfile.ZipFile(options.packages / f"{assembly.replace('Cordis.', 'Cordis.NET.')}.{version}.nupkg") as archive:
+                reference_models[name] = archive.read("cordis/typert/" + name)
+        reference_items = "".join(f'<CordisTypertClientReferenceModel Include="{name}"/>' for name in reference_models)
         contracts, contracts_project = project("Contracts", '<PackageId>IndependentSettings.Contracts</PackageId><Version>1.0.0-alpha</Version>'
             '<CordisTypertService>settingsController</CordisTypertService>'
             '<CordisTypertClientModel>' + model.name + '</CordisTypertClientModel>'
             '<CordisTypertClientNamespace>IndependentSettings.Client</CordisTypertClientNamespace>'
             '<CordisTypertClientName>SettingsClient</CordisTypertClientName>', composition,
-            '<ItemGroup><None Include="' + model.name + '" Pack="true" PackagePath="cordis/typert/"/></ItemGroup>')
+            f'<ItemGroup>{reference_items}<None Include="{model.name}" Pack="true" PackagePath="cordis/typert/"/></ItemGroup>')
+        for name, content in reference_models.items():
+            (contracts / name).write_bytes(content)
         shutil.copyfile(model, contracts / model.name)
         run("model-only-contracts-pack", [dotnet, "pack", contracts_project, "-c", "Release", "-o", feed])
         generated = contracts / "obj/Release/net11.0/cordis-typert/SettingsClient.Generated.g.cs"
@@ -240,7 +251,7 @@ def main():
         shutil.copyfile(root / "tests/fixtures/SettingsDotnet/ProjectionAuthor.cs", projection_author / "Author.cs")
         run("projection-author-pack", [dotnet, "pack", projection_project, "-c", "Release", "-o", feed])
         sdk = run("selected-sdk", [dotnet, "--version"]).decode("utf-8").strip()
-        compiler = source / "cache/cordis.net.composition" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
+        compiler = source / "cache/cordis.net.typert.build" / version / "tools/net11.0/typert/Cordis.Typert.Compiler.dll"
         roslyn = dotnet.parent / "sdk" / sdk / "Roslyn/bincore"
         response = projection_author / "obj/Release/net11.0/cordis-typert"
         numeric_model = response / "ProjectionAuthor.cordis.model.json"
@@ -274,7 +285,7 @@ def main():
         if os.name != "nt":
             # Case-sensitive source identity must retain both partial declarations.
             first_part, second_part = projection_author / "CaseParts.cs", projection_author / "caseparts.cs"
-            first_part.write_text('using Cordis.Composition; using System.Text.Json.Serialization; '
+            first_part.write_text('using Cordis.Remote; using System.Text.Json.Serialization; '
                 '[RemoteService("caseParts", typeof(CaseJson))] public sealed partial class CaseParts {'
                 '[RemoteMethod("first")] public Task<int> First() => Task.FromResult(1); }'
                 '[JsonSerializable(typeof(int))] public partial class CaseJson : JsonSerializerContext;', encoding="utf-8")
@@ -282,8 +293,8 @@ def main():
                 raise RuntimeError("The case-only source fixture requires a case-sensitive TMPDIR; "
                                    "refusing to overwrite CaseParts.cs through caseparts.cs")
             second_part.write_text('public sealed partial class CaseParts {\n#if CORDIS_CASE\n'
-                '[Cordis.Composition.RemoteMethod("selected")] public Task<int> Selected() => Task.FromResult(2);\n'
-                '#else\n[Cordis.Composition.RemoteMethod("wrongBranch")] public Task<int> WrongBranch() => Task.FromResult(3);\n#endif\n}', encoding="utf-8")
+                '[Cordis.Remote.RemoteMethod("selected")] public Task<int> Selected() => Task.FromResult(2);\n'
+                '#else\n[Cordis.Remote.RemoteMethod("wrongBranch")] public Task<int> WrongBranch() => Task.FromResult(3);\n#endif\n}', encoding="utf-8")
             case_response = response / "case-sensitive-sources.rsp"
             case_response.write_text((response / "model-sources.rsp").read_text(encoding="utf-8-sig") +
                 "\n" + str(first_part) + "\n" + str(second_part) + "\n", encoding="utf-8")
@@ -398,7 +409,7 @@ def main():
         projection_assets = json.loads((projection / "obj/project.assets.json").read_text(encoding="utf-8"))
         assert {Path(folder).resolve() for folder in projection_assets["packageFolders"]} == {(source / "cache").resolve()}, \
             "Projection caller used a shared/fallback package cache"
-        assert f"Cordis.NET.Composition/{version}" in projection_assets["libraries"] and all(
+        assert f"Cordis.NET.Remote/{version}" in projection_assets["libraries"] and all(
             name.split("/", 1)[1] == version for name in projection_assets["libraries"] if name.startswith("Cordis.NET.")), \
             "Projection caller did not resolve the selected candidate version"
         assert not any(name.startswith("IndependentProjection.Provider/") for name in projection_assets["libraries"])
@@ -414,8 +425,8 @@ def main():
         (bundle / "package.json").write_text(json.dumps({"name": "IndependentSettings.Provider", "version": "1.0.0-alpha",
             "dsh": {"bundle": {"patch": "cordis.patch.yml"}}}), encoding="utf-8")
         (bundle / "cordis.patch.yml").write_text(json.dumps([{"insert": entries}]), encoding="utf-8")
-        host, host_project = project("Host", '<OutputType>Exe</OutputType>', clr +
-            f'<PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/><FrameworkReference Include="Microsoft.AspNetCore.App"/>')
+        host, host_project = project("Host", '<OutputType>Exe</OutputType>', f'<PackageReference Include="Cordis.NET.Clr" Version="{version}"/><PackageReference Include="Cordis.NET.Remote.Loader" Version="{version}"/>' +
+            f'<PackageReference Include="Cordis.NET.AspNetCore.Management" Version="{version}"/><FrameworkReference Include="Microsoft.AspNetCore.App"/>')
         shutil.copyfile(root / "tests/fixtures/SettingsDotnet/Host.cs", host / "Program.cs")
         run("host-build", [dotnet, "build", host_project, "-c", "Release"])
         caller, caller_project = project("Caller", '<OutputType>Exe</OutputType>',
@@ -425,7 +436,7 @@ def main():
         assets = json.loads((caller / "obj/project.assets.json").read_text(encoding="utf-8"))
         assert {Path(folder).resolve() for folder in assets["packageFolders"]} == {(source / "cache").resolve()}, \
             "Settings caller used a shared/fallback package cache"
-        assert f"Cordis.NET.Composition/{version}" in assets["libraries"] and all(
+        assert f"Cordis.NET.Remote/{version}" in assets["libraries"] and all(
             name.split("/", 1)[1] == version for name in assets["libraries"] if name.startswith("Cordis.NET.")), \
             "Settings caller did not resolve the selected candidate version"
         assert not any(name.startswith("IndependentSettings.Provider/") for name in assets["libraries"])

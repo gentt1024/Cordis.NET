@@ -15,13 +15,14 @@ def main():
     parser.add_argument("--packages", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dotnet", default="dotnet")
+    parser.add_argument("--package-version", help="Use the isolated candidate package identity.")
     options = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     output = options.output.resolve()
     if output.exists() and any(output.iterdir()):
         parser.error("Output must be empty; preserve previous evidence and select a new directory.")
     output.mkdir(parents=True, exist_ok=True)
-    version = ET.parse(root / "Directory.Build.props").findtext(".//Version")
+    version = options.package_version or ET.parse(root / "Directory.Build.props").findtext(".//Version")
     assert version
     source = Path(tempfile.mkdtemp(prefix="cordis-remote-metadata-consumer-")).resolve()
     env = prepare_package_consumer(source, root, options.packages, options.dotnet)
@@ -35,7 +36,7 @@ def main():
     }.items():
         ET.SubElement(properties, name).text = value
     ET.SubElement(ET.SubElement(project, "ItemGroup"), "PackageReference",
-                  Include="Cordis.NET.Composition", Version=version)
+                  Include="Cordis.NET.Remote", Version=version)
     project_path = source / "Consumer.csproj"
     ET.ElementTree(project).write(project_path, encoding="utf-8")
     dotnet = Path(shutil.which(options.dotnet) or options.dotnet).resolve()

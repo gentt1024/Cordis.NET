@@ -10,7 +10,7 @@ For the authoritative capability and refusal matrix across all backends (Host bi
 
 Model extraction follows the compilation reference selected by MSBuild and reads XML documentation belonging to the original resolved assembly. With a reference assembly, changes confined to a private method body can skip extraction. A changed contract or XML file invalidates it. When the SDK selects an implementation DLL, its bytes remain an input. Missing or damaged generated output is rebuilt.
 
-Select ordinary Plugin, Service, Config, and object declarations by exact CLR metadata name in a project referencing `Cordis.NET.Composition`:
+Select ordinary Plugin, Service, Config, and object declarations by exact CLR metadata name in a project referencing `Cordis.NET.Typert.Build`:
 
 ```xml
 <ItemGroup>
@@ -25,7 +25,7 @@ Normal build/pack writes the same `$(AssemblyName).cordis.model.json` under `cor
 
 Declaration identity uses UTF-8 JSON with LF formatting, independently of the producer or consumer operating system. A saved model can be generated on Linux and consumed on Windows. Models produced with older platform-dependent identities must be re-extracted rather than edited.
 
-The Composition package carries the matching compiler and analyzer. Use its normal `PackageReference` and build targets, and re-extract the reference-model closure with matching tools before packing author SDKs.
+The directly referenced build-only package carries the matching compiler and analyzer. Use its normal `PackageReference` and build targets, and re-extract the reference-model closure with matching tools before packing author SDKs.
 
 The packaged compiler validates and projects an artifact-only declaration catalog without loading or referencing the provider implementation:
 

@@ -1,7 +1,10 @@
+using Cordis.Loading;
+using Cordis.Remote;
+using Cordis.Remote.Loader;
+using Cordis.Scoping;
 using System.Text.Json;
 using Cordis;
 using Cordis.AspNetCore;
-using Cordis.Composition;
 using IndependentRemote;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Logging;
@@ -69,11 +72,11 @@ await root.RunAsync(async ctx =>
     await loader.WaitAsync();
     contracts = await TypertLoader.StartAsync(ctx, loader, registry, artifactResolver);
 });
-var artifact = TypertArtifacts.GenerateClient(contribution);
+var artifact = TypertClientGenerator.GenerateClient(contribution);
 TupleContract.Verify(contribution);
 try
 {
-    TypertArtifacts.GenerateClient(
+    TypertClientGenerator.GenerateClient(
         contribution with
         {
             Invocations = contribution.Invocations.Concat([contribution.Invocations[0]]).ToArray()
@@ -97,7 +100,7 @@ foreach (var (name, contract) in TupleContract.ClientContracts(contribution))
 
 foreach (var method in new[] { "Echo", "Failure" })
 {
-    var part = TypertArtifacts.GenerateClient(
+    var part = TypertClientGenerator.GenerateClient(
         contribution with
         {
             Invocations = contribution.Invocations.Where(descriptor => descriptor.Method == method).ToArray()
@@ -106,7 +109,7 @@ foreach (var method in new[] { "Echo", "Failure" })
     await File.WriteAllTextAsync(Path.Combine(args[0], method + ".d.mts"), part.Declaration);
 }
 
-var dependent = TypertArtifacts.GenerateClient(
+var dependent = TypertClientGenerator.GenerateClient(
     contribution with
     {
         Invocations =

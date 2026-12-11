@@ -12,7 +12,8 @@ import xml.etree.ElementTree as ET
 PROGRAM = r'''using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cordis;
-using Cordis.Composition;
+using Cordis.Remote;
+using Cordis.Scoping;
 
 var checks = new List<string>();
 void Check(bool condition, string name)
@@ -143,6 +144,7 @@ def main():
     parser.add_argument("--packages", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--dotnet", default="dotnet")
+    parser.add_argument("--package-version", help="Use the isolated candidate package identity.")
     options = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     packages, output = options.packages.resolve(), options.output.resolve()
@@ -154,7 +156,7 @@ def main():
     source = Path(tempfile.mkdtemp(prefix="cordis-remote-identity-"))
     if source.is_relative_to(root):
         raise RuntimeError("The package consumer must be outside the repository.")
-    version = ET.parse(root / "Directory.Build.props").findtext(".//Version")
+    version = options.package_version or ET.parse(root / "Directory.Build.props").findtext(".//Version")
     dotnet = Path(shutil.which(options.dotnet) or options.dotnet).resolve()
     cache = source / "cache"
     env = dict(os.environ, DOTNET_ROOT=str(dotnet.parent), NUGET_PACKAGES=str(cache),
@@ -194,7 +196,7 @@ def main():
                 ("JsonSerializerIsReflectionEnabledByDefault", "false")):
             ET.SubElement(properties, name).text = value
         ET.SubElement(ET.SubElement(project, "ItemGroup"), "PackageReference",
-            Include="Cordis.NET.Composition", Version=version)
+            Include="Cordis.NET.Remote", Version=version)
         project_path = source / "Consumer.csproj"
         ET.ElementTree(project).write(project_path, encoding="utf-8")
         (source / "Program.cs").write_text(PROGRAM, encoding="utf-8")
@@ -208,7 +210,7 @@ def main():
         if {Path(folder).resolve() for folder in assets["packageFolders"]} != {cache.resolve()}:
             raise RuntimeError("Consumer used a shared or fallback package cache.")
         libraries = assets["libraries"]
-        if f"Cordis.NET.Composition/{version}" not in libraries or any(
+        if f"Cordis.NET.Remote/{version}" not in libraries or any(
                 item.get("type") == "project" or name.split("/", 1)[1] != version
                 for name, item in libraries.items() if name.startswith("Cordis.NET.")):
             raise RuntimeError("Consumer did not resolve the selected Cordis package batch.")

@@ -1,5 +1,6 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
 using Cordis.Clr;
-using Cordis.Composition;
 using NuGet.Configuration;
 using Xunit;
 

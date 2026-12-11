@@ -7,13 +7,15 @@ import shutil
 import subprocess
 import threading
 import zipfile
+from xml.etree import ElementTree as ET
 
 
 def verify_management_consumer(root, source, feed, output, version, dotnet, composition, run, project, aot=False):
-    package = next(feed.glob("Cordis.NET.Composition.*.nupkg"), None)
-    if package is None:
-        raise RuntimeError("The validated Composition package was not supplied.")
-    model_name = "Cordis.Composition.cordis.model.json"
+    package = feed / f"Cordis.NET.Management.{version}.nupkg"
+    profile_model_name = "Cordis.Profiles.cordis.model.json"
+    with zipfile.ZipFile(feed / f"Cordis.NET.Profiles.{version}.nupkg") as archive:
+        profile_model = archive.read("cordis/typert/" + profile_model_name)
+    model_name = "Cordis.Management.cordis.model.json"
     with zipfile.ZipFile(package) as archive:
         model_bytes = archive.read("cordis/typert/" + model_name)
         model = json.loads(model_bytes)
@@ -23,7 +25,7 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
             for declaration in [declarations[root_id]]
             if declaration["accessibility"] == "Public"
             for attribute in declaration["attributes"]
-            if attribute["name"] == "Cordis.Composition.RemoteServiceAttribute"]
+            if attribute["name"] == "Cordis.Remote.RemoteServiceAttribute"]
         if any(service_keys.count(key) != 1 for key in ("pluginManager",)):
             raise RuntimeError("The package must contain the actual standard PluginManager model.")
     contracts = []
@@ -49,19 +51,24 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
     ):
         namespace = "IndependentManagement." + group
         package_id = namespace + ".Contracts"
+        reference = (f'<CordisTypertClientReferenceModel Include="{profile_model_name}"/>'
+                     f'<None Include="{profile_model_name}" Pack="true" PackagePath="cordis/typert/"/>'
+                     if source_model is model_bytes else "")
         folder, path = project(group + "Contracts",
             f'<PackageId>{package_id}</PackageId><Version>1.0.0-alpha</Version><GenerateDocumentationFile>true</GenerateDocumentationFile>'
             f'<CordisTypertService>{service}</CordisTypertService>'
             f'<CordisTypertClientModel>{model_name}</CordisTypertClientModel>'
             f'<CordisTypertClientNamespace>{namespace}</CordisTypertClientNamespace>'
             f'<CordisTypertClientName>{name}</CordisTypertClientName>', composition,
-            f'<ItemGroup><None Include="{model_name}" Pack="true" PackagePath="cordis/typert/"/></ItemGroup>')
+            f'<ItemGroup>{reference}<None Include="{model_name}" Pack="true" PackagePath="cordis/typert/"/></ItemGroup>')
         (folder / model_name).write_bytes(source_model)
+        if reference:
+            (folder / profile_model_name).write_bytes(profile_model)
         run("standard-" + service.replace("/", "-") + "-client-pack", [dotnet, "pack", path, "-c", "Release", "-o", contract_feed])
         contracts.append(f'<PackageReference Include="{package_id}" Version="1.0.0-alpha"/>')
     host, host_project = project("ManagementHost", '<OutputType>Exe</OutputType>', composition +
-        f'<PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/>'
-        f'<PackageReference Include="Cordis.NET.Extensions" Version="{version}"/>'
+        f'<PackageReference Include="Cordis.NET.AspNetCore.Management" Version="{version}"/>'
+        f'<PackageReference Include="Cordis.NET.Profiles" Version="{version}"/>'
         '<FrameworkReference Include="Microsoft.AspNetCore.App"/>'
         '<PackageReference Include="IndependentEvents.Author" Version="1.0.0-alpha"/>',
         '<ItemGroup><CordisTypertModelRoot Include="DecisionRequested"/></ItemGroup>')
@@ -99,7 +106,7 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
         assets = json.loads((folder / "obj/project.assets.json").read_text(encoding="utf-8"))
         assert {Path(path).resolve() for path in assets["packageFolders"]} == {(source / "cache").resolve()}, \
             "Saved Web event consumer used a shared/fallback package cache"
-        assert f"Cordis.NET.Composition/{version}" in assets["libraries"] and all(
+        assert f"Cordis.NET.Remote/{version}" in assets["libraries"] and all(
             name.split("/", 1)[1] == version for name in assets["libraries"] if name.startswith("Cordis.NET.")), \
             "Saved Web event consumer did not resolve the selected candidate version"
         assert not any(key.startswith(("IndependentEvents.Author/", "ManagementHost/"))
@@ -115,7 +122,8 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
             run("saved-web-events-clean", [dotnet, "clean", path, "-c", "Release"])
             assert not any(generated.glob("*")), "Clean retained generated event assets"
             run("saved-web-events-cold-build", [dotnet, "build", path, "-c", "Release"])
-    references = composition + ''.join(contracts)
+    # The caller also subscribes with the real Management package's typed install event declarations.
+    references = composition + f'<PackageReference Include="Cordis.NET.Management" Version="{version}"/>' + ''.join(contracts)
     caller, caller_project = project("ManagementCaller", '<OutputType>Exe</OutputType>', references)
     shutil.copyfile(root / "tests/fixtures/ManagementDotnet/Client.cs", caller / "Program.cs")
     run("standard-management-caller-build", [dotnet, "build", caller_project, "-c", "Release"])
@@ -184,7 +192,10 @@ def verify_management_consumer(root, source, feed, output, version, dotnet, comp
         status = "requested-checks-passed"
     finally:
         (output / "standard-management-results.json").write_text(json.dumps({"status": status,
-            "packageReferencesOnly": True, "ordinaryContractsReferencedOnly": True, "nodeCommands": node_commands,
+            "packageReferencesOnly": True,
+            "callerPackageReferences": sorted(item.attrib["Include"] for item in
+                ET.parse(caller_project).findall(".//PackageReference")),
+            "nodeCommands": node_commands,
             "platformAdapter": "explicit fixture toolchain with actual prepared files; SDK execution is covered separately",
             "aotRequested": aot, "failures": failures}, indent=2) + "\n", encoding="utf-8")
     return node_commands

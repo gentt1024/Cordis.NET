@@ -1,8 +1,8 @@
+using Cordis.Remote;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using Cordis.AspNetCore;
-using Cordis.Composition;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Xunit;

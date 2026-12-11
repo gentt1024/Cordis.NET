@@ -1,6 +1,6 @@
+using Cordis.Loading;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;

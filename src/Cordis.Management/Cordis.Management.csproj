@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Cordis.NET.Management</PackageId>
+    <Description>Profile and settings management over Cordis Remote.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <PropertyGroup>
+    <CordisTypertService>*</CordisTypertService>
+    <CordisTypertCompiler>$(MSBuildProjectDirectory)/../../tools/Cordis.Typert.Compiler/bin/$(Configuration)/net11.0/Cordis.Typert.Compiler.dll</CordisTypertCompiler>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cordis.Remote/Cordis.Remote.csproj" />
+    <ProjectReference Include="../Cordis.Profiles/Cordis.Profiles.csproj" />
+    <ProjectReference Include="../../tools/Cordis.Typert.Compiler/Cordis.Typert.Compiler.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSelfContained;PublishSingleFile;PublishReadyToRun;PublishReadyToRunComposite;IsAotCompatible;EnableAotAnalyzer;TrimMode;UseAppHost" />
+    <ProjectReference Include="../../tools/Cordis.Typert.Generator/Cordis.Typert.Generator.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" GlobalPropertiesToRemove="PublishAot;PublishTrimmed;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSelfContained;PublishSingleFile;PublishReadyToRun;PublishReadyToRunComposite;IsAotCompatible;EnableAotAnalyzer;TrimMode;UseAppHost" />
+  </ItemGroup>
+  <Import Project="../../tools/Cordis.Typert.Build/build/Cordis.NET.Typert.Build.targets" />
+</Project>

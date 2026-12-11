@@ -1,8 +1,9 @@
+using Cordis.Remote;
+using Cordis.Scoping;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cordis;
-using Cordis.Composition;
 
 [assembly: TypertContext("@scope/example", typeof(string))]
 

@@ -1,5 +1,3 @@
-using Cordis.Composition;
-
 namespace Cordis.Clr;
 
 /// <summary>Borrowed access to the actual prepared exports of one replacement.</summary>
@@ -9,14 +7,14 @@ public sealed class ClrReplacementCandidate
 {
     private readonly object gate = new();
     private readonly IReadOnlyList<string> specifiers;
-    private Func<string, TypertContribution?>? contribution;
+    private Func<string, Type, Func<object, object?>, object?>? getFacet;
 
     internal ClrReplacementCandidate(
         IEnumerable<string> specifiers,
-        Func<string, TypertContribution?> contribution)
+        Func<string, Type, Func<object, object?>, object?> getFacet)
     {
         this.specifiers = Array.AsReadOnly(specifiers.ToArray());
-        this.contribution = contribution;
+        this.getFacet = getFacet;
     }
 
     /// <summary>Every registered specifier being replaced, including aliases and inactive exports.</summary>
@@ -26,20 +24,21 @@ public sealed class ClrReplacementCandidate
         {
             lock (gate)
             {
-                ObjectDisposedException.ThrowIf(contribution is null, this);
+                ObjectDisposedException.ThrowIf(getFacet is null, this);
                 return specifiers;
             }
         }
     }
 
-    /// <summary>Get the same cached contribution that will be published after commit, or null for an export
-    /// without IClrTypertModule. Factories and lazy schemas may execute author code and fail.</summary>
-    public TypertContribution? GetContribution(string specifier)
+    /// <summary>Get the candidate entry's facet. After a successful switch the live resolver
+    /// returns this exact object. A factory exception propagates to admission.</summary>
+    public T? GetOrCreateExportFacet<T>(string specifier, Func<object, T?> factory) where T : class
     {
         lock (gate)
         {
-            ObjectDisposedException.ThrowIf(contribution is null, this);
-            return contribution(specifier);
+            ObjectDisposedException.ThrowIf(getFacet is null, this);
+            ArgumentNullException.ThrowIfNull(factory);
+            return (T?)getFacet(specifier, typeof(T), factory);
         }
     }
 
@@ -47,7 +46,7 @@ public sealed class ClrReplacementCandidate
     {
         lock (gate)
         {
-            contribution = null;
+            getFacet = null;
         }
     }
 }

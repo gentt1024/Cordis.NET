@@ -1,13 +1,14 @@
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
+using Cordis.Configuration;
+using Cordis.Remote;
 using Cordis.Fixtures;
 using Cordis.Fixtures.Private;
 using System.Runtime.Loader;
 
 namespace VersionedPlugin;
 
-public class AdmissionEntry : IClrPluginModule, IClrTypertModule
+public class AdmissionEntry : IClrPluginModule, ITypertArtifactProvider
 {
     private readonly string identity = Guid.NewGuid().ToString("N");
     private int factoryCalls;

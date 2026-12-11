@@ -1,10 +1,12 @@
+using Cordis.Application;
+using Cordis.Loading;
+using Cordis.Remote;
+using Cordis.Remote.Loader;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cordis;
 using Cordis.AspNetCore;
 using Cordis.Clr;
-using Cordis.Composition;
-using Cordis.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -25,7 +27,12 @@ var manifest = PackageManifest.Read(Path.Combine(bundle, "package.json"));
 var package = manifest.Raw.GetValueOrDefault("name") as string ??
     throw new FormatException("The deployed bundle requires its package name.");
 var moduleRequest = "nuget:" + package.ToLowerInvariant();
-await using var resolver = new ClrModuleResolver(Path.Combine(work, "shadows"));
+await using var resolver = new ClrModuleResolver(
+    Path.Combine(work, "shadows"),
+    [
+        .. CordisRemote.SharedContracts, typeof(ISettingsProvider).Assembly,
+        typeof(Cordis.Management.SettingsController).Assembly
+    ]);
 using (var metadata = JsonDocument.Parse(File.ReadAllText(Path.Combine(bundle, "cordis.plugin.json"))))
 {
     var root = metadata.RootElement;
@@ -352,7 +359,11 @@ internal sealed class FixtureControls(
                 new Plugin<object?>
                 {
                     ApplyAsync = async (owner, _) =>
-                        artifacts = await TypertLoader.StartAsync(owner, session.Loader, registry, resolver)
+                        artifacts = await TypertLoader.StartAsync(
+                            owner,
+                            session.Loader,
+                            registry,
+                            new ModuleExportTypertArtifactResolver(resolver))
                 });
             await definitionOwner.WaitAsync();
         });

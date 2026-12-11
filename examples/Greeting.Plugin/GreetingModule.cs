@@ -1,4 +1,4 @@
-using Cordis.Composition;
+using Cordis.Application;
 
 namespace Cordis.Example.Greeting;
 

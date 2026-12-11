@@ -1,4 +1,6 @@
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Loading;
 using Cordis.Clr;
 
 if (args.Length > 0 && args[0] == "delete-retained")

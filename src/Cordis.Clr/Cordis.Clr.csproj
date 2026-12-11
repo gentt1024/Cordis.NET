@@ -1,12 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile><IsPackable>true</IsPackable><IsAotCompatible>false</IsAotCompatible><IsTrimmable>false</IsTrimmable><PackageId>Cordis.NET.Clr</PackageId><Description>Managed assembly module loading and replacement for Cordis.NET.</Description></PropertyGroup>
-  <ItemGroup><Compile Include="../Cordis.Composition/LocalPath.cs" Link="LocalPath.cs" /></ItemGroup>
-  <ItemGroup><PackageReference Include="NuGet.Protocol" /><PackageReference Include="System.Security.Cryptography.Pkcs" /></ItemGroup>
-  <ItemGroup><ProjectReference Include="../Cordis.Composition/Cordis.Composition.csproj" /></ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../tools/Cordis.Clr.Build/Cordis.Clr.Build.csproj" ReferenceOutputAssembly="false" PrivateAssets="all"
-                      GlobalPropertiesToRemove="PublishAot;PublishTrimmed;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSelfContained;PublishSingleFile;PublishReadyToRun;PublishReadyToRunComposite;IsAotCompatible;EnableAotAnalyzer;EnableTrimAnalyzer;TrimMode;UseAppHost" />
-    <None Include="../../tools/Cordis.Clr.Build/bin/$(Configuration)/net11.0/Cordis.Clr.Build.dll;../../tools/Cordis.Clr.Build/bin/$(Configuration)/net11.0/Cordis.Clr.Build.deps.json;../../tools/Cordis.Clr.Build/bin/$(Configuration)/net11.0/Cordis.Clr.Build.runtimeconfig.json;../../tools/Cordis.Clr.Build/bin/$(Configuration)/net11.0/Cordis.Clr.Build.pdb" Pack="true" PackagePath="tools/net11.0/build/" Visible="false" />
+    <ProjectReference Include="../Cordis.Clr.Abstractions/Cordis.Clr.Abstractions.csproj" />
+    <ProjectReference Include="../Cordis.Loader/Cordis.Loader.csproj" />
     <None Remove="buildTransitive/Cordis.NET.Clr.targets" />
     <None Include="buildTransitive/Cordis.NET.Clr.targets" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>

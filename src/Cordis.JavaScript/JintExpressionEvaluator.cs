@@ -1,4 +1,4 @@
-using Cordis.Composition;
+using Cordis.Loading;
 using Jint;
 using Jint.Native;
 using Jint.Native.Object;

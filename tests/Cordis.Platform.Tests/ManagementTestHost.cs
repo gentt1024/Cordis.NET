@@ -1,6 +1,7 @@
+using Cordis.Application;
+using Cordis.Management;
+using Cordis.Remote;
 using Cordis.AspNetCore;
-using Cordis.Composition;
-using Cordis.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;

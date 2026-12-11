@@ -166,10 +166,12 @@ def consume_packages(rid, package_dir, version, aot):
     env = prepare_package_consumer(directory, ROOT, package_dir, "dotnet")
     (directory / "Consumer.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
-  <ItemGroup><PackageReference Include="Cordis.Example.Greeting" Version="{version}"/></ItemGroup>
+  <ItemGroup><PackageReference Include="Cordis.Example.Greeting" Version="{version}"/><PackageReference Include="Cordis.NET.Configuration" Version="{version}"/></ItemGroup>
 </Project>''', encoding="utf-8")
     (directory / "Program.cs").write_text('''using Cordis;
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Loading;
+using Cordis.Configuration;
 using Cordis.Example.Greeting;
 await using var context = new Context();
 await context.RunAsync(async ctx => {
@@ -219,11 +221,11 @@ record ConsumerSettings(int Limit, string Label);
     adapters.mkdir()
     (adapters / "Adapters.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
-  <ItemGroup>{''.join(f'<PackageReference Include="{name}" Version="{version}"/>' for name in ['Cordis.NET.Extensions', 'Cordis.NET.Clr', 'Cordis.NET.Hosting', 'Cordis.NET.JavaScript'])}</ItemGroup>
+  <ItemGroup>{''.join(f'<PackageReference Include="{name}" Version="{version}"/>' for name in ['Cordis.NET.Services', 'Cordis.NET.Clr', 'Cordis.NET.Hosting', 'Cordis.NET.JavaScript'])}</ItemGroup>
 </Project>''', encoding="utf-8")
     (adapters / "Program.cs").write_text('''using Cordis;
 using Cordis.Clr;
-using Cordis.Extensions;
+using Cordis.Services;
 using Cordis.Hosting;
 using Cordis.JavaScript;
 using Microsoft.Extensions.DependencyInjection;
@@ -268,7 +270,7 @@ def consume_http_package(directory, rid, version, aot, env):
     consumer.mkdir()
     (consumer / "HttpConsumer.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault></PropertyGroup>
-  <ItemGroup><PackageReference Include="Cordis.NET.AspNetCore" Version="{version}"/></ItemGroup>
+  <ItemGroup><PackageReference Include="Cordis.NET.AspNetCore.Management" Version="{version}"/><PackageReference Include="Cordis.NET.Configuration" Version="{version}"/></ItemGroup>
 </Project>''', encoding="utf-8")
     source = (ROOT / "scripts/package_http_consumer.cs").read_text(encoding="utf-8")
     (consumer / "Program.cs").write_text(source, encoding="utf-8")
@@ -458,6 +460,24 @@ def main():
             package_hashes = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                               for path in sorted(package_dir.iterdir()) if path.is_file()}
             consume_packages(rid, package_dir, version, options.aot)
+            # Exercise the extra installed role graphs on the Linux producer once. The regular
+            # Windows/Linux consumers below still own cross-platform deployment and replacement.
+            if options.aot and rid.startswith("linux-"):
+                for role in ("static", "clr", "remote"):
+                    evidence = Path(tempfile.mkdtemp(prefix=f"cordis-{role}-roles-"))
+                    args = ["--rid", rid] if role != "clr" else []
+                    try:
+                        run(f"{role}-package-roles", [sys.executable, f"scripts/verify-{role}-package-roles.py",
+                            "--packages", package_dir, "--version", version, "--output", evidence, *args])
+                    finally:
+                        if (evidence / "results.json").is_file():
+                            shutil.copyfile(evidence / "results.json", OUT / f"{role}-package-roles.json")
+                        # Keep compiler diagnostics out of uploaded artifacts. Native publish and run
+                        # logs carry the platform/AOT evidence without dumping the MSBuild environment.
+                        for pattern in ("*/publish*.log", "*/aot*.log", "*/run*.log"):
+                            for log in evidence.glob(pattern):
+                                shutil.copyfile(log, OUT / f"{role}-{log.parent.name}-{log.name}")
+                    shutil.rmtree(evidence)
             if options.defer_portable_consumers:
                 steps.append({"name": "portable-package-consumers", "status": "deferred-to-required-linux-consumer"})
                 print("Linux package consumers will run against the downloaded batch in portable-authoring.", flush=True)

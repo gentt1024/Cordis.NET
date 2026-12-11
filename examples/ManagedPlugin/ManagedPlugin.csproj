@@ -6,7 +6,12 @@
     <Description>Independent configurable plugin for the managed application example.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Cordis.Clr/Cordis.Clr.csproj" />
     <None Include="cordis.plugin.json" Pack="true" PackagePath="/" />
+    <ProjectReference Include="../../tools/Cordis.Clr.Build/Cordis.Clr.Build.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cordis.Clr.Abstractions/Cordis.Clr.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Cordis.Configuration/Cordis.Configuration.csproj" />
+  </ItemGroup>
+  <Import Project="../../tools/Cordis.Clr.Build/build/Cordis.NET.Clr.Build.targets" />
 </Project>

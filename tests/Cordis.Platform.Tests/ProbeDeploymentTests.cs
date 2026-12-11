@@ -1,6 +1,6 @@
+using Cordis.Loading;
 using System.Runtime.CompilerServices;
 using Cordis.Clr;
-using Cordis.Composition;
 using Cordis.Example.Probes;
 using Xunit;
 

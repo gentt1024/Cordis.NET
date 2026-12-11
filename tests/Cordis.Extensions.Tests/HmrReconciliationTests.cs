@@ -1,6 +1,7 @@
+using Cordis.Application;
+using Cordis.Loading;
 using System.Threading.Channels;
 using System.Diagnostics;
-using Cordis.Composition;
 using Cordis.JavaScript;
 using Xunit;
 

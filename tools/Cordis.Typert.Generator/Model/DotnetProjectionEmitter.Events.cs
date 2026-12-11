@@ -29,7 +29,7 @@ internal sealed partial class DotnetProjectionEmitter
             var parameters = string.Join(",", data.Args.Select(emitter.TypeName));
             output
                 .Append(
-                    "public static global::Cordis.EffectHandle On(global::Cordis.Composition.TypertRemoteEventsClient client, global::Cordis.Context owner, global::System.Action")
+                    "public static global::Cordis.EffectHandle On(global::Cordis.Remote.TypertRemoteEventsClient client, global::Cordis.Context owner, global::System.Action")
                 .Append(data.Args.Length == 0 ? "" : "<" + parameters + ">")
                 .Append(" listener) => client.On(owner, ")
                 .Append(Literal(contract.Name))
@@ -51,21 +51,21 @@ internal sealed partial class DotnetProjectionEmitter
             var codec = Codec(data.Result!);
             if (data.Optional)
             {
-                codec = "global::Cordis.Composition.TypertCodec.CreateOptional<" + result + ">(" + codec + ")";
-                result = "global::Cordis.Composition.RemoteOptional<" + result + ">";
+                codec = "global::Cordis.Remote.TypertCodec.CreateOptional<" + result + ">(" + codec + ")";
+                result = "global::Cordis.Remote.RemoteOptional<" + result + ">";
             }
 
             output
                 .Append(
-                    "public static global::Cordis.EffectHandle On(global::Cordis.Composition.TypertRemoteEventsClient client, global::Cordis.Context owner, global::System.Func<global::Cordis.Context,")
+                    "public static global::Cordis.EffectHandle On(global::Cordis.Remote.TypertRemoteEventsClient client, global::Cordis.Context owner, global::System.Func<global::Cordis.Context,")
                 .Append(emitter.TypeName(data.Request))
                 .Append(
-                    ",global::System.Func<global::System.Threading.Tasks.Task<global::Cordis.Composition.RemoteEventResult<")
+                    ",global::System.Func<global::System.Threading.Tasks.Task<global::Cordis.Remote.RemoteEventResult<")
                 .Append(result)
                 .Append(
-                    ">>>,global::System.Threading.CancellationToken,global::System.Threading.Tasks.Task<global::Cordis.Composition.RemoteEventResult<")
+                    ">>>,global::System.Threading.CancellationToken,global::System.Threading.Tasks.Task<global::Cordis.Remote.RemoteEventResult<")
                 .Append(result)
-                .Append(">>> listener) => global::Cordis.Composition.TypertEventListeners.On(client, owner, ")
+                .Append(">>> listener) => global::Cordis.Remote.TypertEventListeners.On(client, owner, ")
                 .Append(Literal(contract.Name))
                 .Append(',')
                 .Append(Codec(data.Request))

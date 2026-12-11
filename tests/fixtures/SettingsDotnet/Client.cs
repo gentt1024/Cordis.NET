@@ -1,8 +1,9 @@
-using TypertConnection = Cordis.Composition.TypertConnection;
+using Cordis.Remote;
+using TypertConnection = Cordis.Remote.TypertConnection;
 using System.Text;
 using System.Text.Json;
 using IndependentSettings.Client;
-using RemoteError = Cordis.Composition.RemoteError;
+using RemoteError = Cordis.Remote.RemoteError;
 
 if (args.Length != 1)
     throw new ArgumentException("Expected the independent Settings host address.");
@@ -316,7 +317,7 @@ async Task Control(string command)
             "Fixture control " + command + " failed: " + await response.Content.ReadAsStringAsync());
 }
 
-static async Task<RemoteError> Failure<T>(Func<Task<Cordis.Composition.RemoteResult<T>>> call, string code)
+static async Task<RemoteError> Failure<T>(Func<Task<Cordis.Remote.RemoteResult<T>>> call, string code)
 {
     var result = await call().WaitAsync(TimeSpan.FromSeconds(15));
     Assert(!result.Ok, "Expected Remote failure " + code);

@@ -140,7 +140,7 @@ internal sealed class DeclarationRemoteProjection
         var request = contract.Request is { } input ? projection.Reference(input) : null;
         var output = contract.Result;
         var optional = output is { Kind: "named", Arguments.Length: 1 } && model.Declarations.Any(type =>
-            type.Id == output.Name && type.MetadataName == "Cordis.Composition.RemoteOptional`1");
+            type.Id == output.Name && DeclarationRemoteContract.IsRemoteOptional(type));
         if (optional)
             output = output!.Arguments[0];
         var result = output is null ? null : projection.Reference(output);

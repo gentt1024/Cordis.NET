@@ -4,6 +4,8 @@ English | [中文](clr-artifacts.zh.md)
 
 Load complete stable artifacts directly, preserve their shared contracts, and retire them through their owners. Starting another process or collectible AssemblyLoadContext does not require another bundle copy. Dynamic CLR loading requires an ordinary .NET runtime.
 
+**Unreleased.** Authors reference `Cordis.NET.Clr`; its build assets generate Complete with the author’s SDK. A prepared module runs with the runtime and dependencies declared by the product. Hosts using the acquisition, project evaluation or completed-build subscription APIs below also reference the matching `Cordis.NET.Clr.Toolchain` and recompile.
+
 ## Choose a Host runtime
 
 <a id="choose-a-development-host-runtime"></a>
@@ -90,7 +92,7 @@ On Windows, alternate case spellings of an existing path must identify a unique 
 
 Selecting an HTTP feed explicitly fails. During default discovery the CLI keeps the full native mapping, excludes HTTP from restore, and refuses acquisition when a winning mapping for a required package includes HTTP. Without mapping, choose a secure source explicitly or supply a dependency-free local archive. With mapping enabled, an explicit archive supplies the expected root bytes. The SDK restores from admitted mapped feeds and Cordis compares the resulting root with the selected file before requesting build approval. Selecting a file grants no access to neighboring archives.
 
-Cordis.Clr consumers restore the NuGet.Client dependencies with the library. Interactive credential providers, client certificates and the full signature trust chain remain unqualified. A separate publish process retains the OS user's file permissions.
+Development Hosts restore NuGet.Client through `Cordis.NET.Clr.Toolchain`. Interactive credential providers, client certificates and the full signature trust chain remain unqualified. A separate publish process retains the OS user's file permissions.
 
 Inspection identifies the archive bytes. Preparation verifies the selected root before executing approved package targets with `publish --no-restore`. Transitive targets share this approval. Build processes receive no acquisition-only credential environment. Code running as the same OS user can still read that user's files. Named credentials are covered; provider sign-in and client certificates need separate qualification.
 
@@ -151,7 +153,7 @@ ClrUnloadObservation.LoadDirectory identifies the retiring instance. ShadowDirec
 
 ## Inspect the prepared replacement
 
-Use admitCandidate to inspect the actual contract before withdrawal. The optional callback receives registered names including aliases and inactive exports. GetContribution is null without IClrTypertModule; aliases share one module, plugin and cached contribution. Ordinary resolver reads still see the published generation.
+Use admitCandidate to inspect the actual contract before withdrawal. The optional callback receives registered names including aliases and inactive exports. The Remote extraction factory returns null for entries without `ITypertArtifactProvider`. Aliases of one entry share the module, plugin and contribution cached by that generation. Ordinary resolver reads still see the published generation.
 
 This integration fragment shows the successful switch path. The resolver, Loader, Typert loader (`artifacts`), prepared replacement definitions and affected exact Loader request names must already exist:
 
@@ -166,7 +168,8 @@ await resolver.ReplaceAsync(
     admitCandidate: candidate =>
     {
         foreach (var name in candidate.Specifiers)
-            if (candidate.GetContribution(name) is { } contribution)
+            if (candidate.GetOrCreateExportFacet<TypertContribution>(
+                    name, ModuleExportTypertArtifactResolver.ExtractContribution) is { } contribution)
                 CheckApplicationContract(contribution);
         return ValueTask.CompletedTask;
     },
@@ -180,7 +183,7 @@ Admission failure or pre-switch cancellation retires the candidate and keeps old
 
 ## Run the CLR replacement example
 
-The [CLR console host](../examples/Probes.Clr/Program.cs) references only the shared contracts and `Cordis.Clr` (with Composition transitively available). It loads the same provider source from two prepared fixture bundles with no static reference to `Probes.Plugin`:
+The [CLR console host](../examples/Probes.Clr/Program.cs) references only the shared contracts and `Cordis.Clr`. It loads the same provider source from two prepared fixture bundles with no static reference to `Probes.Plugin`:
 
 ```console
 dotnet build tests/fixtures/ProbeV1/ProbeV1.csproj -c Release
@@ -208,6 +211,6 @@ Keep the single-entry `assembly` and `entryType` fields in `cordis.plugin.json`.
 
 `ClrModuleResolver` loads exports with the same normalized bundle directory in one collectible `AssemblyLoadContext`. `StableDirectory` loads retained files in place; explicit `ShadowCopy` shares one development copy. All entries of a loaded bundle must use the same mode. Aliases of the same assembly/entry type reuse the plugin instance; different entry types retain separate plugins. Removing one resolver lease preserves other exports; the final lease requests bundle unload. Stop the relevant Fibers before removing their resolver mappings.
 
-The resolver shares Core, Clr, and Composition contract assemblies with the host by default. Pass other exact host contract assemblies through `sharedContracts`; private plugin dependencies stay in the bundle. Explicit resolver registrations can also select different main assemblies under one bundle directory: each contributes its dependency resolver, byte-identical copies reuse one dependency, and conflicting binaries for the same dependency name are refused before factory execution (see the [multi-assembly fixture](../tests/fixtures/ClrMultiAssembly/Consumer.cs)).
+The resolver shares Core and Clr.Abstractions by default. A Remote Host passes `CordisRemote.SharedContracts` to also share Scope and Remote.Abstractions. Pass other exact host contract assemblies through `sharedContracts`; private plugin dependencies stay in the bundle. Explicit resolver registrations can also select different main assemblies under one bundle directory: each contributes its dependency resolver, byte-identical copies reuse one dependency, and conflicting binaries for the same dependency name are refused before factory execution (see the [multi-assembly fixture](../tests/fixtures/ClrMultiAssembly/Consumer.cs)).
 
 Replace a bundle containing distinct exports with the dictionary overload of `ClrModuleResolver.ReplaceAsync`, supplying every registered request (including unloaded exports and aliases). Callbacks receive `IReadOnlyList<ModuleReplacement>` (`Previous` and `Replacement`), allowing different imports that shared an old plugin to split into distinct successors. `Entry.Module` tracks the import backing each entry; changing a name mapping does not rewrite it until replacement or re-enablement. Holding a `ResolvedModule` retains its exported plugin, so release caller-owned references before expecting collectible unload.

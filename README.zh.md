@@ -8,13 +8,13 @@ Cordis.NET 用插件组织 C# 应用：插件提供服务、声明依赖，并�
 
 ## 选择 .NET 运行时
 
-- **当前基线（`0.2.2-alpha.2`，基于当前源码准备）：**Cordis.NET 已全面统一至 **`.NET 11`**——使用 SDK `11.0.100`（C# 14）构建，交付单一 `net11.0` 公共 NuGet 包与 `net11.0` CLI，不提供 `net10.0` 多目标编译。行为基线保持 DSH `0.2.2-rc.5` / Cordis `4.1.0`。
+- **自 `0.2.2-alpha.2` 起的运行时基线：**Cordis.NET 已全面统一至 **`.NET 11`**——使用 SDK `11.0.100`（C# 14）构建，交付单一 `net11.0` 公共 NuGet 包与 `net11.0` CLI，不提供 `net10.0` 多目标编译。行为基线保持 DSH `0.2.2-rc.5` / Cordis `4.1.0`。
 - **为何要求 `.NET 11`：**Cordis.NET 面向长期运行的 Host、动态 CLR 插件加载与进程内热替换。在 `.NET 10` 上，`TypeDescriptor` 的静态缓存可能持有可回收类型，阻止旧代程序集回收（[dotnet/runtime#30656](https://github.com/dotnet/runtime/issues/30656)）；`.NET 11` 已修复该缓存持根机制（[dotnet/runtime#114619](https://github.com/dotnet/runtime/pull/114619)）。不过 `.NET 11` 同样不保证所有 ALC 必然回收：残留的托管引用（委托、`Type` 引用、未结束任务、事件订阅）仍会阻止 `AssemblyLoadContext` 被 GC 回收；操作系统文件句柄则是另一层限制，即使 ALC 已回收仍可能阻止影子目录或保留文件的物理删除。详见[选择 Host 运行时](docs/clr-artifacts.zh.md#选择-host-运行时)。
 - **从已发布的 `0.2.2-alpha.1`（`.NET 10`）升级：**已发布的 `0.2.2-alpha.1` 作为历史 `net10.0` 版本（SDK `10.0.114` 构建）继续保留，供仍停留在 `.NET 10` 的消费者使用。升级至 `0.2.2-alpha.2` 时，必须将工程目标框架改为 `net11.0`，并核对 `Failed` Fiber 恢复与 `System.Text.Json` 初始化器行为变化（见[升级与迁移说明](docs/compatibility.zh.md#当前基线与作者迁移)）。
 
 ## 开始使用
 
-在 `net11.0` 应用中安装 `.NET 11` 预览版 `0.2.2-alpha.2`（待正式发布至 NuGet 后即可直接安装；当前公开状态见[发行与源码状态](docs/development.zh.md#当前支持与发行状态)）：
+以下命令安装已发布的 Core 包。试用本文所述的新包布局时，请选择同一候选 Feed 中的配套版本。
 
 ```console
 dotnet new console -n MyApp -f net11.0
@@ -33,12 +33,12 @@ dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2
 | 你需要…… | 使用 |
 |---|---|
 | 注册插件、提供服务并管理生命周期 | `Cordis.NET.Core`，先读[核心概念](docs/core-concepts.zh.md)与[编写进程内插件与应用](docs/plugin-authoring.zh.md)。 |
-| 按配置组合应用，并在运行时更新 | `Cordis.NET.Composition`，参考 [Composition 示例](examples/Composition/Program.cs)、[配置声明](docs/configuration-description.zh.md)与 [Settings](docs/settings.zh.md)。 |
-| 向生成的 .NET 或 Web 客户端提供选定服务 | `Cordis.NET.Composition` 提供声明、绑定和客户端；`Cordis.NET.AspNetCore` 提供 HTTP／WebSocket 适配。见 [Remote 编写指南](docs/remote-authoring.zh.md)与 [Typert 声明模型](docs/typert-models.zh.md)。 |
-| 安装并加载独立 CLR 插件 | `Cordis.NET.Clr`，阅读 [CLR 制品指南](docs/clr-artifacts.zh.md)、[托管插件](examples/ManagedPlugin/README.zh.md)和[托管应用](examples/ManagedApplication/README.zh.md)。 |
+| 按配置组合应用，并在运行时更新 | `Cordis.NET.Profiles`，参考 [Composition 示例](examples/Composition/Program.cs)、[配置声明](docs/configuration-description.zh.md)与 [Settings](docs/settings.zh.md)。 |
+| 向生成的 .NET 或 Web 客户端提供选定服务 | `Cordis.NET.Remote.Abstractions` 提供声明、绑定和客户端；`Cordis.NET.AspNetCore` 提供 HTTP／WebSocket 适配。见 [Remote 编写指南](docs/remote-authoring.zh.md)与 [Typert 声明模型](docs/typert-models.zh.md)。 |
+| 安装并加载独立 CLR 插件 | 用 `Cordis.NET.Clr` 加载；开发分支的安装能力使用 `Cordis.NET.Clr.Toolchain`。阅读 [CLR 制品指南](docs/clr-artifacts.zh.md)、[托管插件](examples/ManagedPlugin/README.zh.md)和[托管应用](examples/ManagedApplication/README.zh.md)。 |
 | 接入 Microsoft Generic Host | `Cordis.NET.Hosting`，见[包指南](src/Cordis.Hosting/README.zh.md)。 |
 
-`Cordis.NET.Tool` 提供 `cordis` CLI。`Cordis.NET.Extensions` 提供 `ProfileSession`、HMR 协调以及定时器／控制台服务；`Cordis.NET.JavaScript` 通过 Jint 求值可信 `!!js` 配置表达式（不提供沙箱）。静态 Core／Composition 应用支持 Native AOT，动态 CLR 加载和 Jint 需要普通运行时。包名使用 `Cordis.NET.*`，命名空间和程序集使用 `Cordis.*`。
+`Cordis.NET.Tool` 提供 `cordis` CLI。`Cordis.NET.Profiles` 提供 `ProfileSession`、HMR 协调，定时器和控制台服务位于 Cordis.NET.Services；`Cordis.NET.JavaScript` 通过 Jint 求值可信 `!!js` 配置表达式（不提供沙箱）。静态 Core／Composition 应用支持 Native AOT，动态 CLR 加载和 Jint 需要普通运行时。包名使用 `Cordis.NET.*`，命名空间和程序集使用 `Cordis.*`。
 
 ## 查找文档
 

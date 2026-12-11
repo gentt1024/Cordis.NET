@@ -1,4 +1,5 @@
-using TypertConnection = Cordis.Composition.TypertConnection;
+using Cordis.Remote;
+using TypertConnection = Cordis.Remote.TypertConnection;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -64,7 +65,7 @@ if (optionalOutput.Policy.Enabled != directOutput.Policy.Enabled || optionalOutp
 
 // Make the wire default distinguishable from the CLR initializer on the same generated carrier.
 var wirePolicy = providedDefault.RootElement.GetProperty("Policy");
-var distinctDefaults = Cordis.Composition.TypertCodec.CreateDeclared(
+var distinctDefaults = Cordis.Remote.TypertCodec.CreateDeclared(
     snapshotMetadata,
     _ => null,
     inputDefault: (path, member) => path.IsEmpty && member == "Policy" ? wirePolicy : null);

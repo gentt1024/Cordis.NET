@@ -15,7 +15,7 @@ status and validation evidence are documented independently in `docs/compatibili
 `docs/validation.md`.
 
 Third-party packages are resolved by exact versions in project files and packages.lock.json.
-Their respective licenses remain applicable. YAML is parsed with YamlDotNet's low-level
+Their respective licenses remain applicable. The optional CLR toolchain uses NuGet.Protocol for package acquisition. YAML is parsed with YamlDotNet's low-level
 parser/emitter; optional JS evaluation uses Jint. Reference-only TypeScript/Vitest/js-yaml
 dependencies are development tools and are never runtime dependencies of C# consumers.
 
@@ -38,13 +38,13 @@ These local adaptations preserve explicit recovery and the result of each
 call during reentrant notification. See the browser SDK section of
 `docs/compatibility.md` for the conditions for retiring the adaptations.
 
-The shared Remote client in `src/Cordis.Composition/Client/` adapts the fixed DSH
+The shared Remote client in `src/Cordis.Remote/Client/` adapts the fixed DSH
 Gateway client, mux and lossless-JSON input behavior. The .NET carrier and Gateway
 also implement the fixed unary envelope, mux frames and unary attachment workflow.
 The original MIT notices remain in `LICENSES/`. Bounded cross-end evidence is
 recorded in `docs/validation.md`; this is not a whole-product wire compatibility claim.
 
-`Cordis.Composition.Scope` and Peer registration routing adapt the fixed DSH
+`Cordis.Scoping.Scope` and Peer registration routing adapt the fixed DSH
 `packages/core/scope` and `packages/client/connection/src/operator-peer.ts`.
 Their MIT notices remain in `LICENSES/deepseek-harness.LICENSE`.
 

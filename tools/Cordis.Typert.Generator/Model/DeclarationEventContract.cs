@@ -17,7 +17,7 @@ internal static class DeclarationEventContract
     internal static DeclarationType? Select(DeclarationModelDocument model, string selection) =>
         model.Declarations.SingleOrDefault(type =>
         {
-            var marker = Attribute(type.Attributes, "Cordis.Composition.RemoteEventAttribute");
+            var marker = Attribute(type.Attributes, "Cordis.Remote.RemoteEventAttribute");
             return model.Roots.Contains(type.Id) && marker is not null &&
                 (type.MetadataName == selection || String(marker.Arguments.FirstOrDefault()) == selection);
         });
@@ -25,7 +25,7 @@ internal static class DeclarationEventContract
     internal static RemoteEventContract Read(DeclarationModelDocument model, string id)
     {
         var facts = model.Declarations.Single(type => type.Id == id);
-        var marker = Attribute(facts.Attributes, "Cordis.Composition.RemoteEventAttribute")
+        var marker = Attribute(facts.Attributes, "Cordis.Remote.RemoteEventAttribute")
             ?? throw new InvalidDataException("The selected declaration is not a Remote event.");
         var name = String(marker.Arguments.FirstOrDefault());
         if (string.IsNullOrWhiteSpace(name) || facts.Kind != "delegate" || facts.TypeParameters.Length != 0 ||
@@ -51,7 +51,7 @@ internal static class DeclarationEventContract
             !Is(args[3].Type, "System.Threading.CancellationToken"))
             throw new InvalidDataException(
                 "A scoped Remote event requires Task<T> (agent, request, Func<Task<T>> next, CancellationToken signal).");
-        var subject = Attribute(args[0].Attributes, "Cordis.Composition.RemoteLookupAttribute");
+        var subject = Attribute(args[0].Attributes, "Cordis.Remote.RemoteLookupAttribute");
         if (String(subject?.Arguments.FirstOrDefault()) != "agent" ||
             String(subject?.Arguments.ElementAtOrDefault(1)) != "agentId" ||
             subject?.Arguments.ElementAtOrDefault(2)?.Reference is not { Kind: "primitive", Name: "System_String" } ||

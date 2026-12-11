@@ -16,7 +16,7 @@ Describe affected public usage in [the changelog](../CHANGELOG.md) and the relev
 
 Run the existing CI on the final candidate and require its configured checks. CI and release share the locked source discovery, shards and strict per-platform union. Windows and Ubuntu run native JIT/AOT, authoring and package validation in GitHub Actions; macOS consumes the same Linux-produced authoring batch through the [physical macOS acceptance](validation.md#physical-macos-acceptance) gate (JIT and real Chrome on case-sensitive APFS). A PR result validates that candidate, while a release tag must produce its own formal evidence.
 
-The publication whitelist contains Core, Composition, Extensions, Clr, Hosting, AspNetCore, JavaScript and Tool under `Cordis.NET.*`, with matching symbol packages. `Cordis.Example.Greeting` is validated but excluded from publication.
+The [sealing script](../scripts/release_artifact.py) lists the 18 runtime libraries, two build packages and CLI package selected for publication, each with a matching symbol package. `Cordis.Example.Greeting` is validated but excluded from publication.
 
 Inspect the actual nupkg/snupkg batch and execute its offline debug consumer:
 
@@ -52,7 +52,7 @@ Use `publish=false` for validation-only work. A separate preliminary validation-
 
 ## Verify public distribution
 
-After the publish job succeeds, confirm that all eight NuGet packages can be downloaded publicly and that their payloads match the sealed batch. Record NuGet's added signature separately. A propagation-time 404 is not a successful download and is not a reason to push the package again.
+After the publish job succeeds, confirm that every NuGet package in the publication whitelist can be downloaded publicly and that their payloads match the sealed batch. Record NuGet's added signature separately. A propagation-time 404 is not a successful download and is not a reason to push the package again.
 
 Publish the source archive, browser runtime and author-tool archives with their matching manifest, evidence and checksums. The author-tool archive must be the one consumed by the formal platform checks. Check public attachment downloads against their recorded hashes before declaring distribution complete. Earlier package batches and historical PR results cannot substitute for this evidence.
 

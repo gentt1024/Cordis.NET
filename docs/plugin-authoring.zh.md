@@ -72,7 +72,7 @@ dotnet publish examples/Probes/Probes.csproj -c Release -r win-x64 -p:PublishAot
 
 ## 外部回调与所有权
 
-[`SubscribeExternal`](../src/Cordis.Extensions/ExternalCallbacks.cs) 适配接受 `Action<T>` 并返回 `IDisposable` 的外部事件源，请在 Cordis 回调或 `RunAsync` 内调用。它在订阅前即登记 effect 所有权，覆盖订阅期间的同步通知与重入释放。每次登记拥有独立有效性标志；清理时先关闭准入再取消订阅，回调进入 `RunAsync` 后会再次校验标志。旧的排队回调不会在同一个 Fiber 重新激活时重新生效。
+[`SubscribeExternal`](../src/Cordis.Services/ExternalCallbacks.cs) 适配接受 `Action<T>` 并返回 `IDisposable` 的外部事件源，请在 Cordis 回调或 `RunAsync` 内调用。它在订阅前即登记 effect 所有权，覆盖订阅期间的同步通知与重入释放。每次登记拥有独立有效性标志；清理时先关闭准入再取消订阅，回调进入 `RunAsync` 后会再次校验标志。旧的排队回调不会在同一个 Fiber 重新激活时重新生效。
 
 回调返回 `Task`；即使根 Context 已关闭，其异步失败仍会送往必填的 `reportError` 接收器。取消是独立通道，仅送往可选取消接收器。接收器可能在外部线程执行且不得抛异常。已经启动的工作在取消订阅后可能继续完成，此辅助方法不会取消或排空它们。订阅期间抛异常的来源必须释放已创建的注册。在外部持有传入回调可能保留插件对象。
 

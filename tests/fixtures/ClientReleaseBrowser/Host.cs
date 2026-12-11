@@ -1,9 +1,12 @@
+using Cordis.Application;
+using Cordis.ClientModules;
+using Cordis.Loading;
+using Cordis.Management;
+using Cordis.Remote;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Cordis;
 using Cordis.AspNetCore;
-using Cordis.Composition;
-using Cordis.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -164,7 +167,7 @@ server.MapCordisRemote(
     "/remote",
     connection,
     (_, endpoint) => Task.FromResult(endpoint is "remote.mux" or "$events" or "$events/result"));
-var events = TypertArtifacts.GenerateEvents(StandardRemoteEvents.Definitions);
+var events = TypertClientGenerator.GenerateEvents(StandardRemoteEvents.Definitions);
 server.MapGet("/native/events.mjs", () => Results.Text(events.Module, "text/javascript"));
 server.MapGet("/native/cordis-remote.mjs", () => Results.Text(TypertClientRuntime.Module, "text/javascript"));
 server.MapGet("/", () => Results.File(page, "text/html"));

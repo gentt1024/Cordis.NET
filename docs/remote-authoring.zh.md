@@ -2,17 +2,17 @@
 
 [English](remote-authoring.md) | 中文
 
-在服务项目中添加 `Cordis.NET.Composition`，在 HTTP/WebSocket 宿主中添加 `Cordis.NET.AspNetCore`。提供显式 `System.Text.Json` 元数据、在 Cordis Context 中提供真实服务实例，并注册生成的贡献。仅做声明不会自动启动或暴露提供者。
+在服务项目中添加 `Cordis.NET.Remote.Abstractions`，在 HTTP/WebSocket 宿主中添加 `Cordis.NET.AspNetCore`。提供显式 `System.Text.Json` 元数据、在 Cordis Context 中提供真实服务实例，并注册生成的贡献。仅做声明不会自动启动或暴露提供者。
 
 从保存声明模型生成独立于提供者的 DTO 与客户端见 [Typert 声明模型与独立客户端](typert-models.zh.md)；向 Remote 监听者转发强类型事件见 [Remote 事件](remote-events.zh.md)。
 
 ## 声明与生成原生 Remote 合同
 
-`Cordis.NET.Composition` 在 NuGet 分析器目录中附带 Roslyn 分析器。使用 `[RemoteService]` 与显式 `[RemoteMethod]` 标记公开的顶层非泛型 `partial` 类，并配以源生成 `JsonSerializerContext` 描述边界类型。示例取自[独立 Remote 作者夹具](../tests/fixtures/TypertConsumer/Author.cs)：
+`Cordis.NET.Typert.Build` 在 NuGet 分析器目录中附带 Roslyn 分析器。使用 `[RemoteService]` 与显式 `[RemoteMethod]` 标记公开的顶层非泛型 `partial` 类，并配以源生成 `JsonSerializerContext` 描述边界类型。示例取自[独立 Remote 作者夹具](../tests/fixtures/TypertConsumer/Author.cs)：
 
 ```csharp
 using System.Text.Json.Serialization;
-using Cordis.Composition;
+using Cordis.Remote;
 
 public sealed record EchoRequest(string Text, int Count);
 public sealed record EchoReply(string Text, int Count);
@@ -43,7 +43,7 @@ Remote 方法支持必填普通参数、带受支持常量默认值的可选参�
 
 ## 登记、调用与撤销合同
 
-在现有 Cordis Context 中创建 `TypertRegistry` 与 `TypertGateway`。`TypertLoader.StartAsync` 通过显式制品解析器为活跃 Loader 条目发现贡献，不扫描程序集。静态宿主通过 `StaticTypertArtifactResolver.Register` 注册生成工厂；动态 CLR 条目可在实现 `IClrPluginModule.CreatePlugin()` 的同时实现 `IClrTypertModule.CreateTypertContribution()`，由 `ClrModuleResolver` 从同一已加载 bundle 提供制品。详见[静态消费者](../tests/fixtures/TypertConsumer/Consumer.cs)与[多入口消费者](../tests/fixtures/ClrMultiEntry/Consumer.cs)。
+在现有 Cordis Context 中创建 `TypertRegistry` 与 `TypertGateway`。`TypertLoader.StartAsync` 通过显式制品解析器为活跃 Loader 条目发现贡献，不扫描程序集。静态宿主通过 `StaticTypertArtifactResolver.Register` 注册生成工厂；动态 CLR 条目可在实现 `IClrPluginModule.CreatePlugin()` 的同时实现 `ITypertArtifactProvider.CreateTypertContribution()`，宿主将 CLR 解析器传给 `ModuleExportTypertArtifactResolver`，按已加载的制品代际取得贡献。详见[静态消费者](../tests/fixtures/TypertConsumer/Consumer.cs)与[多入口消费者](../tests/fixtures/ClrMultiEntry/Consumer.cs)。
 
 Typert loader 的所属 Fiber 拥有所有注册及激活期导入缓存。多个使用相同精确模块请求的活跃条目共享一份贡献；除非该请求被显式配置，移除最后一个匹配条目时会撤销该贡献。向 Registry 注册前会校验贡献并拒绝冲突。
 
@@ -57,7 +57,7 @@ Gateway 在派发前检查选定定义、Context、lookup 与服务注册。一�
 
 一元调用使用固定的 `client-request` / `server-response` 封包与关联 `rpcId`。取消导致的业务失败由 Gateway 规范化，但取消不证明写入未曾执行。流清理会先等待在途原生读取，再在调用 Context 中释放迭代器；关闭该 Context 前请先排空活动迭代器。
 
-使用 `TypertArtifacts.GenerateClient(contribution)` 生成运行时 `.mjs` 与 `.d.mts` 制品，并将 `TypertClientRuntime.Module`（`cordis-remote.mjs`）与 `TypertClientRuntime.Declaration`（`cordis-remote.d.mts`）一同部署。该路径读取真实 Host 描述符与 STJ Schema，与[声明模型后端](typert-models.zh.md)相互独立，但两条路线产出的客户端共享同一 Connection 与调用合同。
+使用 `TypertClientGenerator.GenerateClient(contribution)` 生成运行时 `.mjs` 与 `.d.mts` 制品，并将 `TypertClientRuntime.Module`（`cordis-remote.mjs`）与 `TypertClientRuntime.Declaration`（`cordis-remote.d.mts`）一同部署。该路径读取真实 Host 描述符与 STJ Schema，与[声明模型后端](typert-models.zh.md)相互独立，但两条路线产出的客户端共享同一 Connection 与调用合同。
 
 对于预期内的业务拒绝，可在服务边界抛出带公开错误码、消息与可选 JSON 详情的 `RemoteError`，Gateway 会原样保留。普通未捕获异常会转换为 `gateway/internal` 并保留异常消息。若应用需要屏蔽内部细节，应在业务调用边界完成错误映射与日志记录，而不要指望外层 ASP.NET 异常中间件捕获已被 Gateway 转换的异常。
 
@@ -220,7 +220,7 @@ owner.Events.EmitWith(Scope.Target(subject, subject), "app/changed", change);
 
 ### 运行时数值元数据与本地失败原因
 
-在普通 JIT 宿主中，若作者初始化语义依赖反射元数据，显式 `JsonSerializerContext.GetTypeInfo` 可返回已配置 `DefaultJsonTypeInfoResolver` 的元数据（须与声明的命名和可空性事实保持一致）。通过 `TypertArtifacts.GenerateClient(contribution)` 导出运行时合同时支持以下数值策略（不承诺保存模型或 Native AOT 重放）：
+在普通 JIT 宿主中，若作者初始化语义依赖反射元数据，显式 `JsonSerializerContext.GetTypeInfo` 可返回已配置 `DefaultJsonTypeInfoResolver` 的元数据（须与声明的命名和可空性事实保持一致）。通过 `TypertClientGenerator.GenerateClient(contribution)` 导出运行时合同时支持以下数值策略（不承诺保存模型或 Native AOT 重放）：
 
 | 数值策略 | 输入 | 结果与事件输出 |
 |---|---|---|

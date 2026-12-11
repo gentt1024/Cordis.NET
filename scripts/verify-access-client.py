@@ -13,7 +13,8 @@ PROGRAM = r'''using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Cordis;
-using Cordis.Composition;
+using Cordis.Remote;
+using Cordis.Scoping;
 using Cordis.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -246,7 +247,7 @@ def main():
         if {Path(folder).resolve() for folder in assets["packageFolders"]} != {cache.resolve()}:
             raise RuntimeError("Consumer used a shared or fallback package cache.")
         libraries = assets["libraries"]
-        if f"Cordis.NET.Composition/{version}" not in libraries or any(
+        if f"Cordis.NET.Remote/{version}" not in libraries or any(
                 item.get("type") == "project" or name.split("/", 1)[1] != version
                 for name, item in libraries.items() if name.startswith("Cordis.NET.")):
             raise RuntimeError("Consumer did not resolve the selected Cordis package batch.")

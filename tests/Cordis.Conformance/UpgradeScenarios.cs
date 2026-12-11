@@ -1,4 +1,4 @@
-using Cordis.Composition;
+using Cordis.Loading;
 
 namespace Cordis.Conformance;
 

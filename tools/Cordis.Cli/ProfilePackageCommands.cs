@@ -1,5 +1,7 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Loading;
 using Cordis.Clr;
-using Cordis.Composition;
 using NuGet.Configuration;
 
 internal static class ProfilePackageCommands

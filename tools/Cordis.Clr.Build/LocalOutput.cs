@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Cordis.Clr;
+using Cordis.Clr.Toolchain;
 
 internal static class LocalOutput
 {

@@ -1,5 +1,5 @@
-using Cordis.Composition;
-using Cordis.Extensions;
+using Cordis.Application;
+using Cordis.Loading;
 using Cordis.JavaScript;
 using Xunit;
 

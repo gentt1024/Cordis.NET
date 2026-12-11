@@ -1,3 +1,5 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
 using Xunit;
 using Cordis.Clr;
 
@@ -60,7 +62,7 @@ public sealed class DevelopmentBuildProcessTests
             Assert.Contains("still active", refusal.Message);
             Assert.Equal(original, await File.ReadAllTextAsync(record));
             stop.Cancel();
-            var cancellation = await Assert.ThrowsAsync<Cordis.Composition.PackageToolException>(() => running);
+            var cancellation = await Assert.ThrowsAsync<Cordis.Application.PackageToolException>(() => running);
             Assert.True(cancellation.Cancelled, cancellation.Message);
             Assert.False(File.Exists(record));
         }
@@ -103,7 +105,7 @@ public sealed class DevelopmentBuildProcessTests
             if (exitCode == 0)
                 Assert.Null(error);
             else
-                Assert.Equal(exitCode, Assert.IsType<Cordis.Composition.PackageToolException>(error).ExitCode);
+                Assert.Equal(exitCode, Assert.IsType<Cordis.Application.PackageToolException>(error).ExitCode);
             Assert.Contains(new("tool-output", false), lines);
             Assert.Contains(new("tool-error", true), lines);
             Assert.False(File.Exists(record));

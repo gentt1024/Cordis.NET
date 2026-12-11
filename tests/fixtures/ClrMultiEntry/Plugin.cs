@@ -1,8 +1,8 @@
+using Cordis.Remote;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
 
 namespace IndependentMultiEntry;
 
@@ -13,19 +13,19 @@ internal static class BundleState
     internal static readonly int Version = Assembly.GetName().Version!.Major;
 }
 
-public sealed class First : IClrPluginModule, IClrTypertModule
+public sealed class First : IClrPluginModule, ITypertArtifactProvider
 {
     public IPlugin CreatePlugin() => Entries.Create("first");
     public TypertContribution CreateTypertContribution() => FirstRemoteTypert.Contribution("multi-entry.first");
 }
 
-public sealed class Second : IClrPluginModule, IClrTypertModule
+public sealed class Second : IClrPluginModule, ITypertArtifactProvider
 {
     public IPlugin CreatePlugin() => Entries.Create("second");
     public TypertContribution CreateTypertContribution() => SecondRemoteTypert.Contribution("multi-entry.second");
 }
 
-public sealed class IncompatibleFirst : IClrPluginModule, IClrTypertModule
+public sealed class IncompatibleFirst : IClrPluginModule, ITypertArtifactProvider
 {
     public IPlugin CreatePlugin() => Entries.Create("first");
     public TypertContribution CreateTypertContribution() => IncompatibleRemoteTypert.Contribution("multi-entry.first");

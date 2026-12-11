@@ -11,18 +11,24 @@
       "Cordis.Example.Greeting": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.2, )"
-        }
-      },
-      "Cordis.NET.Composition": {
-        "type": "Project",
-        "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2, )",
-          "YamlDotNet": "[16.3.0, )"
+          "Cordis.NET.Profiles": "[0.2.2-alpha.2, )"
         }
       },
       "Cordis.NET.Core": {
         "type": "Project"
+      },
+      "Cordis.NET.Loader": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Profiles": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Loader": "[0.2.2-alpha.2, )",
+          "YamlDotNet": "[16.3.0, )"
+        }
       },
       "YamlDotNet": {
         "type": "CentralTransitive",

@@ -29,12 +29,12 @@ public sealed class RemoteGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var services = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "Cordis.Composition.RemoteServiceAttribute",
+            "Cordis.Remote.RemoteServiceAttribute",
             static (node, _) => node is ClassDeclarationSyntax,
             static (syntax, _) => (INamedTypeSymbol)syntax.TargetSymbol);
         var eventRoots = context
             .SyntaxProvider.ForAttributeWithMetadataName(
-                "Cordis.Composition.RemoteEventAttribute",
+                "Cordis.Remote.RemoteEventAttribute",
                 static (node, _) => node is DelegateDeclarationSyntax,
                 static (syntax, _) => SourceContractReader.MetadataName((INamedTypeSymbol)syntax.TargetSymbol))
             .Collect();
@@ -43,24 +43,8 @@ public sealed class RemoteGenerator : IIncrementalGenerator
             .Where(static file => file.Path.EndsWith(".cordis.model.json", StringComparison.OrdinalIgnoreCase))
             .Select(static (file, cancellation) => file.GetText(cancellation)?.ToString() ?? "")
             .Collect();
-        var projectDirectory = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
-            options.GlobalOptions.TryGetValue("build_property.MSBuildProjectDirectory", out var directory)
-                ? directory
-                : Directory.GetCurrentDirectory());
-        var referenceDocumentation = context
-            .AdditionalTextsProvider
-            .Combine(context.AnalyzerConfigOptionsProvider)
-            .Select(static (input, _) =>
-            {
-                var (file, options) = input;
-                return options
-                    .GetOptions(file)
-                    .TryGetValue("build_metadata.AdditionalFiles.CordisTypertAssemblyIdentity", out var identity)
-                    ? (Identity: identity, File: file)
-                    : (Identity: "", File: file);
-            })
-            .Where(static input => input.Identity.Length != 0)
-            .Collect();
+        var projectDirectory = GeneratorReferenceInputs.ProjectDirectory(context);
+        var referenceDocumentation = GeneratorReferenceInputs.Documentation(context);
         context.RegisterSourceOutput(
             services
                 .Collect()
@@ -77,15 +61,8 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                 var prepared = new Lazy<SourceContractReader.PreparedCompilation>(() =>
                     SourceContractReader.Prepare((CSharpCompilation)compilation));
                 var aliases = symbols.ToLookup(SourceContractReader.ServiceKey, StringComparer.Ordinal);
-                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() => documentation
-                    .GroupBy(value => value.Identity, StringComparer.Ordinal)
-                    .ToDictionary(
-                        group => group.Key,
-                        group => NativeXmlDocumentation.FromFiles(
-                            group.Key,
-                            group.Select(value => value.File),
-                            output.CancellationToken),
-                        StringComparer.Ordinal));
+                var docs = new Lazy<Dictionary<string, NativeXmlDocumentation>>(() =>
+                    GeneratorReferenceInputs.Read(documentation, output.CancellationToken));
                 var models = artifacts
                     .Select(json => new Lazy<DeclarationModelDocument>(() => DeclarationModelJson.Deserialize(json)))
                     .ToArray();
@@ -119,13 +96,13 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                                     .Roots.Select(id => artifact.Declarations.Single(value => value.Id == id))
                                     .Where(value => DeclarationAttributeProjection.Attribute(
                                         value.Attributes,
-                                        "Cordis.Composition.RemoteServiceAttribute") is not null)
+                                        "Cordis.Remote.RemoteServiceAttribute") is not null)
                                     .ToArray();
                                 var sameSource = roots.Any(value => value.Id == contract.Facts.Id);
                                 var sameKey = roots.Any(value => DeclarationAttributeProjection.String(
                                         DeclarationAttributeProjection.Attribute(
                                             value.Attributes,
-                                            "Cordis.Composition.RemoteServiceAttribute")!.Arguments.FirstOrDefault()) ==
+                                            "Cordis.Remote.RemoteServiceAttribute")!.Arguments.FirstOrDefault()) ==
                                     contract.Key);
                                 if (!sameSource && !sameKey)
                                     continue;
@@ -228,7 +205,7 @@ public sealed class RemoteGenerator : IIncrementalGenerator
             string Codec(DeclarationReference reference, bool disallowNull = false)
             {
                 if (reference.Kind == "primitive" && reference.Name == "System_Void")
-                    return "global::Cordis.Composition.TypertCodec.Void";
+                    return "global::Cordis.Remote.TypertCodec.Void";
                 var symbol = Resolve(reference, compilation, model);
                 if (disallowNull)
                     symbol = symbol is INamedTypeSymbol named &&
@@ -246,7 +223,7 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                         value.Id == reference.Name && value.MetadataName == "System.Nullable`1"))
                     declared = reference.Arguments[0];
                 nullabilityHelpers.Append(NullabilityProjection.Declaration(declared, model, contextReference, query));
-                return "global::Cordis.Composition.TypertCodec.CreateDeclared" +
+                return "global::Cordis.Remote.TypertCodec.CreateDeclared" +
                     "((global::System.Text.Json.Serialization.Metadata.JsonTypeInfo<" + TypeName(symbol) + ">)" +
                     TypeName(metadata) + ".Default.GetTypeInfo(typeof(" + RuntimeTypeName(symbol) + "))!, " + query +
                     ", " +
@@ -266,7 +243,7 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                 var dictionary = reference.Arguments.Length == 2;
                 if (dictionary && reference.Arguments[0].Name != "System_String")
                     throw new InvalidDataException("Remote uplink dictionaries require string keys.");
-                return "global::Cordis.Composition.TypertCodec." +
+                return "global::Cordis.Remote.TypertCodec." +
                     (dictionary ? "CreateDictionary" : "CreateSequence") +
                     "((global::System.Text.Json.Serialization.Metadata.JsonTypeInfo<" + TypeName(symbol) + ">)" +
                     TypeName(metadata) + ".Default.GetTypeInfo(typeof(" + RuntimeTypeName(symbol) + "))!, " +
@@ -275,7 +252,7 @@ public sealed class RemoteGenerator : IIncrementalGenerator
             }
 
             definitions
-                .Append("new global::Cordis.Composition.TypertInvocationDescriptor(package + ")
+                .Append("new global::Cordis.Remote.TypertInvocationDescriptor(package + ")
                 .Append(Literal("#" + space + "/" + name))
                 .Append(", ")
                 .Append(Literal(service))
@@ -290,7 +267,7 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                 var parameterWire = parameter.Wire;
                 var wireType = parameter.LookupWireType ?? parameter.Facts.Type;
                 definitions
-                    .Append("new global::Cordis.Composition.TypertInvocationParameter(")
+                    .Append("new global::Cordis.Remote.TypertInvocationParameter(")
                     .Append(Literal(parameter.Facts.Name))
                     .Append(", ")
                     .Append(Literal(parameterWire))
@@ -335,7 +312,7 @@ public sealed class RemoteGenerator : IIncrementalGenerator
             {
                 var codec = UplinkCodec(uplink.Type);
                 if (uplink.Optional)
-                    codec = "global::Cordis.Composition.TypertCodec.CreateOptional<" +
+                    codec = "global::Cordis.Remote.TypertCodec.CreateOptional<" +
                         TypeName(Resolve(uplink.Type, compilation, model)) + ">(" + codec + ")";
                 definitions.Append(", Uplink = ").Append(codec);
             }
@@ -344,14 +321,14 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                 definitions.Append(", Implementation = ").Append(Literal(method.Name));
             if (invocation.Scope is { } scope)
                 definitions
-                    .Append(", Scope = new global::Cordis.Composition.TypertScopeProjection(")
+                    .Append(", Scope = new global::Cordis.Remote.TypertScopeProjection(")
                     .Append(Literal(scope.Context))
                     .Append(", ")
                     .Append(Literal(scope.Wire))
                     .Append(")");
             if (receiver is not null)
                 definitions
-                    .Append(", Invocation = new global::Cordis.Composition.TypertContextInvocation(")
+                    .Append(", Invocation = new global::Cordis.Remote.TypertContextInvocation(")
                     .Append(Literal(receiver))
                     .Append(", ")
                     .Append(Literal(wire))
@@ -377,7 +354,7 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                 var inputType = ((INamedTypeSymbol)parameter.Type).TypeArguments[0];
                 callArguments.Insert(
                     parameter.Ordinal,
-                    "global::Cordis.Composition.TypertInvocation.Current!.ReadUplink<" +
+                    "global::Cordis.Remote.TypertInvocation.Current!.ReadUplink<" +
                     inputType.ToDisplayString(
                         SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
                             SymbolDisplayFormat.FullyQualifiedFormat.MiscellaneousOptions |
@@ -424,21 +401,21 @@ public sealed class RemoteGenerator : IIncrementalGenerator
                        #nullable enable
                        using System.Threading.Tasks;
                        {{ns}}
-                       partial class {{type.Name}} : global::Cordis.Composition.ITypertRemoteService
+                       partial class {{type.Name}} : global::Cordis.Remote.ITypertRemoteService
                        {
-                           global::Cordis.Composition.TypertRemoteBinding global::Cordis.Composition.ITypertRemoteService.TypertRemote => {{type.Name}}Typert.Binding;
+                           global::Cordis.Remote.TypertRemoteBinding global::Cordis.Remote.ITypertRemoteService.TypertRemote => {{type.Name}}Typert.Binding;
                        }
                        /// <summary>Generated Remote contribution for the declared service.</summary>
                        public static class {{type.Name}}Typert
                        {
                            /// <summary>Creates the package-owned Remote contribution.</summary>
-                           public static global::Cordis.Composition.TypertContribution Contribution(string package) => global::Cordis.Composition.TypertArtifacts.Contribution(package, {{Literal(type.ToDisplayString())}}, Descriptors(package));
+                           public static global::Cordis.Remote.TypertContribution Contribution(string package) => global::Cordis.Remote.TypertArtifacts.Contribution(package, {{Literal(type.ToDisplayString())}}, Descriptors(package));
                            /// <summary>Creates reusable metadata without materializing schemas.</summary>
-                           public static global::Cordis.Composition.TypertRemoteInfo Info(string package) => new(package, Descriptors(package));
-                           private static global::System.Collections.Generic.IReadOnlyList<global::Cordis.Composition.TypertInvocationDescriptor> Descriptors(string package) => [{{definitions}}];
-                           internal static readonly global::Cordis.Composition.TypertRemoteBinding Binding = new({{Literal(service)}}, {{Literal(space)}},
-                               new global::System.Collections.Generic.Dictionary<string, global::Cordis.Composition.TypertUnaryInvoker> { {{unary}} },
-                               new global::System.Collections.Generic.Dictionary<string, global::Cordis.Composition.TypertStreamInvoker> { {{streams}} });
+                           public static global::Cordis.Remote.TypertRemoteInfo Info(string package) => new(package, Descriptors(package));
+                           private static global::System.Collections.Generic.IReadOnlyList<global::Cordis.Remote.TypertInvocationDescriptor> Descriptors(string package) => [{{definitions}}];
+                           internal static readonly global::Cordis.Remote.TypertRemoteBinding Binding = new({{Literal(service)}}, {{Literal(space)}},
+                               new global::System.Collections.Generic.Dictionary<string, global::Cordis.Remote.TypertUnaryInvoker> { {{unary}} },
+                               new global::System.Collections.Generic.Dictionary<string, global::Cordis.Remote.TypertStreamInvoker> { {{streams}} });
                            {{streamHelpers}}
                            {{nullabilityHelpers}}
                        }

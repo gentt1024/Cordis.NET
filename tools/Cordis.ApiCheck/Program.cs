@@ -5,11 +5,22 @@ var baseline = Path.Combine(root, "docs", "public-api.txt");
 var names = new[]
 {
     "Cordis.Core",
-    "Cordis.Composition",
-    "Cordis.Extensions",
+    "Cordis.Scope",
+    "Cordis.Services",
+    "Cordis.Configuration",
+    "Cordis.Loader",
+    "Cordis.Clr.Abstractions",
+    "Cordis.Remote.Abstractions",
+    "Cordis.Profiles",
+    "Cordis.Remote",
+    "Cordis.Remote.Loader",
+    "Cordis.ClientModules",
+    "Cordis.Management",
     "Cordis.Clr",
+    "Cordis.Clr.Toolchain",
     "Cordis.Hosting",
     "Cordis.AspNetCore",
+    "Cordis.AspNetCore.Management",
     "Cordis.JavaScript"
 };
 var current = ApiSnapshot.Capture(names.Select(Assembly.Load));

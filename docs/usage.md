@@ -2,7 +2,7 @@
 
 This overview has been folded into the package READMEs and focused workflow guides:
 
-- **Application boot, `Loader`, `ProfileSession`, and HMR:** [Authoring in-process plugins and applications](plugin-authoring.md#start-and-configure-an-application) and [Cordis.NET.Extensions](../src/Cordis.Extensions/README.md)
+- **Application boot, `Loader`, `ProfileSession`, and HMR:** [Authoring in-process plugins and applications](plugin-authoring.md#start-and-configure-an-application) and [Cordis.NET.Profiles](../src/Cordis.Profiles/README.md)
 - **Microsoft Generic Host (`AddCordis`, `Borrow`, `Configure`):** [Cordis.NET.Hosting](../src/Cordis.Hosting/README.md)
 - **Trusted `!!js` configuration expressions (`JintExpressionEvaluator`):** [Cordis.NET.JavaScript](../src/Cordis.JavaScript/README.md)
 - **Dynamic CLR plugin loading and code replacement:** [Install and replace CLR plugin artifacts](clr-artifacts.md)

@@ -4,6 +4,8 @@ English | [中文](README.zh.md)
 
 Build a local plugin feed, start an ASP.NET Core Host, then use its browser page to install a CLR plugin and edit its configuration. This is a loopback development application with native profile, package, Settings and browser-module owners.
 
+The Host references the CLR toolchain because it installs plugins. The example plugin references only the CLR runtime package.
+
 ## Prepare the environment
 
 Use a source checkout, its `global.json` SDK, the matching ASP.NET Core runtime, and access to the configured NuGet and npm sources. Building the browser assets needs Node 22 or newer. Run all commands below from the repository root.

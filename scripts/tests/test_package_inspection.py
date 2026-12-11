@@ -70,21 +70,47 @@ class PackageInspectionTests(unittest.TestCase):
     def test_publishable_ids_and_internal_dependencies_are_explicit(self):
         self.assertEqual(PUBLISHABLE_PACKAGE_IDS, (
             "Cordis.NET.Core",
-            "Cordis.NET.Composition",
-            "Cordis.NET.Extensions",
+            "Cordis.NET.Scope",
+            "Cordis.NET.Services",
+            "Cordis.NET.Configuration",
+            "Cordis.NET.Loader",
+            "Cordis.NET.Clr.Abstractions",
+            "Cordis.NET.Remote.Abstractions",
+            "Cordis.NET.Profiles",
+            "Cordis.NET.Remote",
+            "Cordis.NET.Remote.Loader",
+            "Cordis.NET.ClientModules",
+            "Cordis.NET.Management",
             "Cordis.NET.Clr",
+            "Cordis.NET.Clr.Toolchain",
             "Cordis.NET.Hosting",
             "Cordis.NET.AspNetCore",
+            "Cordis.NET.AspNetCore.Management",
             "Cordis.NET.JavaScript",
+            "Cordis.NET.Clr.Build",
+            "Cordis.NET.Typert.Build",
             "Cordis.NET.Tool",
         ))
-        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Composition"][3], {"Cordis.NET.Core"})
-        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Extensions"][3], {"Cordis.NET.Core", "Cordis.NET.Composition"})
-        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Clr"][3], {"Cordis.NET.Composition"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Core"][3], set())
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Scope"][3], {"Cordis.NET.Core"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Services"][3], {"Cordis.NET.Core"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Configuration"][3], {"Cordis.NET.Core"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Loader"][3], {"Cordis.NET.Core"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Clr.Abstractions"][3], {"Cordis.NET.Core"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Remote.Abstractions"][3], {"Cordis.NET.Core", "Cordis.NET.Scope"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Profiles"][3], {"Cordis.NET.Loader"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Remote"][3], {"Cordis.NET.Remote.Abstractions"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Remote.Loader"][3], {"Cordis.NET.Remote", "Cordis.NET.Loader"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.ClientModules"][3], {"Cordis.NET.Profiles"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Management"][3], {"Cordis.NET.Profiles", "Cordis.NET.Remote"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Clr"][3], {"Cordis.NET.Loader", "Cordis.NET.Clr.Abstractions"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Clr.Toolchain"][3], {"Cordis.NET.Clr", "Cordis.NET.Profiles"})
         self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Hosting"][3], {"Cordis.NET.Core"})
-        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.AspNetCore"][3], {"Cordis.NET.Extensions"})
-        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.JavaScript"][3], {"Cordis.NET.Composition"})
-        # PackAsTool carries its managed dependencies instead of declaring package dependencies.
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.AspNetCore"][3], {"Cordis.NET.Remote"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.AspNetCore.Management"][3], {"Cordis.NET.AspNetCore", "Cordis.NET.Management", "Cordis.NET.ClientModules"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.JavaScript"][3], {"Cordis.NET.Loader"})
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Clr.Build"][3], set())
+        self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Typert.Build"][3], set())
         self.assertEqual(PACKAGE_LAYOUTS["Cordis.NET.Tool"][3], set())
 
     @unittest.skipUnless(shutil.which("dotnet") or os.environ.get("CORDIS_TEST_DOTNET"), "Symbol fixture requires the .NET SDK")

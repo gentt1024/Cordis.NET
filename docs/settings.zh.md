@@ -32,7 +32,7 @@ await session.Context.RunAsync(ctx =>
 });
 app.UseWebSockets();
 app.MapCordisRemote("/remote", connection, authorize);
-var clientArtifact = TypertArtifacts.GenerateClient(contribution);
+var clientArtifact = TypertClientGenerator.GenerateClient(contribution);
 ```
 
 可选 SettingsPolicy 限制可见性，未提供策略时展示支持的已声明实时字段。控制器可独立于提供者注册，但当前没有 `settings` 提供者时，调用以 `gateway/internal` 失败。每次调用解析当前提供者；普通进程内 Settings 不需要 Remote。
@@ -44,7 +44,9 @@ var clientArtifact = TypertArtifacts.GenerateClient(contribution);
 按[客户端项目配置](typert-models.zh.md#生成独立-net-remote-客户端emit-dotnet)，使用 Composition 保存模型，以 service `settingsController`、客户端名 `SettingsClient`、namespace `Example.Settings` 生成独立客户端。本例 Host 地址为 `http://localhost:5000`，应换成实际映射地址，并按需通过 HttpClient 提供授权：
 
 ```csharp
-using Cordis.Composition;
+using Cordis.Application;
+using Cordis.Configuration;
+using Cordis.Management;
 using Example.Settings;
 using System.Text.Json;
 

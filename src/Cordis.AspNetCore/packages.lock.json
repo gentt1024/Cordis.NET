@@ -8,28 +8,27 @@
         "resolved": "11.0.0",
         "contentHash": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
       },
-      "Cordis.NET.Composition": {
-        "type": "Project",
-        "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2, )",
-          "YamlDotNet": "[16.3.0, )"
-        }
-      },
       "Cordis.NET.Core": {
         "type": "Project"
       },
-      "Cordis.NET.Extensions": {
+      "Cordis.NET.Remote": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Composition": "[0.2.2-alpha.2, )",
-          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+          "Cordis.NET.Remote.Abstractions": "[0.2.2-alpha.2, )"
         }
       },
-      "YamlDotNet": {
-        "type": "CentralTransitive",
-        "requested": "[16.3.0, )",
-        "resolved": "16.3.0",
-        "contentHash": "SgMOdxbz8X65z8hraIs6hOEdnkH6hESTAIUa7viEngHOYaH+6q5XJmwr1+yb9vJpNQ19hCQY69xbFsLtXpobQA=="
+      "Cordis.NET.Remote.Abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Scope": "[0.2.2-alpha.2, )"
+        }
+      },
+      "Cordis.NET.Scope": {
+        "type": "Project",
+        "dependencies": {
+          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+        }
       }
     }
   }

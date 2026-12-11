@@ -1,9 +1,10 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
 using System.Security.Cryptography;
 using Cordis.Clr;
-using Cordis.Composition;
 using Xunit;
 
 namespace Cordis.Platform.Tests;

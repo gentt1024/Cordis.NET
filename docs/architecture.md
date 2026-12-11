@@ -38,8 +38,12 @@ patch reapplication and durable file writes. Profile composition collects ordere
 and anchors inserted relative modules at each source. None of these obtains code from NuGet
 at runtime. StaticModuleResolver is explicit; packages ship normal assemblies and resources.
 
-Core/Composition/Extensions are the static path. CLR, JavaScript and Hosting are separate
-optional dependencies. CLR bundles use a collectible AssemblyLoadContext with explicit
+A static application starts with Core and adds only the capabilities it uses. Services supplies
+Timer and Console, Scope supplies resource ownership, Configuration supplies typed configuration
+builders, and Loader supplies static resolution and the entry tree. Each depends only on Core.
+Profiles adds YAML, Include, settings, Profile state and HMR. Hosts using a bare Loader can
+enable YAML includes with `Include.Register(loader)`; Profile boot does this during mounting.
+CLR loading, JavaScript expression evaluation and Hosting remain independent choices. CLR bundles use a collectible AssemblyLoadContext with explicit
 shared-contract identity. Normal deployment loads verified stable artifact directories in place;
 `ShadowCopy` is an explicit development option. The [CLR artifact workflow](clr-artifacts.md)
 defines those modes and their ownership. Stop, replacement, unload request,
@@ -58,10 +62,17 @@ while Loader retains each entry's configuration and Fiber. Complete bundle repla
 Loader/HMR activation and recovery. An optional CLR artifact factory follows that same resolver;
 it does not introduce a Core export table.
 
-Composition owns the native Typert declaration model, explicit JSON codecs, Fiber-owned registry,
-Loader artifact discovery and carrier-independent Remote dispatcher. A Roslyn generator shipped
-in the Composition package adapts source analysis to the pinned .NET SDK. It emits typed delegates
-and metadata factories without loading plugin assemblies or scanning their methods at runtime.
+Remote.Abstractions supplies the wire types, codecs and `ITypertArtifactProvider`. Remote owns
+the Fiber-scoped registry, admission and dispatch. Remote.Loader observes Loader entries and
+requests a contribution from the selected export through the neutral `IModuleExportAccessor`.
+The CLR resolver owns the export instance and the typed result for its bundle generation.
+A factory exception leaves that lookup retryable. Retirement releases the generation's references.
+A static HTTP/WebSocket application can use AspNetCore directly. The separate AspNetCore.Management
+adapter adds settings, installation and client-module publication when a Host exposes them.
+
+Authors opt into the Roslyn generator and MSBuild declaration targets through a private
+`Cordis.NET.Typert.Build` reference. The separate `Cordis.NET.Clr.Build` targets produce a
+Complete output. Neither reference adds a runtime assembly to the application.
 System.Text.Json source metadata supplies Host schemas and serialization. Saved declaration
 facts supply independent .NET and Web artifacts within their documented backend support.
 Both routes reuse the client emitters. ASP.NET Core hosts the authorized HTTP unary route and
@@ -93,7 +104,7 @@ records current support; historical scope decisions retain their original checkp
 | Workflow | Fixed DSH responsibility | Native expression and owner | Observable boundary |
 |---|---|---|---|
 | Ordinary author and caller | Plugin provision, Fiber-owned effects, dependency activation and caller Context | Existing `Plugin`, `Provide`, `Reflect.Read<T>` and explicit `Service<TState>.CreateView` | Analysis selection does not introduce Remote registration or replace Cordis with container scopes. |
-| Model and build | Authored declaration graph precedes codec, catalog and client projections | SDK Roslyn extracts ordinary roots and selected services into one declaration artifact; Composition's MSBuild target publishes it before `CoreCompile` | Definitions, constructed references and type-parameter ownership remain distinct. A backend's refusal does not remove analysis facts. |
+| Model and build | Authored declaration graph precedes codec, catalog and client projections | SDK Roslyn extracts ordinary roots and selected services into one declaration artifact; the Typert.Build MSBuild target publishes it before `CoreCompile` | Definitions, constructed references and type-parameter ownership remain distinct. A backend's refusal does not remove analysis facts. |
 | Settings view and write | Active live Entry forms, layers, redaction, optional view revision and ConfigEditor commit | Existing profile/configuration owner supplies layers and performs one complete candidate commit; a service-owned revision projection observes the form | Client view revision and file hash protect different conflicts. Replace resets live fields while retaining ordinary fields. Neither adds a whole-runtime transaction. |
 | Management | Accepted install work belongs to PluginManager, not the waiting connection | Generated `PluginManager` calls the existing operations/session/toolchain and active request table | Inspection, hash checks, build approval and preparation share one admitted task. Disconnecting a waiter does not cancel installation. Explicit cancel joins work; updating installed code requires restart. |
 | Remote and carrier | Context/reference ownership, invocation, streams, events and attachments | Registry/Gateway own admission and dispatch; the shared Connection owns HTTP unary and WebSocket mux exchange | Reverse Context, owned-value settlement, Peer/scope routing, selected events, uplink/downlink and binary attachments use these owners. Explicit forwarding selects exposed events; a connection does not own installation tasks. NDJSON and base64 are not the standard stream/attachment route. |
@@ -131,7 +142,7 @@ adapters reuse these owners. Products choose domain services, pages, identities 
 Reusable TypeScript client mechanisms can remain TypeScript; their location in a UI directory
 does not exclude them. Scope does not imply that an unimplemented adapter is available.
 
-`ConfigObject<T>` belongs to Composition and builds the existing `ConfigSchema<T>` contract.
+`ConfigObject<T>` belongs to Cordis.Configuration and builds the existing `ConfigSchema<T>` contract.
 It shares explicit field projections across reference binding, ordinary comparison, description
 data and complete persistence without changing Core validation or update paths. Transparent
 plugin wrappers forward `IConfigurationPlugin` as well as `IPlugin`. The wrapper owns forwarding
@@ -146,10 +157,10 @@ not export or retain the plugin configuration object.
 
 `SettingsPolicy` selects fields above Core. Ordered edits create one complete raw candidate,
 validate through the existing Loader, and perform one source commit. Explicit descriptor annotations
-carry detached data; Composition interprets form metadata and redacts settings. They do not add a
+carry detached data; Profiles interprets form metadata and redacts settings. They do not add a
 second validator. Schemastery and JSON Schema are separate projections with explicit limitations.
 
-`DotnetPluginToolchain` owns NuGet acquisition and SDK preparation in Clr. Profile operations hold
+`DotnetPluginToolchain` owns NuGet acquisition and SDK preparation in the optional Clr.Toolchain assembly. Profile operations hold
 the existing file/mutation lock, then enter the session queue for publication and reconciliation.
 Build execution approval is independent of DSH version grants. The ASP.NET Core adapter and CLI
 call these same operations. HTTP generations and content revisions fence stale requests; active

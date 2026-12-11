@@ -1,6 +1,6 @@
+using Cordis.Remote;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
-using Cordis.Composition;
 using IndependentDeclarations.External;
 
 namespace IndependentDeclarations;

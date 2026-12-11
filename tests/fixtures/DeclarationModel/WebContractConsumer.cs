@@ -1,4 +1,4 @@
-using Cordis.Composition;
+using Cordis.Remote;
 using IndependentWeb.Caller;
 using System.Text.Json;
 

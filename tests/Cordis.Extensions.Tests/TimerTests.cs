@@ -1,4 +1,4 @@
-using Cordis.Extensions;
+using Cordis.Services;
 using Xunit;
 
 namespace Cordis.Extensions.Tests;

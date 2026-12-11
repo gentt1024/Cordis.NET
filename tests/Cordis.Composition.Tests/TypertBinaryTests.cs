@@ -1,3 +1,5 @@
+using Cordis.Loading;
+using Cordis.Remote;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Xunit;
@@ -134,7 +136,7 @@ public sealed class TypertBinaryTests
         }
     }
 
-    private static string Declaration(TypertCodec codec) => TypertArtifacts.GenerateClient(
+    private static string Declaration(TypertCodec codec) => TypertClientGenerator.GenerateClient(
             new TypertContribution("binary", [new("binary#read", "binary", "binary", "read", [], codec)]))
         .Declaration;
 }

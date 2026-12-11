@@ -4,6 +4,8 @@
 
 直接加载完整稳定制品，保留共享合同，并通过所属生命周期退出。新进程或 collectible AssemblyLoadContext 不要求复制另一份 bundle。动态 CLR 加载需要普通 .NET 运行时。
 
+**开发分支。** 普通作者继续引用 `Cordis.NET.Clr`；其中的构建资产仍由作者 SDK 生成 Complete。加载已准备模块只需产品声明的运行时和依赖。使用下述包管理、源码求值或完成指针订阅 API 的 Host 还需引用同批的 `Cordis.NET.Clr.Toolchain` 并重新编译。
+
 ## 选择 Host 运行时
 
 <a id="选择开发-host-的运行时"></a>
@@ -90,7 +92,7 @@ Host 选择 dotnet 工具和查询参数。`-noAutoResponse` 排除自动响应�
 
 显式选择 HTTP 源会被拒绝。CLI 默认发现来源时保留完整原生映射，从还原入口排除 HTTP。所需包的最高优先级映射包含 HTTP 时拒绝获取。未配置映射时，可显式选择安全来源，或直接提供没有依赖的本地归档。启用映射时，显式归档提供预期根包字节。SDK 从获准的映射源还原，Cordis 在构建审批前将还原的根包与指定文件核对。选择归档不会准入同目录的其他文件。
 
-Cordis.Clr 的消费者也会还原 NuGet.Client 依赖图。交互式凭据提供程序、客户端证书和完整签名信任链仍待验收。独立的发布进程仍有该操作系统用户的文件访问权限。
+开发 Host 通过 `Cordis.NET.Clr.Toolchain` 还原 NuGet.Client 依赖图。交互式凭据提供程序、客户端证书和完整签名信任链仍待验收。独立的发布进程仍有该操作系统用户的文件访问权限。
 
 检查记录归档内容身份；准备阶段核对根归档后，使用 `publish --no-restore` 执行已批准的包 targets。传递 targets 同属本次批准。构建环境不接收获取阶段转发的源凭据，但构建代码仍可读取同一 OS 身份有权访问的文件。已覆盖具名凭据；Provider 登录和客户端证书需要独立验收。
 
@@ -153,7 +155,7 @@ ClrUnloadObservation.LoadDirectory 标明退出实例所用目录，稳定加载
 
 <a id="检查已经准备的替换候选"></a>
 
-通过 admitCandidate 在撤销前检查实际合同。可选回调取得含别名和非活动导出的注册名称；无 IClrTypertModule 时 GetContribution 为 null，别名共享模块、插件和缓存贡献，普通解析仍看到已发布代际。
+通过 admitCandidate 在撤销前检查实际合同。可选回调取得含别名和非活动导出的注册名称；Remote 的提取工厂遇到未实现 `ITypertArtifactProvider` 的入口会返回 null。同一入口的别名共享模块、插件和该代缓存的贡献，普通解析仍看到已发布代际。
 
 下方集成片段展示切换成功路径，解析器、Loader、Typert loader（`artifacts`）、已准备替换定义和受影响的精确 Loader 请求名均须已存在：
 
@@ -168,7 +170,8 @@ await resolver.ReplaceAsync(
     admitCandidate: candidate =>
     {
         foreach (var name in candidate.Specifiers)
-            if (candidate.GetContribution(name) is { } contribution)
+            if (candidate.GetOrCreateExportFacet<TypertContribution>(
+                    name, ModuleExportTypertArtifactResolver.ExtractContribution) is { } contribution)
                 CheckApplicationContract(contribution);
         return ValueTask.CompletedTask;
     },
@@ -182,7 +185,7 @@ CheckApplicationContract 是应用策略，输出读取 invocation 的结果 cod
 
 ## 运行 CLR 替换示例
 
-[CLR 控制台宿主](../examples/Probes.Clr/Program.cs)仅引用共享合同与 `Cordis.Clr`（传递引入 Composition），不静态引用 `Probes.Plugin`，直接从两个已准备的夹具目录加载同一份提供者源码：
+[CLR 控制台宿主](../examples/Probes.Clr/Program.cs)仅引用共享合同与 `Cordis.Clr`，不静态引用 `Probes.Plugin`，直接从两个已准备的夹具目录加载同一份提供者源码：
 
 ```console
 dotnet build tests/fixtures/ProbeV1/ProbeV1.csproj -c Release
@@ -210,6 +213,6 @@ dotnet run --project examples/Probes.Clr/Probes.Clr.csproj -c Release -- tests/f
 
 `ClrModuleResolver` 会将规范化 bundle 目录相同的导出加载到同一个可回收 `AssemblyLoadContext` 中。`StableDirectory` 原地加载保留文件，显式 `ShadowCopy` 共享同一份开发副本；同一已加载 bundle 的所有入口必须使用相同模式。指向同一程序集与入口类型的别名复用同一插件实例，不同入口类型保持独立插件。移除其中一个解析租约不会影响其他导出；最后一个租约移除时才请求 bundle 卸载。移除解析映射前请先停止相关 Fiber。
 
-解析器默认与宿主共享 Core、Clr 和 Composition 合同程序集，其他宿主机合同程序集通过 `sharedContracts` 精确传入，插件私有依赖留在 bundle 内。显式注册也可在同一 bundle 目录下选择不同的主程序集：各自贡献依赖解析器，字节相同的副本复用同一依赖，同名但二进制冲突的依赖会在执行工厂前被拒绝（见[多程序集夹具](../tests/fixtures/ClrMultiAssembly/Consumer.cs)）。
+解析器默认共享 Core 和 Clr.Abstractions。使用 Remote 的宿主应显式传入 `CordisRemote.SharedContracts`，其中还包括 Scope 和 Remote.Abstractions，其他宿主机合同程序集通过 `sharedContracts` 精确传入，插件私有依赖留在 bundle 内。显式注册也可在同一 bundle 目录下选择不同的主程序集：各自贡献依赖解析器，字节相同的副本复用同一依赖，同名但二进制冲突的依赖会在执行工厂前被拒绝（见[多程序集夹具](../tests/fixtures/ClrMultiAssembly/Consumer.cs)）。
 
 替换含多个不同导出的 bundle 时，使用 `ClrModuleResolver.ReplaceAsync` 的字典重载并传入所有已注册请求（含未加载导出和别名）。回调接收 `IReadOnlyList<ModuleReplacement>`（含 `Previous` 与 `Replacement`），允许原本共享同一旧插件的多个导入拆分为不同后继实现。`Entry.Module` 记录实际支撑该条目的导入，修改名称映射不会立即改写它，直到替换或重新启用。持有 `ResolvedModule` 会保留导出的插件，期望可回收卸载前请释放调用方引用。

@@ -44,7 +44,7 @@ REQUIRED_SUITES = (
     "Cordis.Composition.Tests.ClientArtifactTests",
     "Cordis.Extensions.Tests.ConfigurationSessionTests",
 )
-PACKAGE_IDS = ("Cordis.NET.Core", "Cordis.NET.Composition", "Cordis.NET.Extensions", "Cordis.NET.AspNetCore")
+PACKAGE_IDS = ("Cordis.NET.Core", "Cordis.NET.Configuration", "Cordis.NET.Services", "Cordis.NET.AspNetCore.Management")
 SUCCESS_MESSAGE = b"probe authoring scenario passed"
 
 
@@ -156,7 +156,7 @@ def project(directory: Path, *, executable=False, packages: str | None = None) -
     items = ET.SubElement(document, "ItemGroup")
     if packages:
         for name in PACKAGE_IDS:
-            ET.SubElement(items, "PackageReference", Include=name, Version=packages)
+            ET.SubElement(items, "PackageReference", Include=name, Version=f"[{packages}]")
         ET.SubElement(items, "EmbeddedResource", Include="Probes.Plugin/cordis.patch.yml", LogicalName="Probes.cordis.patch.yml")
     else:
         reference = ET.SubElement(items, "Reference", Include="Cordis.Core")
@@ -394,6 +394,20 @@ def package_consumer(gate: Gate, package_dir: Path, version: str, rid: str, aot:
         gate.record("package-jit-aot-output-parity")
 
 
+def copy_probe_sources(files, directory, *, include_tests=False):
+    """Copy the source and SDK inputs for building the real Probes consumer in isolation."""
+    inputs = ("src/", "tools/Cordis.Typert.Build/", "tools/Cordis.Typert.Compiler/",
+              "tools/Cordis.Typert.Generator/", "examples/Probes/", "examples/Probes.Plugin/",
+              "examples/Probes.Contracts/")
+    if include_tests:
+        inputs += ("tests/Cordis.Composition.Tests/",)
+    for relative in files:
+        if "/" not in relative or relative.startswith(inputs):
+            target = directory / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / relative, target)
+
+
 def configuration_mutations(gate: Gate):
     # Run the unchanged public consumer against deliberately broken production helpers.
     # Only the isolated production source changes between builds; each rejection runs in a new process.
@@ -405,19 +419,11 @@ def configuration_mutations(gate: Gate):
         ("field-validation", "PluginConfigurationOperations.Edit.cs", "else\n                            entry.Fiber!.ValidateConfiguration(next);", "else\n                        {\n                        }", "profile field edit validates before persistence"),
     )
     directory = standalone_directory("cordis-configuration-mutant-")
-    for relative in source_hashes():
-        # Only copy the production libraries, actual consumer, and their build inputs.
-        if not (relative.startswith(("src/", "tools/Cordis.Typert.Compiler/", "tools/Cordis.Typert.Generator/", "examples/Probes/", "examples/Probes.Plugin/", "examples/Probes.Contracts/"))
-                or "/" not in relative):
-            continue
-        source = ROOT / relative
-        target = directory / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+    copy_probe_sources(source_hashes(), directory)
     consumer = directory / "examples/Probes/Probes.csproj"
     gate.run("configuration-mutants-restore", ["dotnet", "restore", consumer, "--locked-mode"], directory)
     for name, production_file, before, after, expected in mutations:
-        path = directory / "src/Cordis.Composition" / production_file
+        path = directory / ("src/Cordis.Configuration" if production_file == "ConfigObject.cs" else "src/Cordis.Profiles") / production_file
         text = path.read_text(encoding="utf-8")
         if text.count(before) != 1:
             raise RuntimeError(f"Mutation {name} no longer identifies exactly one production expression")
@@ -428,7 +434,7 @@ def configuration_mutations(gate: Gate):
         gate.record(f"configuration-mutant-{name}", sourceExpression=before, replacement=after,
                     expectedRejection=expected, consumerAssertionsChanged=False)
         # The next build starts from the original source. On failure the isolated copy stays available.
-        shutil.copyfile(ROOT / "src/Cordis.Composition" / production_file, path)
+        shutil.copyfile(ROOT / path.relative_to(directory), path)
 
 
 def application_client(gate: Gate, label: str, executable: Path, *, expected_failure=None, client_source=None):
@@ -525,13 +531,8 @@ def application_contracts(gate: Gate):
         ("artifact-identity", "ClientArtifact.cs", "Revision = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();", "Revision = \"fixed\";", "client content hash binds captured bytes"),
     ):
         directory = standalone_directory("cordis-application-mutant-")
-        for relative in files:
-            if not (relative.startswith(("src/", "tools/Cordis.Typert.Compiler/", "tools/Cordis.Typert.Generator/", "examples/Probes/", "examples/Probes.Plugin/", "examples/Probes.Contracts/")) or "/" not in relative):
-                continue
-            target = directory / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / relative, target)
-        path = directory / "src/Cordis.Composition" / production
+        copy_probe_sources(files, directory)
+        path = directory / ("src/Cordis.ClientModules" if production == "ClientArtifact.cs" else "src/Cordis.Profiles") / production
         text = path.read_text(encoding="utf-8")
         if text.count(before) != 1:
             raise RuntimeError(f"Application mutation {name} no longer identifies one production expression")
@@ -553,13 +554,8 @@ def application_contracts(gate: Gate):
                        expected_failure="draft keeps original revision fence after refresh")
 
     directory = standalone_directory("cordis-client-boundary-mutant-")
-    for relative in files:
-        if not (relative.startswith(("src/", "tools/Cordis.Typert.Compiler/", "tools/Cordis.Typert.Generator/", "examples/Probes/", "examples/Probes.Plugin/", "examples/Probes.Contracts/", "tests/Cordis.Composition.Tests/")) or "/" not in relative):
-            continue
-        target = directory / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / relative, target)
-    path = directory / "src/Cordis.Composition/ClientArtifact.cs"
+    copy_probe_sources(files, directory, include_tests=True)
+    path = directory / "src/Cordis.ClientModules/ClientArtifact.cs"
     text = path.read_text(encoding="utf-8")
     before = "if (!Within(lexical, root) || !Within(canonical, root))"
     if text.count(before) != 1:
@@ -576,9 +572,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--aot", action="store_true", help="Publish and run the actual probe scenario with Native AOT too")
     parser.add_argument("--packages", type=Path, help="Consume an existing local package batch from verify.py --package; never publishes packages")
+    parser.add_argument("--package-version", help="Exact version in --packages (default: repository Version)")
     parser.add_argument("--verification", type=Path,
                         help="Reuse the immediately preceding verify.py report and bound TRX in this checkout")
     options = parser.parse_args()
+    if options.package_version and not options.packages:
+        parser.error("--package-version requires --packages")
+    version = options.package_version
+    if options.packages and not version:
+        version = ET.parse(ROOT / "Directory.Build.props").findtext(".//Version")
+        if not version:
+            parser.error("Directory.Build.props does not specify Version")
     OUT.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="run-", dir=OUT))
     gate = Gate(directory)
@@ -614,9 +618,6 @@ def main() -> int:
                 raise RuntimeError("Example JIT and AOT scenario output differs")
             gate.record("example-jit-aot-output-parity")
         if options.packages:
-            version = ET.parse(ROOT / "Directory.Build.props").findtext(".//Version")
-            if not version:
-                raise RuntimeError("Directory.Build.props does not specify Version")
             package_consumer(gate, options.packages.resolve(), version, rid, options.aot)
         status = "requested-checks-passed"
     except Exception as caught:
@@ -640,6 +641,7 @@ def main() -> int:
             "status": status, "error": error, "commit": commit, "workingTree": working_tree,
             "platform": platform.platform(), "rid": rid,
             "requested": {"aot": options.aot, "packages": str(options.packages.resolve()) if options.packages else None,
+                          "packageVersion": version,
                           "verification": str(options.verification.resolve()) if options.verification else None},
             "evidenceScope": ".NET authoring, deployment and package checks; not upstream assertion closure",
             "steps": gate.steps, "sourceUnchanged": not changed, "changedSources": changed,

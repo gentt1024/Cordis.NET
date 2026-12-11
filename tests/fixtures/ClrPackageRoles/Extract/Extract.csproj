@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Cordis.NET.Typert.Build" Version="[$(CordisPackageVersion)]" PrivateAssets="all" />
+    <CordisTypertModelRoot Include="Sample.Invoice" />
+  </ItemGroup>
+</Project>

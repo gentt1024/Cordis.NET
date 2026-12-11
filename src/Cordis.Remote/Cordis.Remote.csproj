@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Cordis.NET.Remote</PackageId>
+    <Description>Typert registration, access, remote transport and client projections for Cordis.NET.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cordis.Remote.Abstractions/Cordis.Remote.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Client/cordis-remote.mjs;Client/cordis-remote.d.mts" /></ItemGroup>
+</Project>

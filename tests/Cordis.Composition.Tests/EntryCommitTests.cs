@@ -1,3 +1,5 @@
+using Cordis.Application;
+using Cordis.Loading;
 using Cordis;
 using Xunit;
 
@@ -198,6 +200,7 @@ public sealed class EntryCommitTests
             await root.RunAsync(async ctx =>
             {
                 var loader = new Loader(ctx, new StaticModuleResolver(), new Uri(filename));
+                Include.Register(loader);
                 var activations = 0;
                 loader.Builtins["example"] = new Plugin<object?>
                 {

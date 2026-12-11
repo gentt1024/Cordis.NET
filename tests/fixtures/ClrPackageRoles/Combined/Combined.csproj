@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Cordis.NET.Clr.Abstractions" Version="[$(CordisPackageVersion)]" />
+    <PackageReference Include="Cordis.NET.Clr.Build" Version="[$(CordisPackageVersion)]" PrivateAssets="all" />
+    <PackageReference Include="Cordis.NET.Typert.Build" Version="[$(CordisPackageVersion)]" PrivateAssets="all" />
+    <Compile Include="../Extract/Invoice.cs" />
+    <Compile Include="../Plain/Entry.cs" />
+    <CordisTypertModelRoot Include="Sample.Invoice" />
+  </ItemGroup>
+</Project>

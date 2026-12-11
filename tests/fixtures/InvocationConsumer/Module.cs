@@ -1,6 +1,6 @@
+using Cordis.Application;
 using Cordis;
 using Cordis.Clr;
-using Cordis.Composition;
 using System.Text.Json;
 
 public sealed class Module : IClrPluginModule

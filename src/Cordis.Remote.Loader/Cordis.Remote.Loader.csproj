@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Cordis.NET.Remote.Loader</PackageId>
+    <Description>Dynamic binding of Typert exports to live Cordis Loader entries.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cordis.Remote/Cordis.Remote.csproj" />
+    <ProjectReference Include="../Cordis.Loader/Cordis.Loader.csproj" />
+  </ItemGroup>
+</Project>

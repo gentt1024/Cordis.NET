@@ -564,10 +564,10 @@ internal sealed partial class DotnetProjectionEmitter
         output.AppendLine(
             $$"""
               /// <summary>A generated Remote contribution borrowing a shared Connection.</summary>
-              public sealed class {{client}} : global::Cordis.Composition.TypertClient, global::Cordis.Composition.ITypertNamedRemote
+              public sealed class {{client}} : global::Cordis.Remote.TypertClient, global::Cordis.Remote.ITypertNamedRemote
               {
                   /// <summary>Create a client without transferring Connection ownership.</summary>
-                  public {{client}}(global::Cordis.Composition.TypertConnection connection) : base(connection) { }
+                  public {{client}}(global::Cordis.Remote.TypertConnection connection) : base(connection) { }
               """);
         EmitInfo(service);
         foreach (var method in service.Methods.Where(method => method.Context is null))
@@ -608,7 +608,7 @@ internal sealed partial class DotnetProjectionEmitter
         var owner = scoped ? "this.owner" : "this";
         var inputType = method.Uplink is { } input ? TypeName(input.Type) : null;
         if (method.Uplink?.Optional == true)
-            inputType = "global::Cordis.Composition.RemoteOptional<" + inputType + ">";
+            inputType = "global::Cordis.Remote.RemoteOptional<" + inputType + ">";
         var returnType = noValue
             ? "RemoteResult"
             : method.Stream
@@ -618,8 +618,7 @@ internal sealed partial class DotnetProjectionEmitter
             : method.Stream ? "OpenStreamAsync" : "InvokeAsync";
         Docs(method.Documentation, "    ");
         output
-            .AppendLine(
-                "    public Task<global::Cordis.Composition." + returnType + "> " + name + "(" + signature + ")")
+            .AppendLine("    public Task<global::Cordis.Remote." + returnType + "> " + name + "(" + signature + ")")
             .AppendLine("    {")
             .AppendLine("        return " + owner + "." + invoke + "(")
             .AppendLine("            " + Literal(service.Namespace + "/" + method.Name) + ",");
@@ -658,7 +657,7 @@ internal sealed partial class DotnetProjectionEmitter
         {
             var codec = Codec(uplink.Type);
             if (uplink.Optional)
-                codec = "global::Cordis.Composition.TypertCodec.CreateOptional<" + TypeName(uplink.Type) + ">(" +
+                codec = "global::Cordis.Remote.TypertCodec.CreateOptional<" + TypeName(uplink.Type) + ">(" +
                     codec + ")";
             output.AppendLine("            " + codec + ",");
         }
@@ -671,7 +670,7 @@ internal sealed partial class DotnetProjectionEmitter
     private string Codec(NativeTypeReference type, bool disallowNull = false)
     {
         if (type.Name == "System_Void")
-            return "global::Cordis.Composition.TypertCodec.Void";
+            return "global::Cordis.Remote.TypertCodec.Void";
         if (disallowNull)
             type = type.Kind == "nullable"
                 ? type.Arguments[0]
@@ -687,13 +686,13 @@ internal sealed partial class DotnetProjectionEmitter
         if (collection)
         {
             var dictionary = type.Kind == "collection" && type.Arguments.Length == 2;
-            return "global::Cordis.Composition.TypertCodec." + (dictionary ? "CreateDictionary" : "CreateSequence") +
+            return "global::Cordis.Remote.TypertCodec." + (dictionary ? "CreateDictionary" : "CreateSequence") +
                 "(" + metadata + ", " + Codec(type.Arguments[dictionary ? 1 : 0]) +
                 ", nullable: " + (Nullable(type) ? "true" : "false") + ")";
         }
 
         var query = NullabilityQuery(type);
-        return "global::Cordis.Composition.TypertCodec.CreateDeclared(" + metadata + ", " + query + ", inputDefault: " +
+        return "global::Cordis.Remote.TypertCodec.CreateDeclared(" + metadata + ", " + query + ", inputDefault: " +
             query + "Defaults)";
     }
 
@@ -709,13 +708,13 @@ internal sealed partial class DotnetProjectionEmitter
         output.AppendLine(
             $$"""
                   /// <summary>Borrow a caller Context and registry; read their current adapter for every call.</summary>
-                  public {{client}}Scope ForContext(global::Cordis.Context callerContext, global::Cordis.Composition.TypertRegistry registry)
+                  public {{client}}Scope ForContext(global::Cordis.Context callerContext, global::Cordis.Remote.TypertRegistry registry)
                   {
                       global::System.ArgumentNullException.ThrowIfNull(callerContext);
                       global::System.ArgumentNullException.ThrowIfNull(registry);
                       return new(this, callerContext, registry);
                   }
-                  private async Task<T> ReadIdentityAsync<T>(global::Cordis.Context callerContext, global::Cordis.Composition.TypertRegistry registry, string key)
+                  private async Task<T> ReadIdentityAsync<T>(global::Cordis.Context callerContext, global::Cordis.Remote.TypertRegistry registry, string key)
                   {
                       object? value = global::Cordis.Undefined.Value;
                       await callerContext.RunAsync(_ =>
@@ -735,8 +734,8 @@ internal sealed partial class DotnetProjectionEmitter
                   {
                       private readonly {{client}} owner;
                       private readonly global::Cordis.Context callerContext;
-                      private readonly global::Cordis.Composition.TypertRegistry registry;
-                      internal {{client}}Scope({{client}} owner, global::Cordis.Context callerContext, global::Cordis.Composition.TypertRegistry registry)
+                      private readonly global::Cordis.Remote.TypertRegistry registry;
+                      internal {{client}}Scope({{client}} owner, global::Cordis.Context callerContext, global::Cordis.Remote.TypertRegistry registry)
                       {
                           this.owner = owner;
                           this.callerContext = callerContext;

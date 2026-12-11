@@ -18,7 +18,7 @@ dotnet add package Cordis.NET.Core --version 0.2.2-alpha.2
 
 从[第一个插件](https://github.com/gentt1024/Cordis.NET/blob/main/docs/getting-started.zh.md)开始。完整控制台程序注册插件、读取服务、输出 `41`，然后释放插件。
 
-应用代码通过 `Context.RunAsync` 进入 Cordis。`Plugin<T>` 定义插件，返回的 `Fiber` 表示其注册实例。[核心概念](https://github.com/gentt1024/Cordis.NET/blob/main/docs/core-concepts.zh.md)说明服务视图、依赖与 effect。需要由配置选择模块和实例时，再添加 Composition。
+应用代码通过 `Context.RunAsync` 进入 Cordis。`Plugin<T>` 定义插件，返回的 `Fiber` 表示其注册实例。[核心概念](https://github.com/gentt1024/Cordis.NET/blob/main/docs/core-concepts.zh.md)说明服务视图、依赖与 effect。在内存中选择模块和实例时引用 Cordis.NET.Loader；需要从文件组合应用时引用 Cordis.NET.Profiles。
 
 ## 日志等级与保留期
 

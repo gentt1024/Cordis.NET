@@ -1,10 +1,12 @@
+using Cordis.Application;
+using Cordis.Clr.Toolchain;
+using Cordis.Loading;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Security;
 using System.Text.Json;
 using Cordis.Clr;
-using Cordis.Composition;
 using Xunit;
 
 namespace Cordis.Platform.Tests;
@@ -27,7 +29,15 @@ public sealed class PackageProcessTests : IAsyncLifetime
             Path.Combine(helper, "ProcessHelper.csproj"),
             $$"""
               <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
-              <ItemGroup>{{Reference(typeof(ClrModuleResolver).Assembly.Location)}}{{Reference(typeof(Profiles).Assembly.Location)}}{{Reference(typeof(IPlugin).Assembly.Location)}}{{Reference(Path.Combine(AppContext.BaseDirectory, "YamlDotNet.dll"))}}</ItemGroup></Project>
+              <ItemGroup>
+                {{Reference(typeof(ClrModuleResolver).Assembly.Location)}}
+                {{Reference(typeof(IClrPluginModule).Assembly.Location)}}
+                {{Reference(typeof(IModuleResolver).Assembly.Location)}}
+                {{Reference(typeof(DotnetPluginToolchain).Assembly.Location)}}
+                {{Reference(typeof(Profiles).Assembly.Location)}}
+                {{Reference(typeof(IPlugin).Assembly.Location)}}
+                {{Reference(Path.Combine(AppContext.BaseDirectory, "YamlDotNet.dll"))}}
+              </ItemGroup></Project>
               """);
         await File.WriteAllTextAsync(
             Path.Combine(helper, "Program.cs"),
@@ -36,7 +46,8 @@ public sealed class PackageProcessTests : IAsyncLifetime
             using System.Runtime.InteropServices;
             using System.Text;
             using Cordis.Clr;
-            using Cordis.Composition;
+            using Cordis.Application;
+            using Cordis.Clr.Toolchain;
             if (args[0] == "linux-owner")
             {
                 if (Native.Prctl(36, 1, 0, 0, 0) != 0) throw new Exception("Subreaper setup failed.");
@@ -474,7 +485,7 @@ public sealed class PackageProcessReservationTests
             if (windows || OperatingSystem.IsMacOS())
             {
                 var type = typeof(DotnetPluginToolchain).Assembly.GetType(
-                    windows ? "Cordis.Clr.WindowsPackageProcess" : "Cordis.Clr.MacPackageProcess",
+                    windows ? "Cordis.Clr.Toolchain.WindowsPackageProcess" : "Cordis.Clr.Toolchain.MacPackageProcess",
                     throwOnError: true)!;
                 owner = type.GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [start])!;
                 process = Property<Process>(owner, "Process");
@@ -583,7 +594,7 @@ public sealed class PackageProcessReservationTests
     }
 
     private static object CreateLease(string path) =>
-        typeof(DotnetPluginToolchain).Assembly.GetType("Cordis.Clr.PackageProcessLease", throwOnError: true)!
+        typeof(DotnetPluginToolchain).Assembly.GetType("Cordis.Clr.Toolchain.PackageProcessLease", throwOnError: true)!
             .GetConstructor(
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null,

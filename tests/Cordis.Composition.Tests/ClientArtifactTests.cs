@@ -1,3 +1,6 @@
+using Cordis.Application;
+using Cordis.ClientModules;
+using Cordis.Loading;
 using Xunit;
 
 namespace Cordis.Composition.Tests;

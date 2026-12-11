@@ -10,9 +10,28 @@ ARCHIVE_PREFIX = "docs/archive/"
 REPO_BLOB_PREFIX = "https://github.com/gentt1024/Cordis.NET/blob/main/"
 
 PACKAGES = [
-    "src/Cordis.Core", "src/Cordis.Composition", "src/Cordis.Extensions",
-    "src/Cordis.Clr", "src/Cordis.JavaScript", "src/Cordis.Hosting", "src/Cordis.AspNetCore",
-    "tools/Cordis.Cli", "examples/Greeting.Plugin",
+    "src/Cordis.Core",
+    "src/Cordis.Scope",
+    "src/Cordis.Services",
+    "src/Cordis.Configuration",
+    "src/Cordis.Loader",
+    "src/Cordis.Clr.Abstractions",
+    "src/Cordis.Remote.Abstractions",
+    "src/Cordis.Profiles",
+    "src/Cordis.Remote",
+    "src/Cordis.Remote.Loader",
+    "src/Cordis.ClientModules",
+    "src/Cordis.Management",
+    "src/Cordis.Clr",
+    "src/Cordis.Clr.Toolchain",
+    "src/Cordis.Hosting",
+    "src/Cordis.AspNetCore",
+    "src/Cordis.AspNetCore.Management",
+    "src/Cordis.JavaScript",
+    "tools/Cordis.Clr.Build",
+    "tools/Cordis.Typert.Build",
+    "tools/Cordis.Cli",
+    "examples/Greeting.Plugin",
 ]
 
 LINK = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)]+)\)")
