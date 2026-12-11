@@ -68,14 +68,14 @@
       "Cordis.NET.Clr": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Clr.Abstractions": "[0.2.2-alpha.2, )",
-          "Cordis.NET.Loader": "[0.2.2-alpha.2, )"
+          "Cordis.NET.Clr.Abstractions": "[0.2.2-alpha.3, )",
+          "Cordis.NET.Loader": "[0.2.2-alpha.3, )"
         }
       },
       "Cordis.NET.Clr.Abstractions": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+          "Cordis.NET.Core": "[0.2.2-alpha.3, )"
         }
       },
       "Cordis.NET.Core": {
@@ -84,13 +84,13 @@
       "Cordis.NET.Loader": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Core": "[0.2.2-alpha.2, )"
+          "Cordis.NET.Core": "[0.2.2-alpha.3, )"
         }
       },
       "Cordis.NET.Profiles": {
         "type": "Project",
         "dependencies": {
-          "Cordis.NET.Loader": "[0.2.2-alpha.2, )",
+          "Cordis.NET.Loader": "[0.2.2-alpha.3, )",
           "YamlDotNet": "[16.3.0, )"
         }
       },

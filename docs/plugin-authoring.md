@@ -4,11 +4,11 @@ English | [中文](plugin-authoring.zh.md)
 
 This guide covers in-process plugin authoring, configuration binding, external callbacks, scoped registries, application boot, and profile lifecycle hooks. For your first runnable plugin, start with [getting started](getting-started.md). For how packages, modules, entries, and `Inject` relate, see [core concepts](core-concepts.md).
 
-These guides cover Cordis.NET `0.2.2-alpha.2` (`net11.0`, current source). See the [compatibility guide](compatibility.md#current-baseline-and-author-migration) when upgrading from `0.2.2-alpha.1` or an earlier release.
+These guides cover Cordis.NET `0.2.2-alpha.3` (`net11.0`, current source). See the [compatibility guide](compatibility.md#current-baseline-and-author-migration) when upgrading from `0.2.2-alpha.1` or an earlier release.
 
 ## Start with the runnable example
 
-Use Core for plugins and services, and Composition for configuration helpers. Cordis.NET `0.2.2-alpha.2` targets `.NET 11` (`net11.0`) exclusively; in-process C# plugins require neither a browser nor Node. For dynamic CLR plugins and in-process hot replacement, see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime).
+Use Core for plugins and services, and Configuration for configuration helpers. Cordis.NET `0.2.2-alpha.3` targets `.NET 11` (`net11.0`) exclusively; in-process C# plugins require neither a browser nor Node. For dynamic CLR plugins and in-process hot replacement, see [Choose a Host runtime](clr-artifacts.md#choose-a-host-runtime).
 
 Run these source examples from the repository root with the SDK pinned in `global.json`. For an application that uses published packages without a checkout, start with [getting started](getting-started.md).
 

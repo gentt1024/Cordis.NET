@@ -18,7 +18,7 @@ These commands install the published Core package. To try the package layout des
 
 ```console
 dotnet new console -n MyApp -f net11.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.3
 ```
 
 Follow [your first plugin](docs/getting-started.md) for the complete program, expected output, and shutdown. No repository checkout is required.

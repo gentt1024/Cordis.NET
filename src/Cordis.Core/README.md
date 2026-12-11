@@ -6,10 +6,10 @@ Build an in-process plugin application with services, dependency-driven activati
 
 ## Install
 
-Cordis.NET `0.2.2-alpha.2` targets `net11.0` exclusively (SDK `11.0.100`, C# 14). Use matching Cordis.NET package versions in a `.NET 11` project:
+Cordis.NET `0.2.2-alpha.3` targets `net11.0` exclusively (SDK `11.0.100`, C# 14). Use matching Cordis.NET package versions in a `.NET 11` project:
 
 ```console
-dotnet add package Cordis.NET.Core --version 0.2.2-alpha.2
+dotnet add package Cordis.NET.Core --version 0.2.2-alpha.3
 ```
 
 This version uses DSH `0.2.2-rc.5` / Cordis `4.1.0`; see [migration notes](https://github.com/gentt1024/Cordis.NET/blob/main/docs/compatibility.md#current-baseline-and-author-migration) when upgrading from `0.2.2-alpha.1` (`net10.0`) or earlier, and [release and source status](https://github.com/gentt1024/Cordis.NET/blob/main/docs/development.md#current-support-and-release-status) for current NuGet publication status.

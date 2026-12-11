@@ -6,13 +6,13 @@ Build a browser plugin into the factory and manifest consumed by Cordis.NET's ex
 
 ## Create an author project
 
-Install the matching tool archive from [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases) (`0.2.2-alpha.2` once published):
+Install the matching tool archive from [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases) (`0.2.2-alpha.3` once published):
 
 ```console
 mkdir example-panel
 cd example-panel
 npm init -y
-npm install --save-dev https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.2/cordis-net-client-tools-0.2.2-alpha.2.tgz
+npm install --save-dev https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.3/cordis-net-client-tools-0.2.2-alpha.3.tgz
 ```
 
 Merge the following fields into `package.json`, retaining the `devDependencies` written by npm:

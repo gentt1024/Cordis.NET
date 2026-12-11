@@ -195,5 +195,5 @@ async function writePackageMetadata(provenance, runtimePackages, typePackages) {
   const exports = Object.fromEntries(Object.entries(manifest.exports).map(([key, entry]) => [
     key, Object.fromEntries(Object.entries(entry).map(([condition, path]) => [condition, path.replace('./lib/', './')])),
   ]))
-  await writeFile(resolve(output, 'package.json'), JSON.stringify({ name: manifest.name, private: true, type: 'module', exports }, null, 2) + '\n')
+  await writeFile(resolve(output, 'package.json'), JSON.stringify({ name: manifest.name, version: manifest.version, license: manifest.license, type: manifest.type, exports }, null, 2) + '\n')
 }

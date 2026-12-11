@@ -69,7 +69,7 @@ Capabilities intentionally extending beyond the pinned DSH `0.2.2-rc.5` (`9c2670
 Related maintainer scope rulings recorded alongside the A/D fidelity review:
 
 - **CLI responsibility boundary:** Future `cordis` CLI capabilities stay bounded to Cordis-owned Profile, deployment, authorization, and runtime lifecycle duties and do not duplicate general `.NET`, NuGet, Git, or npm/pnpm ecosystem tooling.
-- **Packaging:** Removing `private: true` from `@cordis-net/client-modules` in a future release is approved to support standard private npm registry distribution while preserving GitHub Release artifact identity and checksum authority. In unreleased source, development Hosts select the NuGet/SDK toolchain separately from the prepared-module runtime. See [CLR migration](compatibility.md).
+- **Packaging:** From 0.2.2-alpha.3 the generated client module archive carries its version and supports standard npm registry distribution. GitHub Releases provides the official archive and checksum. In unreleased source, development Hosts select the NuGet/SDK toolchain separately from the prepared-module runtime. See [CLR migration](compatibility.md).
 
 ## Restored U0 baseline items
 

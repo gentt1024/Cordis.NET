@@ -6,13 +6,13 @@
 
 ## 获取浏览器运行时
 
-安装对应发行归档（待 `0.2.2-alpha.2` 正式发布后可用；当前已发布标签见 [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases)），供包 import 与声明使用：
+安装对应发行归档（待 `0.2.2-alpha.3` 正式发布后可用；当前已发布标签见 [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases)），供包 import 与声明使用：
 
 ```console
-npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.2/cordis-net-client-modules-0.2.2-alpha.2.tgz
+npm install https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.3/cordis-net-client-modules-0.2.2-alpha.3.tgz
 ```
 
-直接在浏览器加载时，将完整构建运行时目录放在 `/client-runtime` 等页面同源路径下，保留模块、声明与 `LICENSES.txt`。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md) 展示原生 Host 制品映射。各预览版的运行时与作者工具归档均附在 [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases)（`0.2.2-alpha.2` 浏览器归档请与 `0.2.2-alpha.2` 的 `.NET 11` 包配对使用）。
+直接在浏览器加载时，将完整构建运行时目录放在 `/client-runtime` 等页面同源路径下，保留模块、声明与 `LICENSES.txt`。[ManagedApplication](https://github.com/gentt1024/Cordis.NET/blob/main/examples/ManagedApplication/README.zh.md) 展示原生 Host 制品映射。各预览版的运行时与作者工具归档均附在 [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases)（`0.2.2-alpha.3` 浏览器归档请与 `0.2.2-alpha.3` 的 `.NET 11` 包配对使用）。
 
 自 Cordis.NET `0.2.2-alpha.1` 起，SDK 使用 DSH `0.2.2-rc.5` 的客户端包、Cordis `4.1.0`、Loader `1.1.0` 与 Cosmokit `1.9.0`（包含下文的 `ClientModuleRegistry`、`MapClientModuleAssets` 与 `require.asset`）。部署时复制整个运行时目录，包括共享的 `shared-*.mjs` 文件。插件得到与宿主页相同的 Context、Service 和 Slots 对象。浏览器启动时先装配模块解析器，再导入条目。Node 文件系统解析只适用于 Node 宿主。
 

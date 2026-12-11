@@ -4,11 +4,11 @@
 
 本指南介绍进程内插件编写、配置绑定、外部回调接入、作用域注册表、应用启动与 Profile 生命周期钩子。运行第一个插件请先看[快速开始](getting-started.zh.md)；包、模块、条目与 `Inject` 的关系见[核心概念](core-concepts.zh.md)。
 
-这些指南对应 Cordis.NET `0.2.2-alpha.2`（`net11.0`，当前源码）。从 `0.2.2-alpha.1` 或更早版本升级请参阅[兼容性说明](compatibility.zh.md#当前基线与作者迁移)。
+这些指南对应 Cordis.NET `0.2.2-alpha.3`（`net11.0`，当前源码）。从 `0.2.2-alpha.1` 或更早版本升级请参阅[兼容性说明](compatibility.zh.md#当前基线与作者迁移)。
 
 ## 从可运行示例开始
 
-编写插件与服务使用 Core，配置辅助工具使用 Composition。Cordis.NET `0.2.2-alpha.2` 统一面向 `.NET 11`（`net11.0`）；进程内 C# 插件不需要浏览器或 Node。涉及动态 CLR 插件与进程内热替换时见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)。
+编写插件与服务使用 Core，配置辅助工具使用 Configuration。Cordis.NET `0.2.2-alpha.3` 统一面向 `.NET 11`（`net11.0`）；进程内 C# 插件不需要浏览器或 Node。涉及动态 CLR 插件与进程内热替换时见[选择 Host 运行时](clr-artifacts.zh.md#选择-host-运行时)。
 
 在仓库根目录使用 `global.json` 固定的 SDK 运行以下源码示例。若不检出仓库、直接使用已发布的 NuGet 包，请看[快速开始](getting-started.zh.md)。
 

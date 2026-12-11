@@ -18,7 +18,7 @@ Cordis.NET 用插件组织 C# 应用：插件提供服务、声明依赖，并�
 
 ```console
 dotnet new console -n MyApp -f net11.0
-dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.2
+dotnet add MyApp package Cordis.NET.Core --version 0.2.2-alpha.3
 ```
 
 接着阅读[第一个插件](docs/getting-started.zh.md)，完成程序、观察输出并正确退出。无需克隆仓库。

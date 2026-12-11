@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.2-alpha.3]
+
+- The browser SDK and author tool can be distributed through a standard npm registry. GitHub Releases provides the official archives and checksums.
 
 - Choose runtime capabilities by package. CLR authors reference Cordis.NET.Clr.Abstractions and opt into Cordis.NET.Clr.Build for Complete. A prepared Host references Cordis.NET.Clr. Package management and SDK preparation require Cordis.NET.Clr.Toolchain. Rebuild Hosts and plugins with the matching batch. See the [package migration guide](docs/compatibility.md).
 

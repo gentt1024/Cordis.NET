@@ -6,13 +6,13 @@
 
 ## 创建作者项目
 
-从 [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases) 安装对应版本的工具归档（待 `0.2.2-alpha.2` 正式发布后可用）：
+从 [GitHub Releases](https://github.com/gentt1024/Cordis.NET/releases) 安装对应版本的工具归档（待 `0.2.2-alpha.3` 正式发布后可用）：
 
 ```console
 mkdir example-panel
 cd example-panel
 npm init -y
-npm install --save-dev https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.2/cordis-net-client-tools-0.2.2-alpha.2.tgz
+npm install --save-dev https://github.com/gentt1024/Cordis.NET/releases/download/v0.2.2-alpha.3/cordis-net-client-tools-0.2.2-alpha.3.tgz
 ```
 
 将以下字段合入 `package.json`，保留 npm 写入的 `devDependencies`：
